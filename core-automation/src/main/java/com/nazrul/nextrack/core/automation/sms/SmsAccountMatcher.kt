@@ -1,0 +1,130 @@
+package com.nazrul.nextrack.core.automation.sms
+
+import com.nazrul.nextrack.core.domain.model.Wallet
+
+@Suppress("unused")
+object SmsAccountMatcher {
+    fun selectBestWallet(wallets: List<Wallet>, accountNumbers: Set<String>): Wallet? {
+        if (wallets.isEmpty() || accountNumbers.isEmpty()) {
+            return null
+        }
+
+        var bestWallet: Wallet? = null
+        var bestScore = 0
+
+        for (wallet in wallets) {
+            val walletScore = accountNumbers.maxOf { candidate ->
+                score(wallet.accountNumber, candidate)
+            }
+            if (walletScore > bestScore) {
+                bestScore = walletScore
+                bestWallet = wallet
+            }
+        }
+
+        return bestWallet
+    }
+
+    fun matches(walletAccountNumber: String?, accountNumbers: Set<String>): Boolean {
+        return selectBestScore(walletAccountNumber, accountNumbers) > 0
+    }
+
+    fun selectBestScore(walletAccountNumber: String?, accountNumbers: Set<String>): Int {
+        if (walletAccountNumber.isNullOrBlank() || accountNumbers.isEmpty()) {
+            return 0
+        }
+        return accountNumbers.maxOf { candidate -> score(walletAccountNumber, candidate) }
+    }
+
+    fun score(walletAccountNumber: String?, candidateAccountNumber: String): Int {
+        if (walletAccountNumber.isNullOrBlank()) {
+            return 0
+        }
+
+        val wallet = AccountPattern.from(walletAccountNumber)
+        val candidate = AccountPattern.from(candidateAccountNumber)
+
+        if (wallet.digits.isBlank() || candidate.digits.isBlank()) {
+            return 0
+        }
+
+        if (!wallet.masked && !candidate.masked) {
+            if (wallet.digits == candidate.digits) {
+                return 4
+            }
+            if (candidate.digits.length in 4..6 && wallet.digits.endsWith(candidate.digits)) {
+                return 1
+            }
+            if (wallet.digits.length in 4..6 && candidate.digits.endsWith(wallet.digits)) {
+                return 1
+            }
+            return 0
+        }
+
+        if (wallet.masked && candidate.masked) {
+            if (wallet.prefix.isNotBlank() && wallet.prefix == candidate.prefix && wallet.suffix == candidate.suffix) {
+                return 3
+            }
+            if (wallet.suffix.isNotBlank() && wallet.suffix == candidate.suffix) {
+                return 2
+            }
+            if (wallet.prefix.isNotBlank() && wallet.prefix == candidate.prefix) {
+                return 2
+            }
+            return 0
+        }
+
+        val masked = if (wallet.masked) wallet else candidate
+        val full = if (wallet.masked) candidate else wallet
+
+        val prefixOk = masked.prefix.isBlank() || full.digits.startsWith(masked.prefix)
+        val suffixOk = masked.suffix.isBlank() || full.digits.endsWith(masked.suffix)
+
+        if (masked.prefix.isNotBlank() && masked.suffix.isNotBlank() && prefixOk && suffixOk) {
+            return 3
+        }
+        if (masked.suffix.isNotBlank() && suffixOk) {
+            return 2
+        }
+        if (masked.prefix.isNotBlank() && prefixOk) {
+            return 2
+        }
+        return 0
+    }
+
+    private data class AccountPattern(
+        val digits: String,
+        val masked: Boolean,
+        val prefix: String,
+        val suffix: String
+    ) {
+        companion object {
+            fun from(raw: String): AccountPattern {
+                val trimmed = raw.trim()
+                val digits = trimmed.filter(Char::isDigit)
+                val masked = trimmed.contains('*')
+                if (!masked) {
+                    return AccountPattern(
+                        digits = digits,
+                        masked = false,
+                        prefix = digits,
+                        suffix = digits
+                    )
+                }
+
+                val parts = trimmed.split('*')
+                    .map { it.filter(Char::isDigit) }
+                    .filter { it.isNotBlank() }
+
+                return AccountPattern(
+                    digits = digits,
+                    masked = true,
+                    prefix = parts.firstOrNull().orEmpty(),
+                    suffix = parts.lastOrNull().orEmpty()
+                )
+            }
+        }
+    }
+}
+
+

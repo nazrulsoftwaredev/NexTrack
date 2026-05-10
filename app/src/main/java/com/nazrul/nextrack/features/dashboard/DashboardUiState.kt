@@ -1,0 +1,25 @@
+package com.nazrul.nextrack.features.dashboard
+
+import androidx.compose.runtime.Immutable
+import com.nazrul.nextrack.core.domain.model.Goal
+import com.nazrul.nextrack.core.domain.model.NetworkEntity
+import com.nazrul.nextrack.core.domain.model.Transaction
+import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.model.WorkLog
+
+@Immutable
+data class DashboardUiState(
+    val totalBalance: Double = 0.0,
+    val pendingReceivables: Double = 0.0,
+    val pendingPayables: Double = 0.0,
+    val monthlyIncome: Double = 0.0,
+    val monthlyExpense: Double = 0.0,
+    val todayWorkCount: Int = 0,
+    val recentTransactions: List<Transaction> = emptyList(),
+    val upcomingWork: List<WorkLog> = emptyList(),
+    val smartInsights: List<String> = emptyList(),
+    val wallets: List<Wallet> = emptyList(),
+    val activeGoals: List<Goal> = emptyList(),
+    val networkEntities: List<NetworkEntity> = emptyList(),
+    val isLoading: Boolean = true,
+)

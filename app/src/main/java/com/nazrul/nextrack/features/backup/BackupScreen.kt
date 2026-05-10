@@ -1,0 +1,104 @@
+package com.nazrul.nextrack.features.backup
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.nazrul.nextrack.core.ui.components.AppButton
+import com.nazrul.nextrack.core.ui.components.AppCard
+import com.nazrul.nextrack.core.ui.components.AppTextField
+
+@Composable
+fun BackupScreen(
+    viewModel: BackupViewModel = hiltViewModel()
+) {
+    val uiEvent by viewModel.uiEvent.collectAsState()
+    var jsonToImport by remember { mutableStateOf("") }
+    var exportedJson by remember { mutableStateOf("") }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiEvent) {
+        when (uiEvent) {
+            is BackupUiEvent.Success -> {
+                snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Success).message)
+                viewModel.resetEvent()
+            }
+            is BackupUiEvent.Error -> {
+                snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Error).message)
+                viewModel.resetEvent()
+            }
+            else -> {}
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            Text("Backup & Restore", style = MaterialTheme.typography.headlineMedium)
+
+            AppCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Export Data", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Export your entire app data to a JSON format. You can copy this and save it safely.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    AppButton(
+                        text = "Generate Backup JSON",
+                        onClick = {
+                            viewModel.onExportClick { exportedJson = it }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (exportedJson.isNotBlank()) {
+                        AppTextField(
+                            value = exportedJson,
+                            onValueChange = {},
+                            label = "Backup JSON (Copy this)",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+                            singleLine = false
+                        )
+                    }
+                }
+            }
+
+            AppCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Restore Data", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Paste a previously exported JSON backup here to restore your data. DANGER: This will overwrite current data!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    AppTextField(
+                        value = jsonToImport,
+                        onValueChange = { jsonToImport = it },
+                        label = "Paste JSON here",
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
+                        singleLine = false
+                    )
+                    AppButton(
+                        text = "Restore from JSON",
+                        onClick = {
+                            viewModel.importData(jsonToImport)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = jsonToImport.isNotBlank(),
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                }
+            }
+        }
+    }
+}
