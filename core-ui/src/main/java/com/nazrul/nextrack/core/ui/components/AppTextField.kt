@@ -2,14 +2,17 @@ package com.nazrul.nextrack.core.ui.components
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import com.nazrul.nextrack.core.ui.theme.Dimensions
-import com.nazrul.nextrack.core.ui.theme.Primary
+import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.Neutral400
+import com.nazrul.nextrack.core.ui.theme.Neutral600
+import com.nazrul.nextrack.core.ui.theme.Primary400
+import com.nazrul.nextrack.core.ui.theme.Primary500
 
 @Composable
 fun AppTextField(
@@ -29,21 +32,21 @@ fun AppTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
-        label = { Text(text = label) },
-        placeholder = placeholder?.let { { Text(text = it) } },
+        label = { Text(text = label, style = MaterialTheme.typography.bodySmall) },
+        placeholder = placeholder?.let { { Text(text = it, color = Neutral400) } },
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         isError = isError,
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
         enabled = enabled,
-        shape = RoundedCornerShape(Dimensions.CornerRadiusMedium),
+        shape = RoundedCornerShape(NexTheme.radius.sm),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Primary,
-            unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-            cursorColor = Primary,
-            focusedLabelColor = Primary,
-            unfocusedLabelColor = Color.White.copy(alpha = 0.6f)
+            focusedBorderColor = Primary500,
+            unfocusedBorderColor = Neutral600,
+            cursorColor = Primary400,
+            focusedLabelColor = Primary400,
+            unfocusedLabelColor = Neutral400
         )
     )
 }

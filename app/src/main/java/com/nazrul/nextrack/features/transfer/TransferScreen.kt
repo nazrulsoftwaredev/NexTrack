@@ -17,6 +17,7 @@ import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
 import com.nazrul.nextrack.core.ui.components.AppTextField
 import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -90,9 +91,9 @@ fun TransferScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(24.dp)
+                .padding(NexTheme.spacing.xxl)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xl)
         ) {
             // From Wallet
             AppDropdown(

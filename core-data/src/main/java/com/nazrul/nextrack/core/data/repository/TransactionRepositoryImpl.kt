@@ -31,4 +31,12 @@ class TransactionRepositoryImpl @Inject constructor(
     override suspend fun deleteTransaction(transaction: Transaction) {
         dao.deleteTransaction(transaction.toEntity())
     }
+
+    override suspend fun existsByTransactionId(txnId: String): Boolean {
+        return dao.existsByTransactionId(txnId)
+    }
+
+    override suspend fun existsByFingerprint(walletId: Long, amount: Double, dateStart: Long, dateEnd: Long, type: String): Boolean {
+        return dao.existsByFingerprint(walletId, amount, dateStart, dateEnd, type)
+    }
 }

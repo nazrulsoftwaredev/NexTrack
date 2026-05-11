@@ -23,7 +23,7 @@ class BankSmsParser @Inject constructor(
             amount = amount,
             type = type,
             date = message.date,
-            category = "Bank SMS",
+            category = com.nazrul.nextrack.core.automation.AutomationManager.autoCategorize(message.body),
             note = buildNote(message),
             transactionId = transactionId,
             accountNumbers = accountNumbers

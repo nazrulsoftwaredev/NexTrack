@@ -1,11 +1,14 @@
 package com.nazrul.nextrack.features.dashboard.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.CallMade
+import androidx.compose.material.icons.automirrored.rounded.CallReceived
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 
 @Composable
@@ -24,75 +28,59 @@ fun DashboardFinanceSnapshot(
     pendingPayables: Double,
     modifier: Modifier = Modifier
 ) {
-    val savings = (income - expense).coerceAtLeast(0.0)
-    
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        )
+            .padding(horizontal = 24.dp),
+        shape = RoundedCornerShape(NexTheme.radius.xl),
+        color = Neutral850,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SnapshotItem(
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            // Row 1: Primary Cashflow
+            Row(modifier = Modifier.fillMaxWidth()) {
+                CompactStatItem(
                     label = "Income",
                     amount = income,
-                    icon = Icons.AutoMirrored.Filled.TrendingUp,
-                    color = Color(0xFF4CAF50),
+                    icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                    color = Success400,
                     modifier = Modifier.weight(1f)
                 )
-                SnapshotItem(
+                CompactStatItem(
                     label = "Expense",
                     amount = expense,
-                    icon = Icons.AutoMirrored.Filled.TrendingDown,
-                    color = Color(0xFFE57373),
+                    icon = Icons.AutoMirrored.Rounded.TrendingDown,
+                    color = Error400,
                     modifier = Modifier.weight(1f)
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SnapshotItem(
+            
+            // Divider
+            HorizontalDivider(color = Color.White.copy(alpha = 0.05f), thickness = 1.dp)
+
+            // Row 2: Secondary Dues
+            Row(modifier = Modifier.fillMaxWidth()) {
+                CompactStatItem(
                     label = "Receivable",
                     amount = pendingReceivables,
-                    icon = Icons.AutoMirrored.Filled.CallReceived,
-                    color = Color(0xFF4FC3F7),
+                    icon = Icons.AutoMirrored.Rounded.CallReceived,
+                    color = Accent400,
                     modifier = Modifier.weight(1f)
                 )
-                SnapshotItem(
+                CompactStatItem(
                     label = "Payable",
                     amount = pendingPayables,
-                    icon = Icons.AutoMirrored.Filled.CallMade,
-                    color = Color(0xFFFFB74D),
+                    icon = Icons.AutoMirrored.Rounded.CallMade,
+                    color = Warning400,
                     modifier = Modifier.weight(1f)
                 )
             }
-            
-            HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
-            
-            SnapshotItem(
-                label = "Monthly Savings",
-                amount = savings,
-                icon = Icons.Default.Savings,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
 
 @Composable
-private fun SnapshotItem(
+private fun CompactStatItem(
     label: String,
     amount: Double,
     icon: ImageVector,
@@ -106,27 +94,23 @@ private fun SnapshotItem(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .background(color.copy(alpha = 0.1f), RoundedCornerShape(10.dp)),
+                .size(32.dp)
+                .background(color.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(18.dp)
-            )
+            Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
         }
         Column {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Neutral400
             )
             Text(
                 text = amount.formatToBDT(),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Neutral100
             )
         }
     }

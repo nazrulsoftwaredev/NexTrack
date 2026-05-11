@@ -16,11 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nazrul.nextrack.core.ui.theme.Error
-import com.nazrul.nextrack.core.ui.theme.OnSurface
-import com.nazrul.nextrack.core.ui.theme.Primary
-import com.nazrul.nextrack.core.ui.theme.SurfaceVariant
+import com.nazrul.nextrack.core.ui.theme.*
 
 @Composable
 fun TransactionRow(
@@ -35,50 +31,25 @@ fun TransactionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 12.dp, horizontal = 24.dp),
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(SurfaceVariant),
+            modifier = Modifier.size(44.dp).clip(CircleShape).background(Neutral750),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = OnSurface.copy(alpha = 0.8f),
-                modifier = Modifier.size(20.dp)
-            )
+            Icon(icon, null, tint = Neutral300, modifier = Modifier.size(20.dp))
         }
-        
-        Spacer(modifier = Modifier.width(16.dp))
-        
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = OnSurface
-            )
-            Text(
-                text = category,
-                style = MaterialTheme.typography.bodySmall,
-                color = OnSurface.copy(alpha = 0.5f)
-            )
+            Text(text = title, style = MaterialTheme.typography.titleSmall, color = Neutral100)
+            Text(text = category, style = MaterialTheme.typography.bodySmall, color = Neutral400)
         }
-        
         Text(
             text = (if (isExpense) "-" else "+") + amount,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            color = if (isExpense) OnSurface else Primary
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = if (isExpense) Neutral200 else Success400
         )
     }
 }

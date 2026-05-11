@@ -8,16 +8,17 @@ import com.nazrul.nextrack.core.database.dao.WalletDao
 import com.nazrul.nextrack.core.database.entity.TransactionEntity
 import com.nazrul.nextrack.core.domain.model.Goal
 import com.nazrul.nextrack.core.domain.repository.GoalRepository
-import com.nazrul.nextrack.core.automation.AutomationManager
+import com.nazrul.nextrack.core.domain.service.AutomationService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
+import javax.inject.Provider
 
 class GoalRepositoryImpl @Inject constructor(
     private val goalDao: GoalDao,
     private val transactionDao: TransactionDao,
     private val walletDao: WalletDao,
-    private val automationManager: AutomationManager
+    private val automationService: Provider<AutomationService>
 ) : GoalRepository {
 
     override fun getAllGoals(): Flow<List<Goal>> {
@@ -74,6 +75,6 @@ class GoalRepositoryImpl @Inject constructor(
         val progress = if (currentGoal.targetAmount > 0) 
             (newAmount / currentGoal.targetAmount).toFloat().coerceIn(0f, 1f) 
             else 0f
-        automationManager.onGoalProgressUpdated(currentGoal.title, progress)
+        automationService.get().onGoalProgressUpdated(currentGoal.title, progress)
     }
 }

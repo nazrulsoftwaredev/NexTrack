@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.data.repository
 
+import com.nazrul.nextrack.core.database.dao.TransactionDao
 import com.nazrul.nextrack.core.database.dao.WorkLogDao
 import com.nazrul.nextrack.core.domain.model.CategoryAnalytics
 import com.nazrul.nextrack.core.domain.model.FinancialStats
@@ -7,60 +8,46 @@ import com.nazrul.nextrack.core.domain.model.IncomePoint
 import com.nazrul.nextrack.core.domain.repository.AnalyticsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class AnalyticsRepositoryImpl @Inject constructor(
+    private val transactionDao: TransactionDao,
     private val workLogDao: WorkLogDao
 ) : AnalyticsRepository {
 
     override fun getFinancialStats(start: Long, end: Long): Flow<FinancialStats> {
-        // Combines two separate database queries into one FinancialStats result
-        // This approach allows efficient parallel execution of both queries
         return combine(
-            workLogDao.getTotalIncome(start, end),      // Query: SUM(income)
-            workLogDao.getTotalExpense(start, end)      // Query: SUM(expense)
+            transactionDao.getTotalIncome(start, end),
+            transactionDao.getTotalExpense(start, end)
         ) { income, expense ->
-            // Null-safe conversion: database SUM() returns NULL if no rows exist
             val totalIncome = income ?: 0.0
             val totalExpense = expense ?: 0.0
-
-            // Calculate profit: Income - Expense
             val netProfit = totalIncome - totalExpense
-
-            // Calculate savings rate: (Profit / Income) * 100%
-            val savingsRate = if (totalIncome > 0)
-                ((netProfit) / totalIncome).toFloat()
-                else 0f
-
-            // Return aggregated financial statistics
-            FinancialStats(
-                totalIncome = totalIncome,
-                totalExpense = totalExpense,
-                netProfit = netProfit,  // The profit value shown in UI
-                savingsRate = savingsRate
-            )
+            val savingsRate = if (totalIncome > 0) (netProfit / totalIncome).toFloat() else 0f
+            FinancialStats(totalIncome = totalIncome, totalExpense = totalExpense, netProfit = netProfit, savingsRate = savingsRate)
         }
     }
 
     override fun getIncomeTrend(start: Long, end: Long): Flow<List<IncomePoint>> {
-        return workLogDao.getWorkLogsByDateRange(start, end).map { workLogs ->
-            workLogs
-                .groupBy {
-                    val cal = java.util.Calendar.getInstance().apply { timeInMillis = it.date }
+        return transactionDao.getAllTransactions().map { all ->
+            all.filter { it.type == "Income" && it.date in start..end }
+                .groupBy { txn ->
+                    val cal = java.util.Calendar.getInstance().apply { timeInMillis = txn.date }
                     "${cal.get(java.util.Calendar.MONTH) + 1}/${cal.get(java.util.Calendar.DAY_OF_MONTH)}"
                 }
-                .map { (label, items) -> IncomePoint(label, items.sumOf { it.income }) }
+                .map { (label, items) -> IncomePoint(label, items.sumOf { it.amount }) }
                 .sortedBy { it.label }
         }
     }
 
     override fun getCategoryDistribution(start: Long, end: Long): Flow<List<CategoryAnalytics>> {
-        return workLogDao.getCategoryAnalytics(start, end).map { results ->
+        return transactionDao.getCategoryAnalytics(start, end).map { results ->
             val totalAll = results.sumOf { it.total }
-            results.map { 
+            results.map {
                 CategoryAnalytics(
                     category = it.category,
                     count = it.count,
@@ -71,8 +58,5 @@ class AnalyticsRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getSmartInsights(): Flow<List<String>> {
-        // This will be implemented in AnalyticsEngine as it's more "business logic"
-        return kotlinx.coroutines.flow.flowOf(emptyList())
-    }
+    override fun getSmartInsights(): Flow<List<String>> = flowOf(emptyList())
 }

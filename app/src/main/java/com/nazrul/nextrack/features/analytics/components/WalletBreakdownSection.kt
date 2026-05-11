@@ -13,95 +13,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 
 @Composable
-fun WalletBreakdownSection(
-    wallets: List<Wallet>
-) {
+fun WalletBreakdownSection(wallets: List<Wallet>) {
     val total = wallets.sumOf { it.balance }.coerceAtLeast(1.0)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Multi-color progress bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(12.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            wallets.forEach { wallet ->
-                val weight = (wallet.balance / total).toFloat()
-                if (weight > 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .weight(weight)
-                            .background(getWalletColor(wallet.type))
-                    )
-                }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Neutral750)) {
+            wallets.forEach { w ->
+                val weight = (w.balance / total).toFloat()
+                if (weight > 0) Box(Modifier.fillMaxHeight().weight(weight).background(getWalletColor(w.type)))
             }
         }
-
-        // Wallet list
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            wallets.forEach { wallet ->
-                val percentage = (wallet.balance / total * 100).toInt()
-                val color = getWalletColor(wallet.type)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(color, CircleShape)
-                        )
-                        Text(
-                            text = wallet.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = wallet.balance.formatToBDT(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "$percentage%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+        wallets.forEach { w ->
+            val pct = (w.balance / total * 100).toInt()
+            val color = getWalletColor(w.type)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(8.dp).background(color, CircleShape))
+                    Text(w.name, style = MaterialTheme.typography.bodyMedium, color = Neutral200)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(w.balance.formatToBDT(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Neutral100)
+                    Text("$pct%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                 }
             }
         }
     }
 }
 
-private fun getWalletColor(type: String): Color {
-    return when (type.uppercase()) {
-        "CASH" -> Color(0xFF4CAF50)
-        "MFS" -> Color(0xFFE91E63)
-        "BANK" -> Color(0xFF2196F3)
-        "SAVINGS" -> Color(0xFFFF9800)
-        else -> Color(0xFF9C27B0)
-    }
+private fun getWalletColor(type: String): Color = when (type.uppercase()) {
+    "CASH" -> Success400; "MFS" -> Error400; "BANK" -> Primary400; "SAVINGS" -> Warning400; else -> Accent400
 }

@@ -5,15 +5,20 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 
 object Animations {
-    val FastDuration = 200
-    val MediumDuration = 400
-    val SlowDuration = 600
+    val FastDuration = 150
+    val MediumDuration = 300
+    val SlowDuration = 500
 
     val DefaultTween = tween<Float>(durationMillis = MediumDuration)
     val FastTween = tween<Float>(durationMillis = FastDuration)
-    
+
     val DefaultSpring = spring<Float>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+
+    val GentleSpring = spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessLow
     )
 }

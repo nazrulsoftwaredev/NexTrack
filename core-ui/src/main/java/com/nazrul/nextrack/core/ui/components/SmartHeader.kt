@@ -1,127 +1,111 @@
 package com.nazrul.nextrack.core.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nazrul.nextrack.core.ui.theme.Primary
-import java.text.SimpleDateFormat
-import java.util.*
+import com.nazrul.nextrack.core.ui.theme.Neutral400
+import com.nazrul.nextrack.core.ui.theme.Primary500
+import java.util.Calendar
 
 @Composable
 fun SmartHeader(
     userName: String,
     onProfileClick: () -> Unit,
-    onSearchClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {},
     insight: String? = null
 ) {
-    val date = rememberDateString()
-
-    Column(
+    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp)
+            .padding(top = statusBarPadding + 12.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = getGreeting(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-                Text(
-                    text = userName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onSearchClick) {
-                    Icon(Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onSurface)
+        Column {
+            Text(
+                text = getGreeting(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Neutral400
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "$userName 👋",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            
+            if (insight != null) {
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = Primary500.copy(alpha = 0.14f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(Primary500, CircleShape)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = insight,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Primary500,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                ProfileAvatar(onClick = onProfileClick)
             }
         }
-
-        if (insight != null) {
-            Spacer(modifier = Modifier.height(12.dp))
+        
+        // Profile Avatar with Notification Badge
+        Box(contentAlignment = Alignment.TopEnd) {
             Surface(
-                color = Primary.copy(alpha = 0.05f),
+                onClick = onProfileClick,
                 shape = CircleShape,
-                modifier = Modifier.wrapContentWidth()
+                color = Primary500.copy(alpha = 0.1f),
+                modifier = Modifier.size(52.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .background(Primary, CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = insight,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Primary,
-                        fontWeight = FontWeight.Medium
+                        text = userName.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Primary500
                     )
                 }
             }
+            // Notification Badge
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .background(Color.Red, CircleShape)
+                    .padding(2.dp)
+            )
         }
     }
-}
-
-@Composable
-private fun rememberDateString(): String {
-    return SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
 }
 
 private fun getGreeting(): String {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     return when (hour) {
-        in 0..11 -> "Good morning"
-        in 12..16 -> "Good afternoon"
-        else -> "Good evening"
-    }
-}
-
-@Composable
-private fun ProfileAvatar(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            "NI",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        in 0..11 -> "Good Morning"
+        in 12..16 -> "Good Afternoon"
+        else -> "Good Evening"
     }
 }

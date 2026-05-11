@@ -17,9 +17,14 @@ class SmsImportScheduler @Inject constructor(
 ) {
     private val workManager = WorkManager.getInstance(context)
 
+    /**
+     * Periodic fallback import every 15 minutes.
+     * The BroadcastReceiver handles real-time detection;
+     * this catches any SMS missed while the receiver was inactive.
+     */
     fun schedulePeriodicImports() {
         val workRequest = PeriodicWorkRequestBuilder<SmsImportWorker>(
-            6, TimeUnit.HOURS
+            15, TimeUnit.MINUTES
         ).setConstraints(
             Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
@@ -28,10 +33,8 @@ class SmsImportScheduler @Inject constructor(
 
         workManager.enqueueUniquePeriodicWork(
             "sms_import",
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             workRequest
         )
     }
 }
-
-

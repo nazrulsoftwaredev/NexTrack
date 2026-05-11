@@ -24,7 +24,6 @@ android {
 
 dependencies {
     implementation(project(":core-domain"))
-    implementation(project(":core-data"))
     
     // Hilt
     implementation(libs.hilt.android)

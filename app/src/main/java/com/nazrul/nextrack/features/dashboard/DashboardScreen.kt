@@ -1,24 +1,35 @@
 package com.nazrul.nextrack.features.dashboard
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Transaction
-import com.nazrul.nextrack.core.ui.theme.Primary
+import com.nazrul.nextrack.core.ui.components.SmartHeader
+import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.components.*
-import com.nazrul.nextrack.features.dashboard.utils.DashboardDimens
-import java.util.Calendar
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlin.math.min
 
 @Composable
 fun DashboardScreen(
@@ -30,42 +41,75 @@ fun DashboardScreen(
     onNavigateToAddTransaction: (String) -> Unit = {},
     onNavigateToAddDue: () -> Unit = {},
     onNavigateToAddWallet: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var isBalanceVisible by remember { mutableStateOf(true) }
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
-
-    // Stable Callbacks
-    val onToggleBalanceVisibility = remember { { isBalanceVisible = !isBalanceVisible } }
+    val lazyListState = rememberLazyListState()
+    
+    val scrollOffset by remember {
+        derivedStateOf {
+            if (lazyListState.firstVisibleItemIndex == 0) {
+                lazyListState.firstVisibleItemScrollOffset.toFloat()
+            } else 500f
+        }
+    }
 
     if (uiState.isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Primary)
+            CircularProgressIndicator(color = Primary500)
         }
     } else {
         LazyColumn(
+            state = lazyListState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(DashboardDimens.SectionSpacing)
+            contentPadding = PaddingValues(top = 0.dp, bottom = 160.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            // Hero Balance Card
             item {
-                val netSavings = uiState.monthlyIncome - uiState.monthlyExpense
-                val savingsRate = if (uiState.monthlyIncome > 0) {
-                    (netSavings / uiState.monthlyIncome).coerceIn(0.0, 1.0).toFloat()
-                } else 0f
+                // Header shrink effect
+                val headerScale = (1f - (scrollOffset / 1000f)).coerceAtLeast(0.92f)
+                val headerAlpha = (1f - (scrollOffset / 800f)).coerceAtLeast(0.7f)
 
-                HeroBalanceCard(
-                    totalBalance = uiState.totalBalance,
-                    netMonthly = netSavings,
-                    savingsRate = savingsRate,
-                    isVisible = isBalanceVisible,
-                    onToggleVisibility = onToggleBalanceVisibility,
-                    insights = uiState.smartInsights
-                )
+                Box(modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = headerScale
+                        scaleY = headerScale
+                        alpha = headerAlpha
+                    }
+                ) {
+                    SmartHeader(
+                        userName = "Naz",
+                        onProfileClick = onProfileClick,
+                        insight = if (uiState.pendingPayables > 0) "2 dues" else null
+                    )
+                }
             }
 
-            // Quick Actions
+            item { Spacer(Modifier.height(20.dp)) } // Reduced from 28dp
+
+            item {
+                // Parallax effect for Hero card
+                Box(modifier = Modifier
+                    .graphicsLayer {
+                        translationY = scrollOffset * 0.15f
+                    }
+                ) {
+                    val netSavings = uiState.monthlyIncome - uiState.monthlyExpense
+                    val savingsRate = if (uiState.monthlyIncome > 0) (netSavings / uiState.monthlyIncome).coerceIn(0.0, 1.0).toFloat() else 0f
+                    HeroBalanceCard(
+                        totalBalance = uiState.totalBalance,
+                        netMonthly = netSavings,
+                        savingsRate = savingsRate,
+                        isVisible = isBalanceVisible,
+                        onToggleVisibility = { isBalanceVisible = !isBalanceVisible }
+                    )
+                }
+            }
+
+            item { Spacer(Modifier.height(16.dp)) } // Removed Insights row
+
             item {
                 QuickActionsSection(onActionClick = { action ->
                     when (action) {
@@ -73,11 +117,14 @@ fun DashboardScreen(
                         "expense" -> onNavigateToAddTransaction("Expense")
                         "due" -> onNavigateToAddDue()
                         "transfer" -> onNavigateToAddTransaction("Transfer")
+                        "wallet" -> onNavigateToAddWallet()
+                        "goal" -> onNavigateToGoals()
                     }
                 })
             }
 
-            // Finance Snapshot
+            item { Spacer(Modifier.height(20.dp)) } // Reduced from 24dp
+
             item {
                 DashboardFinanceSnapshot(
                     income = uiState.monthlyIncome,
@@ -87,47 +134,43 @@ fun DashboardScreen(
                 )
             }
 
-            // Goals Progress
+            item { Spacer(Modifier.height(24.dp)) } // Reduced from 32dp
+
             if (uiState.activeGoals.isNotEmpty()) {
                 item {
                     GoalTrackingSection(
                         goals = uiState.activeGoals,
                         onViewAll = onNavigateToGoals,
-                        onGoalClick = { onNavigateToGoalDetails(it.id) })
+                        onGoalClick = { onNavigateToGoalDetails(it.id) }
+                    )
                 }
             }
 
-            // Recent Transactions (Limited to 5)
             if (uiState.recentTransactions.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Recent Activity",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        TextButton(onClick = { /* Navigate to Timeline */ }) {
-                            Text("See All")
-                        }
-                    }
+                item { Spacer(Modifier.height(24.dp)) } // Reduced from 32dp
+                item { 
+                    SectionHeader(
+                        title = "Recent Activity",
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        action = "See All"
+                    ) 
                 }
-                items(
-                    items = uiState.recentTransactions.take(5), key = { it.id }) { transaction ->
+                item { Spacer(Modifier.height(12.dp)) }
+                items(uiState.recentTransactions.take(5), key = { it.id }) { transaction ->
                     TransactionItem(
-                        transaction = transaction, onClick = { selectedTransaction = transaction })
+                        transaction = transaction, 
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                        onClick = { selectedTransaction = transaction }
+                    )
                 }
             }
         }
     }
 
     selectedTransaction?.let { transaction ->
-        TransactionDetailModal(
-            transaction = transaction, onDismiss = { selectedTransaction = null })
+        TransactionDetailModal(transaction = transaction, onDismiss = { selectedTransaction = null })
     }
 }
+
+// Removed FinancialInsightsRow and InsightChip
+

@@ -1,24 +1,4 @@
+@file:Suppress("unused")
 package com.nazrul.nextrack.core.analytics
-
-import javax.annotation.concurrent.Immutable
-
-@Immutable
-data class FinancialStats(
-    val totalIncome: Double = 0.0,
-    val totalExpense: Double = 0.0,
-    val netProfit: Double = 0.0,
-    val savingsRate: Float = 0f,
-    val growthRate: Float = 0f
-)
-
-data class IncomePoint(
-    val label: String,
-    val amount: Double
-)
-
-data class CategoryAnalytics(
-    val category: String,
-    val count: Int,
-    val total: Double = 0.0,
-    val percentage: Float = 0f
-)
+// Models are defined in core-domain/model/AnalyticsModels.kt
+// This file kept empty to avoid duplicate class errors.

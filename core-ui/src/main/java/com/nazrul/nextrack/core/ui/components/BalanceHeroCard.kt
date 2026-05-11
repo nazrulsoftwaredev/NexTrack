@@ -18,9 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nazrul.nextrack.core.ui.theme.OnSurface
-import com.nazrul.nextrack.core.ui.theme.Primary
-import com.nazrul.nextrack.core.ui.theme.SurfaceVariant
+import com.nazrul.nextrack.core.ui.theme.*
 
 @Composable
 fun BalanceHeroCard(
@@ -32,80 +30,45 @@ fun BalanceHeroCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 20.dp)
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(contentPadding)
-    ) {
-        Text(
-            text = greeting,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.5.sp
-            ),
-            color = OnSurface.copy(alpha = 0.5f)
-        )
-        
+    Column(modifier = modifier.fillMaxWidth().padding(contentPadding)) {
+        Text(text = greeting, style = MaterialTheme.typography.bodyMedium, color = Neutral400)
         Spacer(modifier = Modifier.height(12.dp))
-        
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = if (isVisible) balance else "••••••••",
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 36.sp,
-                    letterSpacing = (-1).sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = OnSurface,
+                style = MaterialTheme.typography.displayLarge.copy(letterSpacing = (-1).sp),
+                color = Neutral100,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            
             IconButton(
                 onClick = onToggleVisibility,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(SurfaceVariant)
-                    .size(44.dp)
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(Neutral750)
             ) {
                 Icon(
                     imageVector = if (isVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                     contentDescription = null,
-                    tint = OnSurface,
-                    modifier = Modifier.size(22.dp)
+                    tint = Neutral200,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
-        
         Spacer(modifier = Modifier.height(16.dp))
-        
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clip(RoundedCornerShape(100.dp))
-                .background(Primary.copy(alpha = 0.1f))
+                .clip(RoundedCornerShape(NexTheme.radius.full))
+                .background(Primary500.copy(alpha = 0.1f))
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.CallMade,
-                contentDescription = null,
-                tint = Primary,
-                modifier = Modifier.size(16.dp)
-            )
+            Icon(Icons.Rounded.CallMade, null, tint = Primary400, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = trend,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.2.sp
-                ),
-                color = Primary
-            )
+            Text(text = trend, style = MaterialTheme.typography.labelLarge, color = Primary400)
         }
     }
 }

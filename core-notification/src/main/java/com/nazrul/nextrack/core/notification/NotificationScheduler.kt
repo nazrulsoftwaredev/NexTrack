@@ -2,9 +2,9 @@ package com.nazrul.nextrack.core.notification
 
 import android.content.Context
 import androidx.work.*
-import com.nazrul.nextrack.core.notification.worker.DailyReminderWorker
-import com.nazrul.nextrack.core.notification.worker.OverdueDueWorker
+import com.nazrul.nextrack.core.notification.worker.SmartNotificationWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,35 +15,43 @@ class NotificationScheduler @Inject constructor(
 ) {
     private val workManager = WorkManager.getInstance(context)
 
-    fun scheduleOverdueChecks() {
-        val workRequest = PeriodicWorkRequestBuilder<OverdueDueWorker>(
+    /**
+     * Schedule all smart notifications:
+     * - Daily summary at 9 PM
+     * - Overdue/approaching due checks twice daily
+     */
+    fun scheduleAll() {
+        scheduleDailySmartCheck()
+    }
+
+    private fun scheduleDailySmartCheck() {
+        // Calculate delay to next 9 PM
+        val now = Calendar.getInstance()
+        val target = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 21)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            if (before(now)) add(Calendar.DAY_OF_MONTH, 1)
+        }
+        val delayMs = target.timeInMillis - now.timeInMillis
+
+        val workRequest = PeriodicWorkRequestBuilder<SmartNotificationWorker>(
             1, TimeUnit.DAYS
-        ).setConstraints(
-            Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
-                .build()
-        ).build()
+        ).setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                    .build()
+            ).build()
 
         workManager.enqueueUniquePeriodicWork(
-            "overdue_due_check",
-            ExistingPeriodicWorkPolicy.KEEP,
+            "smart_notifications",
+            ExistingPeriodicWorkPolicy.UPDATE,
             workRequest
         )
     }
 
-    fun scheduleDailyReminder() {
-        val workRequest = PeriodicWorkRequestBuilder<DailyReminderWorker>(
-            1, TimeUnit.DAYS
-        ).setConstraints(
-            Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
-                .build()
-        ).build()
-
-        workManager.enqueueUniquePeriodicWork(
-            "daily_reminder",
-            ExistingPeriodicWorkPolicy.KEEP,
-            workRequest
-        )
-    }
+    // Legacy compat
+    fun scheduleOverdueChecks() = scheduleAll()
+    fun scheduleDailyReminder() = scheduleAll()
 }

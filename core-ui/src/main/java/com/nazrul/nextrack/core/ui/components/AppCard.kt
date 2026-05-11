@@ -11,32 +11,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
-import com.nazrul.nextrack.core.ui.theme.Dimensions
-import com.nazrul.nextrack.core.ui.theme.Surface
+import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.Neutral600
+import com.nazrul.nextrack.core.ui.theme.Neutral800
 
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = Surface.copy(alpha = 0.5f),
+    containerColor: Color = Neutral800,
     contentColor: Color = Color.White,
-    shape: Shape = RoundedCornerShape(28.dp),
-    border: BorderStroke? = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+    shape: Shape = RoundedCornerShape(NexTheme.radius.lg),
+    border: BorderStroke? = BorderStroke(NexTheme.elevation.xs, Neutral600.copy(alpha = 0.3f)),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
+        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor),
         shape = shape,
         border = border,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = NexTheme.elevation.none)
     ) {
-        Column(
-            modifier = Modifier.padding(Dimensions.SpacingLarge)
-        ) {
+        Column(modifier = Modifier.padding(NexTheme.spacing.lg)) {
             content()
         }
     }

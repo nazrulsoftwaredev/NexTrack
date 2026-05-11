@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.ui.components.AppTimelineItem
 import com.nazrul.nextrack.core.ui.components.SkeletonLoader
-import com.nazrul.nextrack.core.ui.theme.Success
+import com.nazrul.nextrack.core.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -33,10 +33,11 @@ fun WorkScreen(
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
 
     Scaffold(
+        containerColor = Neutral900,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onNavigateToAddWork(System.currentTimeMillis()) },
-                containerColor = MaterialTheme.colorScheme.primary,
+                containerColor = Primary500,
                 contentColor = Color.Black,
                 modifier = Modifier
                     .navigationBarsPadding()
@@ -47,26 +48,26 @@ fun WorkScreen(
         }
     ) { padding ->
         if (isLoading) {
-            Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(16.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).padding(NexTheme.spacing.lg)) {
                 repeat(5) {
                     SkeletonLoader(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(80.dp)
-                            .padding(vertical = 8.dp)
+                            .padding(vertical = NexTheme.spacing.sm)
                     )
                 }
             }
         } else {
             if (workLogs.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()), contentAlignment = Alignment.Center) {
-                    Text("No work logs found. Add one to get started!", style = MaterialTheme.typography.bodyLarge, color = Color.Gray)
+                    Text("No work logs found. Add one to get started!", style = MaterialTheme.typography.bodyLarge, color = Neutral500)
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        top = padding.calculateTopPadding() + 16.dp,
+                        top = padding.calculateTopPadding() + NexTheme.spacing.lg,
                         bottom = 140.dp
                     )
                 ) {
@@ -90,14 +91,14 @@ fun WorkScreen(
                             enableDismissFromStartToEnd = false,
                             backgroundContent = {
                                 val color = if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                                    Success.copy(alpha = 0.8f)
+                                    Success400.copy(alpha = 0.8f)
                                 } else Color.Transparent
                                 
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(color)
-                                        .padding(horizontal = 20.dp),
+                                        .padding(horizontal = NexTheme.spacing.xl),
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
                                     Icon(

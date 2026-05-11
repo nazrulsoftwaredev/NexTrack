@@ -39,8 +39,7 @@ fun TimelineScreen(
     }
 
     Scaffold(
-        topBar = { TimelineHeader() },
-        containerColor = Background
+        containerColor = Neutral900
     ) { padding ->
         Column(
             modifier = Modifier
@@ -83,18 +82,19 @@ fun TimelineHeader() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp)
+            .statusBarsPadding()
+            .padding(start = NexTheme.spacing.xxl, end = NexTheme.spacing.xxl, top = NexTheme.spacing.lg, bottom = NexTheme.spacing.sm)
     ) {
         Text(
             "Activity",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = OnBackground
+            color = Neutral100
         )
         Text(
             "Your recent financial history",
             style = MaterialTheme.typography.bodyMedium,
-            color = OnBackground.copy(alpha = 0.5f)
+            color = Neutral100.copy(alpha = 0.5f)
         )
     }
 }
@@ -106,8 +106,8 @@ fun TimelineFilterRow(
     onFilterSelected: (TimelineFilter) -> Unit
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(horizontal = NexTheme.spacing.xxl, vertical = NexTheme.spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)
     ) {
         items(TimelineFilter.entries.toTypedArray()) { filter ->
             val isSelected = filter == selectedFilter
@@ -121,13 +121,13 @@ fun TimelineFilterRow(
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Primary,
-                    selectedLabelColor = OnPrimary,
-                    containerColor = SurfaceVariant.copy(alpha = 0.5f),
-                    labelColor = OnSurface.copy(alpha = 0.6f)
+                    selectedContainerColor = Primary500,
+                    selectedLabelColor = Neutral950,
+                    containerColor = Neutral750.copy(alpha = 0.5f),
+                    labelColor = Neutral100.copy(alpha = 0.6f)
                 ),
                 border = null,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(NexTheme.radius.sm)
             )
         }
     }
@@ -138,14 +138,14 @@ fun ActivityRow(entry: TimelineEntry, isLastInGroup: Boolean) {
     val (icon, tint) = when (entry.type) {
         "TRANSACTION" -> {
             if (entry.title.contains("Income", ignoreCase = true))
-                Icons.Rounded.ArrowUpward to Success
+                Icons.Rounded.ArrowUpward to Success400
             else
-                Icons.Rounded.ArrowDownward to Error
+                Icons.Rounded.ArrowDownward to Error500
         }
-        "WORK" -> Icons.Rounded.WorkOutline to Primary
-        "DUE" -> Icons.Rounded.AccessTime to Warning
-        "TRANSFER_IN", "TRANSFER_OUT" -> Icons.Rounded.SwapHoriz to Primary
-        else -> Icons.Rounded.Circle to OnSurface.copy(alpha = 0.4f)
+        "WORK" -> Icons.Rounded.WorkOutline to Primary500
+        "DUE" -> Icons.Rounded.AccessTime to Warning400
+        "TRANSFER_IN", "TRANSFER_OUT" -> Icons.Rounded.SwapHoriz to Primary500
+        else -> Icons.Rounded.Circle to Neutral100.copy(alpha = 0.4f)
     }
 
     val amount = remember(entry.content) {
@@ -156,7 +156,7 @@ fun ActivityRow(entry: TimelineEntry, isLastInGroup: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = NexTheme.spacing.xxl),
         verticalAlignment = Alignment.Top
     ) {
         // Timeline connector
@@ -182,17 +182,17 @@ fun ActivityRow(entry: TimelineEntry, isLastInGroup: Boolean) {
                     modifier = Modifier
                         .width(2.dp)
                         .height(32.dp)
-                        .background(OnSurface.copy(alpha = 0.05f))
+                        .background(Neutral100.copy(alpha = 0.05f))
                 )
             }
         }
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(NexTheme.spacing.lg))
 
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(bottom = 24.dp)
+                .padding(bottom = NexTheme.spacing.xxl)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -204,13 +204,13 @@ fun ActivityRow(entry: TimelineEntry, isLastInGroup: Boolean) {
                         text = if (entry.type == "TRANSACTION") entry.title.substringAfter(": ").trim() else entry.title,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
-                        color = OnSurface,
+                        color = Neutral100,
                         maxLines = 1
                     )
                     Text(
                         text = "${entry.type.lowercase().replaceFirstChar { it.uppercase() }} • ${entry.timestamp.toTimeStr()}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = OnSurface.copy(alpha = 0.4f)
+                        color = Neutral100.copy(alpha = 0.4f)
                     )
                 }
 
@@ -219,7 +219,7 @@ fun ActivityRow(entry: TimelineEntry, isLastInGroup: Boolean) {
                         text = amount,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = if (tint == Success) Success else OnSurface
+                        color = if (tint == Success400) Success400 else Neutral100
                     )
                 }
             }
@@ -228,8 +228,8 @@ fun ActivityRow(entry: TimelineEntry, isLastInGroup: Boolean) {
                  Text(
                     text = entry.content,
                     style = MaterialTheme.typography.bodySmall,
-                    color = OnSurface.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(top = 4.dp),
+                    color = Neutral100.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(top = NexTheme.spacing.xs),
                     maxLines = 2
                 )
             }
@@ -243,32 +243,32 @@ fun DateGroupHeader(title: String) {
         text = title.uppercase(),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+            .padding(start = NexTheme.spacing.xxl, end = NexTheme.spacing.xxl, top = NexTheme.spacing.xxl, bottom = NexTheme.spacing.lg),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Black,
-        color = OnSurface.copy(alpha = 0.4f),
+        color = Neutral100.copy(alpha = 0.4f),
         letterSpacing = 1.sp
     )
 }
 
 @Composable
 fun TimelineSkeleton() {
-    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+    Column(modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl)) {
         repeat(8) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = NexTheme.spacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SkeletonLoader(
                     modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(20.dp)
+                    shape = RoundedCornerShape(NexTheme.radius.xl)
                 )
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(NexTheme.spacing.lg))
                 Column(modifier = Modifier.weight(1f)) {
                     SkeletonLoader(modifier = Modifier.width(120.dp).height(16.dp))
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(NexTheme.spacing.sm))
                     SkeletonLoader(modifier = Modifier.width(80.dp).height(12.dp))
                 }
             }
@@ -289,18 +289,18 @@ fun EmptyTimelineState() {
             imageVector = Icons.Rounded.History,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = OnSurface.copy(alpha = 0.1f)
+            tint = Neutral100.copy(alpha = 0.1f)
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(NexTheme.spacing.xxl))
         Text(
             "No activity yet",
             style = MaterialTheme.typography.titleMedium,
-            color = OnSurface.copy(alpha = 0.6f)
+            color = Neutral100.copy(alpha = 0.6f)
         )
         Text(
             "Transactions, dues, transfers, and work logs will appear here.",
             style = MaterialTheme.typography.bodySmall,
-            color = OnSurface.copy(alpha = 0.4f),
+            color = Neutral100.copy(alpha = 0.4f),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }

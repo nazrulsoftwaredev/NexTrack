@@ -5,18 +5,18 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
-    // Bottom Nav (New)
+    // Bottom Nav
     object Dashboard : Screen("dashboard", "Home", Icons.Default.Dashboard)
     object Analytics : Screen("analytics", "Analytics", Icons.Default.BarChart)
-    object Timeline : Screen("timeline", "Timeline", Icons.Default.History)
     object Calendar : Screen("calendar", "Calendar", Icons.Default.CalendarMonth)
+    object Network : Screen("network", "Network", Icons.Default.People)
 
     // Other Screens / Hub Items
+    object Timeline : Screen("timeline", "Timeline", Icons.Default.History)
     object Wallets : Screen("wallets", "Money", Icons.Default.AccountBalanceWallet)
     object Work : Screen("work", "Work", Icons.Default.Work)
     object Goals : Screen("goals", "Goals", Icons.Default.Star)
     object Dues : Screen("dues", "Dues", Icons.Default.Flag)
-    object Network : Screen("network", "My Network", Icons.Default.People)
     object Settings : Screen("settings", "Settings", Icons.Default.Settings)
     object Backup : Screen("backup", "Backup", Icons.Default.Backup)
 
@@ -43,21 +43,24 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object AddWallet : Screen("add_wallet", "Add Wallet", Icons.Default.Add)
     object AddDue : Screen("add_due", "Add Due", Icons.Default.Add)
     object AddNetworkEntity : Screen("add_network_entity", "Add Contact", Icons.Default.Add)
+    object MemberDetails : Screen("member_details/{memberId}", "Member Details", Icons.Default.Person) {
+        fun createRoute(memberId: Long) = "member_details/$memberId"
+    }
 }
 
 val bottomNavItems = listOf(
     Screen.Dashboard,
     Screen.Analytics,
-    Screen.Timeline,
-    Screen.Calendar
+    Screen.Calendar,
+    Screen.Network
 )
 
 val profileHubItems = listOf(
+    Screen.Timeline,
     Screen.Wallets,
     Screen.Work,
     Screen.Goals,
     Screen.Dues,
-    Screen.Network,
     Screen.Settings,
     Screen.Backup
 )

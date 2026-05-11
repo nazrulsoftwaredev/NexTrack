@@ -9,6 +9,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppCard
 import com.nazrul.nextrack.core.ui.components.AppTextField
+import com.nazrul.nextrack.core.ui.theme.*
 
 @Composable
 fun BackupScreen(
@@ -35,19 +36,20 @@ fun BackupScreen(
     }
 
     Scaffold(
+        containerColor = Neutral900,
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .padding(NexTheme.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xxl)
         ) {
             Text("Backup & Restore", style = MaterialTheme.typography.headlineMedium)
 
             AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
                     Text("Export Data", style = MaterialTheme.typography.titleLarge)
                     Text(
                         "Export your entire app data to a JSON format. You can copy this and save it safely.",
@@ -73,12 +75,12 @@ fun BackupScreen(
             }
 
             AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
                     Text("Restore Data", style = MaterialTheme.typography.titleLarge)
                     Text(
                         "Paste a previously exported JSON backup here to restore your data. DANGER: This will overwrite current data!",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        color = Error500
                     )
                     AppTextField(
                         value = jsonToImport,
@@ -94,8 +96,8 @@ fun BackupScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = jsonToImport.isNotBlank(),
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
+                        containerColor = Error500,
+                        contentColor = Neutral100
                     )
                 }
             }

@@ -12,12 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nazrul.nextrack.core.ui.theme.OnSurface
-import com.nazrul.nextrack.core.ui.theme.Primary
-import com.nazrul.nextrack.core.ui.theme.SurfaceVariant
+import com.nazrul.nextrack.core.ui.theme.*
 
 @Composable
 fun InsightCard(
@@ -27,36 +23,19 @@ fun InsightCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(SurfaceVariant)
-            .padding(16.dp),
+            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(NexTheme.radius.md))
+            .background(Neutral800)
+            .padding(NexTheme.spacing.lg),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Primary.copy(alpha = 0.1f)),
+            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(NexTheme.radius.xs)).background(Primary500.copy(alpha = 0.1f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Lightbulb,
-                contentDescription = null,
-                tint = Primary,
-                modifier = Modifier.size(20.dp)
-            )
+            Icon(Icons.Rounded.Lightbulb, null, tint = Primary400, modifier = Modifier.size(18.dp))
         }
-        
-        Spacer(modifier = Modifier.width(16.dp))
-        
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium
-            ),
-            color = OnSurface.copy(alpha = 0.9f)
-        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(text = message, style = MaterialTheme.typography.bodyMedium, color = Neutral200)
     }
 }
