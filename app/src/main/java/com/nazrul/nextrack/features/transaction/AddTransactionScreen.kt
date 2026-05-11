@@ -19,6 +19,7 @@ import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
 import com.nazrul.nextrack.core.ui.components.AppTextField
 import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.theme.Neutral900
 import com.nazrul.nextrack.core.ui.theme.Success
 import com.nazrul.nextrack.core.ui.theme.Warning
 import com.nazrul.nextrack.features.dashboard.formatToBDT
@@ -44,6 +45,7 @@ fun AddTransactionScreen(
     }
 
     Scaffold(
+        containerColor = Neutral900,
         topBar = {
             AppTopBar(
                 title = "Add $type",
@@ -59,7 +61,7 @@ fun AddTransactionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(24.dp)
+                .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {

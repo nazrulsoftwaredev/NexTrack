@@ -14,7 +14,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     // Other Screens / Hub Items
     object Timeline : Screen("timeline", "Timeline", Icons.Default.History)
     object Wallets : Screen("wallets", "Money", Icons.Default.AccountBalanceWallet)
-    object Work : Screen("work", "Work", Icons.Default.Work)
+    object Work : Screen("work", "Projects", Icons.Default.BusinessCenter)
     object Goals : Screen("goals", "Goals", Icons.Default.Star)
     object Dues : Screen("dues", "Dues", Icons.Default.Flag)
     object Settings : Screen("settings", "Settings", Icons.Default.Settings)
@@ -32,7 +32,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object Transfer : Screen("transfer", "Transfer", Icons.Default.SwapHoriz)
 
     // Modal routes
-    object AddWork : Screen("add_work/{date}", "Add Work", Icons.Default.Add) {
+    object AddWork : Screen("add_work/{date}", "New Project", Icons.Default.Add) {
         fun createRoute(date: Long) = "add_work/$date"
     }
 
@@ -43,6 +43,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object AddWallet : Screen("add_wallet", "Add Wallet", Icons.Default.Add)
     object AddDue : Screen("add_due", "Add Due", Icons.Default.Add)
     object AddNetworkEntity : Screen("add_network_entity", "Add Contact", Icons.Default.Add)
+    object EditNetworkEntity : Screen("edit_network_entity/{memberId}", "Edit Contact", Icons.Default.Edit) {
+        fun createRoute(memberId: Long) = "edit_network_entity/$memberId"
+    }
     object MemberDetails : Screen("member_details/{memberId}", "Member Details", Icons.Default.Person) {
         fun createRoute(memberId: Long) = "member_details/$memberId"
     }

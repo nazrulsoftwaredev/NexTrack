@@ -75,13 +75,9 @@ class NetworkViewModel @Inject constructor(
         }
     }
 
-    fun addEntity(name: String, type: String, phone: String) {
+    fun addEntity(entity: NetworkEntity) {
         viewModelScope.launch {
-            addNetworkEntityUseCase(
-                NetworkEntity(
-                    name = name, type = type, phone = phone
-                )
-            )
+            addNetworkEntityUseCase(entity)
         }
     }
 

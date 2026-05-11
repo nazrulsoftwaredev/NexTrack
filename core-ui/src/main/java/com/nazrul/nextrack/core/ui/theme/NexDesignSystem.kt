@@ -3,6 +3,7 @@ package com.nazrul.nextrack.core.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -17,7 +18,15 @@ data class NexSpacing(
     val xxl: Dp = 24.dp,
     val xxxl: Dp = 32.dp,
     val huge: Dp = 48.dp,
-    val massive: Dp = 64.dp
+    val massive: Dp = 64.dp,
+    
+    // Layout semantic tokens
+    val screenPadding: Dp = 20.dp,
+    val sectionGap: Dp = 28.dp,
+    val cardPadding: Dp = 24.dp,
+    val itemGap: Dp = 12.dp,
+    val gridGap: Dp = 18.dp,
+    val chipGap: Dp = 10.dp
 )
 
 @Immutable
@@ -41,9 +50,29 @@ data class NexElevation(
     val xl: Dp = 16.dp
 )
 
+@Immutable
+data class NexColors(
+    val primary: Color = Primary500,
+    val primaryVariant: Color = Primary600,
+    val accent: Color = Accent500,
+    val background: Color = Neutral900,
+    val surface: Color = Neutral850,
+    val surfaceVariant: Color = Neutral750,
+    val card: Color = Neutral800,
+    val border: Color = Neutral600,
+    val success: Color = Success500,
+    val error: Color = Error500,
+    val warning: Color = Warning500,
+    val textPrimary: Color = Neutral100,
+    val textSecondary: Color = Neutral400,
+    val textMuted: Color = Neutral500,
+    val divider: Color = Neutral700
+)
+
 val LocalNexSpacing = staticCompositionLocalOf { NexSpacing() }
 val LocalNexRadius = staticCompositionLocalOf { NexRadius() }
 val LocalNexElevation = staticCompositionLocalOf { NexElevation() }
+val LocalNexColors = staticCompositionLocalOf { NexColors() }
 
 object NexTheme {
     val spacing: NexSpacing
@@ -54,6 +83,9 @@ object NexTheme {
 
     val elevation: NexElevation
         @Composable get() = LocalNexElevation.current
+
+    val colors: NexColors
+        @Composable get() = LocalNexColors.current
 }
 
 // Legacy compat aliases

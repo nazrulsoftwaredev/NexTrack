@@ -19,19 +19,21 @@ data class AnalyticsUiState(
     val selectedRange: TimeRange = TimeRange.MONTH,
     val financialStats: FinancialStats = FinancialStats(),
     val incomeTrends: List<IncomePoint> = emptyList(),
+    val trendData: List<TrendPoint> = emptyList(),
     val categoryDistribution: List<CategoryAnalytics> = emptyList(),
     val topClients: List<ClientInsight> = emptyList(),
-    val smartInsights: List<String> = emptyList(),
     val wallets: List<Wallet> = emptyList(),
-    val isBalanceVisible: Boolean = true
+    val isBalanceVisible: Boolean = true,
+    val showExpenseTrend: Boolean = false,
+    val selectedTrendIndex: Int = -1
 )
 
 private data class AnalyticsData(
     val stats: FinancialStats,
     val trend: List<IncomePoint>,
+    val trendData: List<TrendPoint>,
     val categories: List<CategoryAnalytics>,
-    val clients: List<ClientInsight>,
-    val insights: List<String>
+    val clients: List<ClientInsight>
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,23 +45,29 @@ class AnalyticsViewModel @Inject constructor(
 
     private val _selectedRange = MutableStateFlow(TimeRange.MONTH)
     private val _isBalanceVisible = MutableStateFlow(true)
-    
+    private val _showExpenseTrend = MutableStateFlow(false)
+    private val _selectedTrendIndex = MutableStateFlow(-1)
+
     val uiState: StateFlow<AnalyticsUiState> = combine(
-        _selectedRange,
-        _isBalanceVisible
-    ) { range, isVisible -> 
-        range to isVisible
-    }.flatMapLatest { (range, isVisible) ->
+        _selectedRange, _isBalanceVisible, _showExpenseTrend, _selectedTrendIndex
+    ) { range, visible, showExpense, trendIdx ->
+        arrayOf(range, visible, showExpense, trendIdx)
+    }.flatMapLatest { arr ->
+        val range = arr[0] as TimeRange
+        val isVisible = arr[1] as Boolean
+        val showExpense = arr[2] as Boolean
+        val trendIdx = arr[3] as Int
         val (start, end) = getRangeTimestamps(range)
+
         combine(
             combine(
                 analyticsEngine.getFinancialStats(start, end),
                 analyticsEngine.getIncomeTrend(start, end),
+                analyticsEngine.getTrendData(start, end),
                 analyticsEngine.getCategoryDistribution(start, end),
-                analyticsEngine.getTopClients(),
-                analyticsEngine.getSmartInsights()
-            ) { stats, trend, categories, clients, insights ->
-                AnalyticsData(stats, trend, categories, clients, insights)
+                analyticsEngine.getTopClients()
+            ) { stats, trend, trendData, categories, clients ->
+                AnalyticsData(stats, trend, trendData, categories, clients)
             },
             walletRepository.getAllWallets()
         ) { data, wallets ->
@@ -67,15 +75,17 @@ class AnalyticsViewModel @Inject constructor(
                 selectedRange = range,
                 financialStats = data.stats,
                 incomeTrends = data.trend,
+                trendData = data.trendData,
                 categoryDistribution = data.categories,
                 topClients = data.clients,
-                smartInsights = data.insights,
                 wallets = wallets,
                 isBalanceVisible = isVisible,
+                showExpenseTrend = showExpense,
+                selectedTrendIndex = trendIdx,
                 isLoading = false
             )
-        }.onStart { 
-            emit(AnalyticsUiState(isLoading = true, selectedRange = range, isBalanceVisible = isVisible)) 
+        }.onStart {
+            emit(AnalyticsUiState(isLoading = true, selectedRange = range, isBalanceVisible = isVisible))
         }
     }.stateIn(
         scope = viewModelScope,
@@ -85,10 +95,20 @@ class AnalyticsViewModel @Inject constructor(
 
     fun onTimeRangeSelected(range: TimeRange) {
         _selectedRange.value = range
+        _selectedTrendIndex.value = -1
     }
 
     fun toggleBalanceVisibility() {
         _isBalanceVisible.value = !_isBalanceVisible.value
+    }
+
+    fun toggleExpenseTrend() {
+        _showExpenseTrend.value = !_showExpenseTrend.value
+        _selectedTrendIndex.value = -1
+    }
+
+    fun onTrendPointSelected(index: Int) {
+        _selectedTrendIndex.value = if (_selectedTrendIndex.value == index) -1 else index
     }
 
     private fun getRangeTimestamps(range: TimeRange): Pair<Long, Long> {

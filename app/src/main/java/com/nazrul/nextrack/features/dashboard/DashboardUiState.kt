@@ -17,7 +17,7 @@ data class DashboardUiState(
     val todayWorkCount: Int = 0,
     val recentTransactions: List<Transaction> = emptyList(),
     val upcomingWork: List<WorkLog> = emptyList(),
-    val smartInsights: List<String> = emptyList(),
+    val weeklyWorkLogs: List<WorkLog> = emptyList(),
     val wallets: List<Wallet> = emptyList(),
     val activeGoals: List<Goal> = emptyList(),
     val networkEntities: List<NetworkEntity> = emptyList(),

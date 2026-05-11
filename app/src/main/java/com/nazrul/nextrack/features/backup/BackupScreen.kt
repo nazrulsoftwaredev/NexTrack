@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.ui.components.AppButton
@@ -36,24 +37,25 @@ fun BackupScreen(
     }
 
     Scaffold(
-        containerColor = Neutral900,
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(NexTheme.spacing.lg),
+                .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xxl)
         ) {
-            Text("Backup & Restore", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
 
             AppCard {
                 Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
-                    Text("Export Data", style = MaterialTheme.typography.titleLarge)
+                    Text("Export Data", style = MaterialTheme.typography.titleMedium, color = Neutral100)
                     Text(
                         "Export your entire app data to a JSON format. You can copy this and save it safely.",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neutral400
                     )
                     AppButton(
                         text = "Generate Backup JSON",
@@ -76,11 +78,11 @@ fun BackupScreen(
 
             AppCard {
                 Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
-                    Text("Restore Data", style = MaterialTheme.typography.titleLarge)
+                    Text("Restore Data", style = MaterialTheme.typography.titleMedium, color = Neutral100)
                     Text(
-                        "Paste a previously exported JSON backup here to restore your data. DANGER: This will overwrite current data!",
+                        "Paste a previously exported JSON backup here to restore your data. This will overwrite current data!",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Error500
+                        color = Warning400
                     )
                     AppTextField(
                         value = jsonToImport,

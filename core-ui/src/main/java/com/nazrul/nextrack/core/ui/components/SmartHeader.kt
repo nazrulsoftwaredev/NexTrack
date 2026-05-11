@@ -12,8 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nazrul.nextrack.core.ui.theme.Neutral400
-import com.nazrul.nextrack.core.ui.theme.Primary500
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 import java.util.Calendar
 
 @Composable
@@ -23,49 +22,51 @@ fun SmartHeader(
     insight: String? = null
 ) {
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
     
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = statusBarPadding + 12.dp)
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(top = statusBarPadding + spacing.lg)
+            .padding(horizontal = spacing.cardPadding, vertical = spacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
             Text(
-                text = getGreeting(),
+                text = "${getGreeting()},",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Neutral400
+                color = colors.textMuted
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "$userName 👋",
+                text = "$userName ✨",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = colors.textPrimary
             )
             
             if (insight != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(spacing.md + 2.dp))
                 Surface(
                     shape = CircleShape,
-                    color = Primary500.copy(alpha = 0.14f)
+                    color = colors.primary.copy(alpha = 0.12f)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = spacing.md + 2.dp, vertical = spacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
-                                .background(Primary500, CircleShape)
+                                .size(6.dp)
+                                .background(colors.primary.copy(alpha = 0.8f), CircleShape)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(spacing.sm))
                         Text(
                             text = insight,
                             style = MaterialTheme.typography.labelMedium,
-                            color = Primary500,
+                            color = colors.primary,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -73,30 +74,21 @@ fun SmartHeader(
             }
         }
         
-        // Profile Avatar with Notification Badge
-        Box(contentAlignment = Alignment.TopEnd) {
-            Surface(
-                onClick = onProfileClick,
-                shape = CircleShape,
-                color = Primary500.copy(alpha = 0.1f),
-                modifier = Modifier.size(52.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = userName.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Primary500
-                    )
-                }
+        // Compact Profile Hub
+        Surface(
+            onClick = onProfileClick,
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.03f),
+            modifier = Modifier.size(48.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = userName.take(1).uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textMuted
+                )
             }
-            // Notification Badge
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .background(Color.Red, CircleShape)
-                    .padding(2.dp)
-            )
         }
     }
 }
@@ -104,8 +96,8 @@ fun SmartHeader(
 private fun getGreeting(): String {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     return when (hour) {
-        in 0..11 -> "Good Morning"
-        in 12..16 -> "Good Afternoon"
-        else -> "Good Evening"
+        in 0..11 -> "Morning"
+        in 12..16 -> "Afternoon"
+        else -> "Evening"
     }
 }

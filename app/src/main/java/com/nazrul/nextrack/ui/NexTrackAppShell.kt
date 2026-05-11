@@ -1,8 +1,7 @@
 package com.nazrul.nextrack.ui
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -37,6 +36,7 @@ import com.nazrul.nextrack.features.due.DueScreen
 import com.nazrul.nextrack.features.goals.GoalDetailsScreen
 import com.nazrul.nextrack.features.goals.GoalsScreen
 import com.nazrul.nextrack.features.network.AddNetworkEntityScreen
+import com.nazrul.nextrack.features.network.EditNetworkEntityScreen
 import com.nazrul.nextrack.features.network.MemberDetailsScreen
 import com.nazrul.nextrack.features.network.NetworkScreen
 import com.nazrul.nextrack.features.timeline.TimelineScreen
@@ -78,108 +78,246 @@ fun NexTrackAppShell() {
 
     Box(modifier = Modifier.fillMaxSize().background(Neutral900)) {
         NexTrackScaffold(
-            topBar = {
-                // Show top bar on ALL top-level screens EXCEPT Dashboard
-                when (currentRoute) {
-                    Screen.Analytics.route -> AppTopBar(title = "Analytics", subtitle = "Financial insights", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Timeline.route -> AppTopBar(title = "Timeline", subtitle = "Activity history", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Calendar.route -> AppTopBar(title = "Calendar", subtitle = "Schedule view", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Wallets.route -> AppTopBar(title = "Wallets", subtitle = "Manage accounts", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Work.route -> AppTopBar(title = "Work", subtitle = "Track projects", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Goals.route -> AppTopBar(title = "Goals", subtitle = "Savings targets", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Dues.route -> AppTopBar(title = "Dues", subtitle = "Receivables & payables", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Network.route -> AppTopBar(title = "Network", subtitle = "Contacts & clients", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Settings.route -> AppTopBar(title = "Settings", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    Screen.Backup.route -> AppTopBar(title = "Backup", subtitle = "Data management", onProfileClick = { activeModal = AppModal.ProfileHub })
-                    else -> {} // Detail/Add screens handle their own top bar
-                }
-            },
+            topBar = {},
             bottomBar = {
                 if (showBottomBar) {
+                    val centerIcon = when (currentRoute) {
+                        Screen.Dashboard.route -> Icons.Default.Add
+                        Screen.Analytics.route -> Icons.Default.BarChart
+                        Screen.Calendar.route -> Icons.Default.NoteAdd
+                        Screen.Network.route -> Icons.Default.PersonAdd
+                        Screen.Wallets.route -> Icons.Default.AccountBalanceWallet
+                        Screen.Work.route -> Icons.Default.BusinessCenter
+                        Screen.Goals.route -> Icons.Default.Star
+                        Screen.Dues.route -> Icons.Default.Flag
+                        Screen.Timeline.route -> Icons.Default.History
+                        else -> Icons.Default.Add
+                    }
                     FloatingBottomBar(
                         items = bottomNavItems.map { NavigationItem(it.route, it.icon, it.title) },
                         currentRoute = currentRoute,
+                        centerIcon = centerIcon,
                         onItemClick = { route ->
                             navController.navigate(route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true; restoreState = true
                             }
                         },
-                        onCenterClick = { activeModal = AppModal.QuickActions }
+                        onCenterClick = {
+                            when (currentRoute) {
+                                Screen.Dashboard.route -> activeModal = AppModal.QuickActions
+                                Screen.Calendar.route -> navController.navigate(Screen.AddWork.createRoute(System.currentTimeMillis()))
+                                Screen.Network.route -> navController.navigate(Screen.AddNetworkEntity.route)
+                                Screen.Wallets.route -> navController.navigate(Screen.AddWallet.route)
+                                Screen.Work.route -> navController.navigate(Screen.AddWork.createRoute(System.currentTimeMillis()))
+                                Screen.Goals.route -> activeModal = AppModal.QuickActions
+                                Screen.Dues.route -> navController.navigate(Screen.AddDue.route)
+                                else -> activeModal = AppModal.QuickActions
+                            }
+                        }
                     )
                 }
             }
-        ) { innerPadding ->
+        ) { _ ->
             NavHost(
                 navController = navController,
                 startDestination = Screen.Dashboard.route,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = if (currentRoute == Screen.Dashboard.route) 0.dp else innerPadding.calculateTopPadding()),
-                enterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) },
-                exitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMediumLow)) },
-                popEnterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) },
-                popExitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMediumLow)) }
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { fadeIn(tween(300)) },
+                exitTransition = { fadeOut(tween(300)) },
+                popEnterTransition = { fadeIn(tween(300)) },
+                popExitTransition = { fadeOut(tween(300)) }
             ) {
                 // Bottom Nav
                 composable(Screen.Dashboard.route) {
-                    DashboardScreen(
-                        onNavigateToGoals = { navController.navigate(Screen.Goals.route) },
-                        onNavigateToGoalDetails = { id -> navController.navigate(Screen.GoalDetails.createRoute(id)) },
-                        onNavigateToAddTransaction = { type -> navController.navigate(Screen.AddTransaction.createRoute(type)) },
-                        onNavigateToAddDue = { navController.navigate(Screen.AddDue.route) },
-                        onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
-                        onProfileClick = { activeModal = AppModal.ProfileHub }
-                    )
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Dashboard", subtitle = "Overview", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        DashboardScreen(
+                            onNavigateToGoals = { navController.navigate(Screen.Goals.route) },
+                            onNavigateToWork = { navController.navigate(Screen.Work.route) },
+                            onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) },
+                            onNavigateToGoalDetails = { id -> navController.navigate(Screen.GoalDetails.createRoute(id)) },
+                            onNavigateToAddTransaction = { type -> navController.navigate(Screen.AddTransaction.createRoute(type)) },
+                            onNavigateToAddDue = { navController.navigate(Screen.AddDue.route) },
+                            onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
+                            onProfileClick = { activeModal = AppModal.ProfileHub }
+                        )
+                    }
                 }
-                composable(Screen.Analytics.route) { AnalyticsScreen() }
-                composable(Screen.Timeline.route) { TimelineScreen() }
+                composable(Screen.Analytics.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Analytics", subtitle = "Financial insights", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AnalyticsScreen()
+                    }
+                }
+                composable(Screen.Timeline.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Timeline", subtitle = "Activity history", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        TimelineScreen()
+                    }
+                }
                 composable(Screen.Calendar.route) {
-                    CalendarScreen(
-                        onAddWorkLog = { activeModal = AppModal.QuickActions },
-                        onOpenLog = { /* navigate to details if implemented */ }
-                    )
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Calendar", subtitle = "Schedule view", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        CalendarScreen(
+                            onAddWorkLog = { date -> navController.navigate(Screen.AddWork.createRoute(date)) },
+                            onOpenLog = { /* navigate to details if implemented */ }
+                        )
+                    }
                 }
 
                 // Profile Hub
-                composable(Screen.Wallets.route) { WalletScreen(onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) }) }
-                composable(Screen.Work.route) { WorkScreen(onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) }) }
-                composable(Screen.Goals.route) { GoalsScreen() }
-                composable(Screen.Dues.route) { DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) }) }
-                composable(Screen.Network.route) { 
-                    NetworkScreen(
-                        onNavigateToAddNetworkEntity = { navController.navigate(Screen.AddNetworkEntity.route) },
-                        onNavigateToRequest = { /* Handle request navigation */ },
-                        onNavigateToSettlement = { /* Handle settlement navigation */ },
-                        onNavigateToReminders = { /* Handle reminders navigation */ },
-                        onNavigateToMemberDetails = { id -> navController.navigate(Screen.MemberDetails.createRoute(id)) }
-                    )
+                composable(Screen.Wallets.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Wallets", subtitle = "Manage accounts", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        WalletScreen(onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) })
+                    }
                 }
-                composable(Screen.Settings.route) { Text("Settings", color = Neutral100, modifier = Modifier.padding(20.dp)) }
-                composable(Screen.Backup.route) { BackupScreen() }
+                composable(Screen.Work.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Projects", subtitle = "Track operations", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        WorkScreen(onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) })
+                    }
+                }
+                composable(Screen.Goals.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Goals", subtitle = "Savings targets", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        GoalsScreen()
+                    }
+                }
+                composable(Screen.Dues.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Dues", subtitle = "Receivables & payables", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) })
+                    }
+                }
+                composable(Screen.Network.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Network", subtitle = "Contacts & clients", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        NetworkScreen(
+                            onNavigateToAddNetworkEntity = { navController.navigate(Screen.AddNetworkEntity.route) },
+                            onNavigateToMemberDetails = { id -> navController.navigate(Screen.MemberDetails.createRoute(id)) }
+                        )
+                    }
+                }
+                composable(Screen.Settings.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Settings", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Default.Settings, null, tint = Neutral600, modifier = Modifier.size(48.dp))
+                                Text("Settings", style = MaterialTheme.typography.titleMedium, color = Neutral400)
+                                Text("Coming soon", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                            }
+                        }
+                    }
+                }
+                composable(Screen.Backup.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Backup", subtitle = "Data management", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        BackupScreen()
+                    }
+                }
 
                 // Detail Screens
-                composable(Screen.DueDetails.route, arguments = listOf(navArgument("dueId") { type = NavType.LongType })) {
+                composable(
+                    Screen.DueDetails.route,
+                    arguments = listOf(navArgument("dueId") { type = NavType.LongType }),
+                    enterTransition = { slideInHorizontally(tween(300)) { it } },
+                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
+                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
+                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                ) {
                     DueDetailsScreen(onBack = { navController.popBackStack() })
                 }
-                composable(Screen.GoalDetails.route, arguments = listOf(navArgument("goalId") { type = NavType.LongType })) {
+                composable(
+                    Screen.GoalDetails.route,
+                    arguments = listOf(navArgument("goalId") { type = NavType.LongType }),
+                    enterTransition = { slideInHorizontally(tween(300)) { it } },
+                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
+                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
+                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                ) {
                     GoalDetailsScreen(onBack = { navController.popBackStack() })
                 }
-                composable(Screen.MemberDetails.route, arguments = listOf(navArgument("memberId") { type = NavType.LongType })) {
-                    MemberDetailsScreen(onBack = { navController.popBackStack() })
+                composable(
+                    Screen.MemberDetails.route,
+                    arguments = listOf(navArgument("memberId") { type = NavType.LongType }),
+                    enterTransition = { slideInHorizontally(tween(300)) { it } },
+                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
+                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
+                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                ) {
+                    MemberDetailsScreen(
+                        onBack = { navController.popBackStack() },
+                        onEdit = { memberId -> navController.navigate(Screen.EditNetworkEntity.createRoute(memberId)) }
+                    )
                 }
-                composable(Screen.Transfer.route) { TransferScreen(onBack = { navController.popBackStack() }) }
+                composable(
+                    Screen.EditNetworkEntity.route,
+                    arguments = listOf(navArgument("memberId") { type = NavType.LongType }),
+                    enterTransition = { slideInHorizontally(tween(300)) { it } },
+                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
+                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
+                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                ) {
+                    EditNetworkEntityScreen(
+                        onBack = { navController.popBackStack() },
+                        onDeleted = {
+                            navController.popBackStack(Screen.Network.route, inclusive = false)
+                        }
+                    )
+                }
+                composable(
+                    Screen.Transfer.route,
+                    enterTransition = { slideInHorizontally(tween(300)) { it } },
+                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
+                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
+                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                ) { TransferScreen(onBack = { navController.popBackStack() }) }
 
                 // Add Screens
-                composable(Screen.AddTransaction.route, arguments = listOf(navArgument("type") { type = NavType.StringType })) { entry ->
+                composable(
+                    Screen.AddTransaction.route,
+                    arguments = listOf(navArgument("type") { type = NavType.StringType }),
+                    enterTransition = { slideInVertically(tween(300)) { it } },
+                    exitTransition = { slideOutVertically(tween(300)) { it } },
+                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
+                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                ) { entry ->
                     AddTransactionScreen(type = entry.arguments?.getString("type") ?: "expense", onBack = { navController.popBackStack() })
                 }
-                composable(Screen.AddWork.route, arguments = listOf(navArgument("date") { type = NavType.LongType })) { entry ->
+                composable(
+                    Screen.AddWork.route,
+                    arguments = listOf(navArgument("date") { type = NavType.LongType }),
+                    enterTransition = { slideInVertically(tween(300)) { it } },
+                    exitTransition = { slideOutVertically(tween(300)) { it } },
+                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
+                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                ) { entry ->
                     AddWorkScreen(date = entry.arguments?.getLong("date") ?: System.currentTimeMillis(), onBack = { navController.popBackStack() })
                 }
-                composable(Screen.AddWallet.route) { AddWalletScreen(onBack = { navController.popBackStack() }) }
-                composable(Screen.AddDue.route) { DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) }) }
-                composable(Screen.AddNetworkEntity.route) { AddNetworkEntityScreen(onBack = { navController.popBackStack() }) }
+                composable(
+                    Screen.AddWallet.route,
+                    enterTransition = { slideInVertically(tween(300)) { it } },
+                    exitTransition = { slideOutVertically(tween(300)) { it } },
+                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
+                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                ) { AddWalletScreen(onBack = { navController.popBackStack() }) }
+                composable(
+                    Screen.AddDue.route,
+                    enterTransition = { slideInVertically(tween(300)) { it } },
+                    exitTransition = { slideOutVertically(tween(300)) { it } },
+                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
+                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                ) { DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) }) }
+                composable(
+                    Screen.AddNetworkEntity.route,
+                    enterTransition = { slideInVertically(tween(300)) { it } },
+                    exitTransition = { slideOutVertically(tween(300)) { it } },
+                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
+                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                ) { AddNetworkEntityScreen(onBack = { navController.popBackStack() }) }
             }
         }
     }
@@ -206,7 +344,7 @@ fun QuickActionsSheet(onDismiss: () -> Unit, onActionClick: (String) -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickActionCard("Work Log", Icons.Default.WorkHistory, Accent400, Modifier.weight(1f)) { onActionClick(Screen.AddWork.createRoute(System.currentTimeMillis())) }
+                QuickActionCard("Project", Icons.Default.BusinessCenter, Accent400, Modifier.weight(1f)) { onActionClick(Screen.AddWork.createRoute(System.currentTimeMillis())) }
                 QuickActionCard("New Due", Icons.Default.Flag, Warning400, Modifier.weight(1f)) { onActionClick(Screen.AddDue.route) }
                 QuickActionCard("Wallet", Icons.Default.AccountBalanceWallet, Primary300, Modifier.weight(1f)) { onActionClick(Screen.AddWallet.route) }
             }

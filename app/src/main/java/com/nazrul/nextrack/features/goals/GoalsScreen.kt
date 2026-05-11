@@ -101,7 +101,7 @@ fun GoalsOverviewRow(goals: List<Goal>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NexTheme.spacing.md),
+            .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.md)
     ) {
         AppStatCard(
@@ -142,7 +142,7 @@ fun GoalItem(
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NexTheme.spacing.md)
+            .padding(horizontal = 20.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

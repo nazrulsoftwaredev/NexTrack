@@ -75,6 +75,7 @@ fun TransferScreen(
     }
 
     Scaffold(
+        containerColor = Neutral900,
         topBar = {
             AppTopBar(
                 title = "Transfer Funds",
@@ -91,7 +92,7 @@ fun TransferScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(NexTheme.spacing.xxl)
+                .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xl)
         ) {

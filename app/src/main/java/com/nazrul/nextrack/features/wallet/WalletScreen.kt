@@ -13,15 +13,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,20 +77,54 @@ fun WalletScreen(onNavigateToAddWallet: () -> Unit = {}, viewModel: WalletViewMo
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WalletPagerSection(wallets: List<Wallet>, onWalletSelected: (Wallet) -> Unit, onDeleteRequested: (Wallet) -> Unit, onAddWallet: () -> Unit) {
+fun WalletPagerSection(
+    wallets: List<Wallet>,
+    onWalletSelected: (Wallet) -> Unit,
+    onDeleteRequested: (Wallet) -> Unit,
+    onAddWallet: () -> Unit
+) {
     val pagerState = rememberPagerState(pageCount = { wallets.size + 1 })
-    LaunchedEffect(pagerState.currentPage) { if (pagerState.currentPage < wallets.size) onWalletSelected(wallets[pagerState.currentPage]) }
+    val haptic = LocalHapticFeedback.current
+
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage < wallets.size) onWalletSelected(wallets[pagerState.currentPage])
+    }
 
     Column {
-        HorizontalPager(state = pagerState, contentPadding = PaddingValues(horizontal = 40.dp), pageSpacing = 14.dp) { page ->
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 40.dp),
+            pageSpacing = 14.dp
+        ) { page ->
             val mod = Modifier.graphicsLayer {
                 val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
                 alpha = lerp(0.7f, 1f, 1f - offset.coerceIn(0f, 1f))
                 scaleY = lerp(0.92f, 1f, 1f - offset.coerceIn(0f, 1f))
                 scaleX = lerp(0.95f, 1f, 1f - offset.coerceIn(0f, 1f))
             }
-            if (page < wallets.size) WalletCard(wallets[page], mod) { onDeleteRequested(wallets[page]) }
-            else AddWalletCard(mod, onAddWallet)
+            
+            if (page < wallets.size) {
+                val wallet = wallets[page]
+                val brandColor = remember(wallet.name) { detectWalletBrand(wallet.name)?.color ?: Primary500 }
+                
+                WalletCard(
+                    name = wallet.name,
+                    type = wallet.type,
+                    balance = wallet.balance.formatToBDT(),
+                    brandColor = brandColor,
+                    accountNumber = wallet.accountNumber,
+                    isLarge = true,
+                    modifier = mod.combinedClickable(
+                        onClick = { /* Already handled by pager selection */ },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onDeleteRequested(wallet)
+                        }
+                    )
+                )
+            } else {
+                AddWalletCard(mod, onAddWallet)
+            }
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -118,43 +151,6 @@ fun AddWalletCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
                 Icon(Icons.Default.AddCircleOutline, null, tint = Primary400, modifier = Modifier.size(40.dp))
                 Spacer(Modifier.height(8.dp))
                 Text("Add Wallet", style = MaterialTheme.typography.titleSmall, color = Primary400, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-fun WalletCard(wallet: Wallet, modifier: Modifier = Modifier, onDelete: () -> Unit) {
-    val gradient = when (wallet.type) {
-        "Bank" -> Brush.linearGradient(listOf(Primary600, Primary500))
-        "MFS" -> Brush.linearGradient(listOf(Color(0xFFD4145A), Color(0xFFFBB03B)))
-        else -> Brush.linearGradient(listOf(Accent500, Color(0xFF80D0C7)))
-    }
-    Card(modifier = modifier.fillMaxWidth().height(180.dp), shape = RoundedCornerShape(NexTheme.radius.xl), elevation = CardDefaults.cardElevation(4.dp)) {
-        Box(Modifier.fillMaxSize().background(gradient).padding(20.dp)) {
-            Box(Modifier.size(120.dp).offset(x = 160.dp, y = (-60).dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)))
-            Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                    Column {
-                        Text(wallet.name, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(wallet.type.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f), letterSpacing = 1.sp)
-                    }
-                    Icon(when (wallet.type) { "Bank" -> Icons.Default.AccountBalance; "MFS" -> Icons.Default.Smartphone; else -> Icons.Default.AccountBalanceWallet }, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(28.dp))
-                }
-                Spacer(Modifier.weight(1f))
-                if (!wallet.accountNumber.isNullOrBlank()) {
-                    Text("•••• ${wallet.accountNumber!!.takeLast(4)}", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), letterSpacing = 2.sp)
-                    Spacer(Modifier.height(10.dp))
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                    Column {
-                        Text("BALANCE", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
-                        Text(wallet.balance.formatToBDT(), style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.2f))) {
-                        Icon(Icons.Outlined.Delete, "Delete", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
-                    }
-                }
             }
         }
     }

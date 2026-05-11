@@ -16,15 +16,17 @@ import com.nazrul.nextrack.features.dashboard.formatToBDT
 
 @Composable
 fun DueWarningChip(totalDue: Double, onClick: () -> Unit) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        color = Warning500.copy(alpha = 0.1f),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenPadding),
+        color = colors.warning.copy(alpha = 0.1f),
         shape = RoundedCornerShape(NexTheme.radius.sm),
         onClick = onClick
     ) {
-        Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Default.Warning, null, tint = Warning400, modifier = Modifier.size(18.dp))
-            Text("Due warning: ${totalDue.formatToBDT()}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Warning400, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(modifier = Modifier.padding(horizontal = spacing.md + 2.dp, vertical = spacing.sm + 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm + 2.dp)) {
+            Icon(Icons.Default.Warning, null, tint = colors.warning, modifier = Modifier.size(18.dp))
+            Text("Due warning: ${totalDue.formatToBDT()}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

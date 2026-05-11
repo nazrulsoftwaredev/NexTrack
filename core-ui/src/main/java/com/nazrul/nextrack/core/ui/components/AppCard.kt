@@ -12,16 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import com.nazrul.nextrack.core.ui.theme.NexTheme
-import com.nazrul.nextrack.core.ui.theme.Neutral600
-import com.nazrul.nextrack.core.ui.theme.Neutral800
 
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = Neutral800,
-    contentColor: Color = Color.White,
+    containerColor: Color = NexTheme.colors.card,
+    contentColor: Color = NexTheme.colors.textPrimary,
     shape: Shape = RoundedCornerShape(NexTheme.radius.lg),
-    border: BorderStroke? = BorderStroke(NexTheme.elevation.xs, Neutral600.copy(alpha = 0.3f)),
+    border: BorderStroke? = BorderStroke(NexTheme.elevation.xs, NexTheme.colors.border.copy(alpha = 0.3f)),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(

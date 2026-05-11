@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import com.nazrul.nextrack.core.domain.model.DueType
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.ui.components.AppBottomSheet
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
@@ -114,8 +116,8 @@ fun TransactionDetailModal(
 }
 
 @Composable
-private fun DetailItem(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun DetailItem(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
@@ -127,6 +129,148 @@ private fun DetailItem(label: String, value: String) {
             color = Color.White,
             fontWeight = FontWeight.Medium
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WorkDetailModal(
+    workLog: WorkLog,
+    client: NetworkEntity?,
+    onDismiss: () -> Unit
+) {
+    val dateFormat = remember { SimpleDateFormat("dd MMMM yyyy", Locale.getDefault()) }
+    val timeFormat = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
+
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = workLog.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = workLog.category,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Surface(
+                    color = when(workLog.status) {
+                        "Completed" -> Success.copy(alpha = 0.1f)
+                        "In Progress" -> Warning.copy(alpha = 0.1f)
+                        else -> Primary.copy(alpha = 0.1f)
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, when(workLog.status) {
+                        "Completed" -> Success
+                        "In Progress" -> Warning
+                        else -> Primary
+                    }.copy(alpha = 0.3f))
+                ) {
+                    Text(
+                        text = workLog.status,
+                        color = when(workLog.status) {
+                            "Completed" -> Success
+                            "In Progress" -> Warning
+                            else -> Primary
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (client != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Primary.copy(alpha = 0.1f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(client.name.take(1).uppercase(), color = Primary, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Client", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
+                        Text(client.name, style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+
+            Row(Modifier.fillMaxWidth()) {
+                DetailItem(
+                    label = "Date",
+                    value = dateFormat.format(Date(workLog.date)),
+                    modifier = Modifier.weight(1f)
+                )
+                if (workLog.startTime != null) {
+                    DetailItem(
+                        label = "Time",
+                        value = timeFormat.format(Date(workLog.startTime!!)),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            if (workLog.location.isNotBlank()) {
+                DetailItem(label = "Location", value = workLog.location)
+            }
+
+            if (workLog.description.isNotBlank()) {
+                DetailItem(label = "Description", value = workLog.description)
+            }
+
+            Row(Modifier.fillMaxWidth()) {
+                DetailItem(
+                    label = "Budget",
+                    value = "৳${workLog.income.toInt()}",
+                    modifier = Modifier.weight(1f)
+                )
+                DetailItem(
+                    label = "Progress",
+                    value = "${workLog.progress}%",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AppButton(
+                text = "Close",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
     }
 }
 

@@ -1,7 +1,6 @@
 package com.nazrul.nextrack.features.network
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -18,10 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -29,9 +26,8 @@ import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppTextField
 import com.nazrul.nextrack.core.ui.components.AppTopBar
-import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditNetworkEntityScreen(
     onBack: () -> Unit,
@@ -43,7 +39,7 @@ fun EditNetworkEntityScreen(
     when (val state = uiState) {
         is EditNetworkUiState.Loading -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Primary500)
+                CircularProgressIndicator(color = NexTheme.colors.primary)
             }
         }
         is EditNetworkUiState.Success -> {
@@ -60,7 +56,7 @@ fun EditNetworkEntityScreen(
         }
         is EditNetworkUiState.Error -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(state.message, color = Error500)
+                Text(state.message, color = NexTheme.colors.error)
             }
         }
     }
@@ -90,36 +86,39 @@ private fun EditEntityContent(
     if (showDeleteConfirmation) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = false },
-            title = { Text("Delete Contact?", color = Neutral100) },
-            text = { Text("This will permanently remove this contact and all associated data.", color = Neutral400) },
+            title = { Text("Delete Contact?", color = NexTheme.colors.textPrimary) },
+            text = { Text("This will permanently remove this contact and all associated data.", color = NexTheme.colors.textSecondary) },
             confirmButton = {
-                TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = Error400)) {
+                TextButton(onClick = { 
+                    showDeleteConfirmation = false
+                    onDelete() 
+                }, colors = ButtonDefaults.textButtonColors(contentColor = NexTheme.colors.error)) {
                     Text("Delete")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmation = false }) {
-                    Text("Cancel", color = Neutral400)
+                    Text("Cancel", color = NexTheme.colors.textSecondary)
                 }
             },
-            containerColor = Neutral900,
-            shape = RoundedCornerShape(28.dp)
+            containerColor = NexTheme.colors.background,
+            shape = RoundedCornerShape(NexTheme.radius.xl)
         )
     }
 
     Scaffold(
-        containerColor = Neutral950,
+        containerColor = NexTheme.colors.background,
         topBar = {
             AppTopBar(
-                title = "Edit Relationship",
+                title = "Edit Contact",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Neutral100)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = NexTheme.colors.textPrimary)
                     }
                 },
                 actions = {
                     IconButton(onClick = { showDeleteConfirmation = true }) {
-                        Icon(Icons.Rounded.DeleteOutline, "Delete Contact", tint = Error400)
+                        Icon(Icons.Rounded.DeleteOutline, "Delete Contact", tint = NexTheme.colors.error)
                     }
                 }
             )
@@ -131,11 +130,11 @@ private fun EditEntityContent(
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                    .padding(horizontal = NexTheme.spacing.screenPadding, vertical = NexTheme.spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xxl)
             ) {
                 CrmSection(title = "Identity", icon = Icons.Rounded.Person) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)) {
                         AppTextField(
                             value = name,
                             onValueChange = { name = it },
@@ -166,9 +165,9 @@ private fun EditEntityContent(
                 }
 
                 CrmSection(title = "Relationship", icon = Icons.Rounded.Category) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)) {
                         val types = listOf("Client", "Vendor", "Event", "CCTV", "Friend", "Family")
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
                             items(types) { type ->
                                 val isSelected = relationshipType == type
                                 FilterChip(
@@ -176,10 +175,10 @@ private fun EditEntityContent(
                                     onClick = { relationshipType = type },
                                     label = { Text(type) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Primary500.copy(alpha = 0.2f),
-                                        selectedLabelColor = Primary400,
-                                        containerColor = Neutral850,
-                                        labelColor = Neutral400
+                                        selectedContainerColor = NexTheme.colors.primary.copy(alpha = 0.2f),
+                                        selectedLabelColor = NexTheme.colors.primary,
+                                        containerColor = NexTheme.colors.surface,
+                                        labelColor = NexTheme.colors.textSecondary
                                     )
                                 )
                             }
@@ -187,8 +186,8 @@ private fun EditEntityContent(
                         val tags = listOf("VIP", "Frequent", "Late Payer", "High Trust", "Corporate")
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)
                         ) {
                             tags.forEach { tag ->
                                 val isSelected = selectedTags.contains(tag)
@@ -198,8 +197,8 @@ private fun EditEntityContent(
                                     },
                                     label = { Text(tag) },
                                     colors = AssistChipDefaults.assistChipColors(
-                                        containerColor = if (isSelected) Primary500.copy(alpha = 0.1f) else Color.Transparent,
-                                        labelColor = if (isSelected) Primary400 else Neutral500
+                                        containerColor = if (isSelected) NexTheme.colors.primary.copy(alpha = 0.1f) else Color.Transparent,
+                                        labelColor = if (isSelected) NexTheme.colors.primary else NexTheme.colors.textMuted
                                     )
                                 )
                             }
@@ -211,18 +210,18 @@ private fun EditEntityContent(
                     Surface(
                         onClick = { showBusinessDetails = !showBusinessDetails },
                         color = Color.Transparent,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(NexTheme.radius.md)
                     ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Icon(Icons.Rounded.Business, null, tint = Primary400, modifier = Modifier.size(20.dp))
-                                Text("Business Details", style = MaterialTheme.typography.titleSmall, color = Neutral100)
+                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = NexTheme.spacing.sm), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.itemGap)) {
+                                Icon(Icons.Rounded.Business, null, tint = NexTheme.colors.primary, modifier = Modifier.size(20.dp))
+                                Text("Business Details", style = MaterialTheme.typography.titleSmall, color = NexTheme.colors.textPrimary)
                             }
-                            Icon(if (showBusinessDetails) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Neutral500)
+                            Icon(if (showBusinessDetails) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = NexTheme.colors.textMuted)
                         }
                     }
                     AnimatedVisibility(visible = showBusinessDetails) {
-                        Column(modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(modifier = Modifier.padding(top = NexTheme.spacing.lg), verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)) {
                             AppTextField(value = companyName, onValueChange = { companyName = it }, label = "Company Name", modifier = Modifier.fillMaxWidth())
                             AppTextField(value = jobTitle, onValueChange = { jobTitle = it }, label = "Job Title", modifier = Modifier.fillMaxWidth())
                             AppTextField(value = address, onValueChange = { address = it }, label = "Office Address", modifier = Modifier.fillMaxWidth())
@@ -236,7 +235,7 @@ private fun EditEntityContent(
                 Spacer(Modifier.height(80.dp))
             }
 
-            Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(brush = Brush.verticalGradient(listOf(Color.Transparent, Neutral950.copy(alpha = 0.95f)))).padding(24.dp)) {
+            Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(brush = Brush.verticalGradient(listOf(Color.Transparent, NexTheme.colors.background.copy(alpha = 0.95f)))).padding(NexTheme.spacing.screenPadding)) {
                 AppButton(
                     text = "Save Changes",
                     onClick = {
@@ -260,3 +259,4 @@ private fun EditEntityContent(
         }
     }
 }
+

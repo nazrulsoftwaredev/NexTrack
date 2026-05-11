@@ -15,8 +15,14 @@ fun Entity.toModel(): Model {
         startTime = startTime,
         endTime = endTime,
         income = income,
+        advancePaid = advancePaid,
         expense = expense,
+        workerCost = workerCost,
+        equipmentCost = equipmentCost,
+        transportCost = transportCost,
         status = status,
+        priority = priority,
+        progress = progress,
         notes = notes
     )
 }
@@ -33,8 +39,14 @@ fun Model.toEntity(): Entity {
         startTime = startTime,
         endTime = endTime,
         income = income,
+        advancePaid = advancePaid,
         expense = expense,
+        workerCost = workerCost,
+        equipmentCost = equipmentCost,
+        transportCost = transportCost,
         status = status,
+        priority = priority,
+        progress = progress,
         notes = notes
     )
 }

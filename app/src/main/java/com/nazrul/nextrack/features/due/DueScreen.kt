@@ -58,7 +58,7 @@ fun DueScreen(onNavigateToDetails: (Long) -> Unit, viewModel: DueViewModel = hil
         DueSegmentedControl(selectedTab, { selectedTab = it }, receivables.count { !it.isCompleted }, payables.count { !it.isCompleted })
 
         if (isLoading) {
-            Column(Modifier.padding(16.dp)) { repeat(4) { SkeletonLoader(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 6.dp), RoundedCornerShape(NexTheme.radius.md)) } }
+            Column(Modifier.padding(20.dp)) { repeat(4) { SkeletonLoader(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 6.dp), RoundedCornerShape(NexTheme.radius.md)) } }
         } else {
             val currentList = remember(selectedTab, receivables, payables, filterStatus, searchQuery, peopleMap) {
                 val base = if (selectedTab == 0) receivables else payables
@@ -70,7 +70,7 @@ fun DueScreen(onNavigateToDetails: (Long) -> Unit, viewModel: DueViewModel = hil
                 }
             }
             if (currentList.isEmpty()) DueEmptyState(selectedTab, filterStatus) { showAddDialog = true }
-            else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 140.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 140.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(currentList, key = { it.id }) { due -> DueCard(due, peopleMap[due.networkEntityId], { onNavigateToDetails(due.id) }, { dueForQuickAction = due }) }
             }
         }
@@ -99,7 +99,7 @@ fun QuickDueActions(due: Due, person: NetworkEntity?, onAction: (String) -> Unit
 
 @Composable
 fun DueHeroCard(netBalance: Double, receivableTotal: Double, payableTotal: Double, overdueCount: Int) {
-    Surface(Modifier.fillMaxWidth().padding(16.dp), color = Neutral850, shape = RoundedCornerShape(NexTheme.radius.xl)) {
+    Surface(Modifier.fillMaxWidth().padding(20.dp), color = Neutral850, shape = RoundedCornerShape(NexTheme.radius.xl)) {
         Column(Modifier.padding(20.dp)) {
             Text(if (netBalance >= 0) "People owe you" else "You owe", style = MaterialTheme.typography.labelLarge, color = Neutral500)
             Text(netBalance.absoluteValue.formatToBDT(), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = if (netBalance >= 0) Success400 else Error400)
@@ -121,7 +121,7 @@ fun DueHeroCard(netBalance: Double, receivableTotal: Double, payableTotal: Doubl
 
 @Composable
 fun DueSearchFilterRow(searchQuery: String, onSearchChange: (String) -> Unit, selectedFilter: String, onFilterSelected: (String) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp)) {
         OutlinedTextField(
             value = searchQuery, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             placeholder = { Text("Search by name...", color = Neutral500) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = Neutral500) },
@@ -179,7 +179,7 @@ fun StatusPill(status: DueStatus) {
 
 @Composable
 fun DueSegmentedControl(selectedTab: Int, onTabSelected: (Int) -> Unit, receivableCount: Int, payableCount: Int) {
-    Surface(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(44.dp), color = Neutral800, shape = RoundedCornerShape(NexTheme.radius.sm)) {
+    Surface(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(44.dp), color = Neutral800, shape = RoundedCornerShape(NexTheme.radius.sm)) {
         Row(Modifier.fillMaxSize()) {
             TabPill("Receivables", receivableCount, selectedTab == 0, { onTabSelected(0) }, Modifier.weight(1f))
             TabPill("Payables", payableCount, selectedTab == 1, { onTabSelected(1) }, Modifier.weight(1f))

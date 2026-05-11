@@ -10,11 +10,17 @@ import com.nazrul.nextrack.core.domain.usecase.work.AddWorkLogUseCase
 import com.nazrul.nextrack.core.domain.usecase.work.GetWorkLogsUseCase
 import com.nazrul.nextrack.core.domain.usecase.work.UpdateWorkLogUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.*
 import javax.inject.Inject
+
+data class WorkStats(
+    val activeCount: Int = 0,
+    val todayCount: Int = 0,
+    val pendingCount: Int = 0,
+    val totalRevenue: Double = 0.0
+)
 
 @HiltViewModel
 class WorkViewModel @Inject constructor(
@@ -26,7 +32,30 @@ class WorkViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _workLogs = MutableStateFlow<List<WorkLog>>(emptyList())
-    val workLogs: StateFlow<List<WorkLog>> = _workLogs.asStateFlow()
+    private val _selectedStatus = MutableStateFlow("All")
+    val selectedStatus: StateFlow<String> = _selectedStatus.asStateFlow()
+
+    private val _selectedDate = MutableStateFlow(System.currentTimeMillis())
+    val selectedDate: StateFlow<Long> = _selectedDate.asStateFlow()
+
+    val filteredWorkLogs: StateFlow<List<WorkLog>> = combine(
+        _workLogs,
+        _selectedStatus,
+        _selectedDate
+    ) { logs, status, date ->
+        logs.filter { log ->
+            val statusMatch = if (status == "All") true else log.status == status
+            statusMatch
+        }.sortedByDescending { it.date }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val stats = _workLogs.map { logs ->
+        val active = logs.count { it.status != "Completed" }
+        val todayCount = logs.count { isToday(it.date) }
+        val pending = logs.count { it.status == "Scheduled" }
+        val revenue = logs.filter { it.status == "Completed" }.sumOf { it.income }
+        WorkStats(active, todayCount, pending, revenue)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WorkStats())
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -41,11 +70,19 @@ class WorkViewModel @Inject constructor(
         loadData()
     }
 
+    private fun isToday(dateMillis: Long): Boolean {
+        val calendar = Calendar.getInstance()
+        val todayDay = calendar.get(Calendar.DAY_OF_YEAR)
+        val todayYear = calendar.get(Calendar.YEAR)
+        calendar.timeInMillis = dateMillis
+        return todayDay == calendar.get(Calendar.DAY_OF_YEAR) && todayYear == calendar.get(Calendar.YEAR)
+    }
+
     private fun loadData() {
         _isLoading.value = true
         viewModelScope.launch {
             getWorkLogsUseCase().collect { logs ->
-                _workLogs.value = logs.sortedByDescending { log -> log.date }
+                _workLogs.value = logs
                 updateSuggestions(logs, _clients.value)
                 _isLoading.value = false
             }
@@ -76,6 +113,14 @@ class WorkViewModel @Inject constructor(
         _suggestedClients.value = suggested.ifEmpty { entities.take(3) }
     }
 
+    fun setStatusFilter(status: String) {
+        _selectedStatus.value = status
+    }
+
+    fun setSelectedDate(date: Long) {
+        _selectedDate.value = date
+    }
+
     fun addWorkLog(
         client: NetworkEntity,
         title: String,
@@ -98,9 +143,22 @@ class WorkViewModel @Inject constructor(
 
     fun updateStatus(workLog: WorkLog, newStatus: String) {
         viewModelScope.launch {
-            val updatedLog = workLog.copy(status = newStatus)
+            val updatedLog = workLog.copy(status = newStatus, progress = if (newStatus == "Completed") 100 else workLog.progress)
             updateWorkLogUseCase(updatedLog)
             if (newStatus == "Completed") {
+                automationManager.onWorkCompleted(updatedLog)
+            }
+        }
+    }
+
+    fun updateProgress(workLog: WorkLog, newProgress: Int) {
+        viewModelScope.launch {
+            val updatedLog = workLog.copy(
+                progress = newProgress,
+                status = if (newProgress == 100) "Completed" else if (newProgress > 0 && workLog.status == "Scheduled") "In Progress" else workLog.status
+            )
+            updateWorkLogUseCase(updatedLog)
+            if (updatedLog.status == "Completed" && workLog.status != "Completed") {
                 automationManager.onWorkCompleted(updatedLog)
             }
         }

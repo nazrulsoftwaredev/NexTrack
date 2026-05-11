@@ -2,7 +2,6 @@ package com.nazrul.nextrack.features.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nazrul.nextrack.core.analytics.AnalyticsEngine
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.usecase.transaction.GetTransactionsUseCase
@@ -33,11 +32,7 @@ class DashboardViewModel @Inject constructor(
     private val getWorkLogsUseCase: GetWorkLogsUseCase,
     private val getGoalsUseCase: GetGoalsUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
-    private val addTransactionUseCase: AddTransactionUseCase,
-    private val addWalletUseCase: AddWalletUseCase,
-    private val addDueUseCase: AddDueUseCase,
-    private val dueRepository: DueRepository,
-    private val analyticsEngine: AnalyticsEngine
+    private val dueRepository: DueRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -47,48 +42,6 @@ class DashboardViewModel @Inject constructor(
         loadDashboardData()
     }
 
-    fun addTransaction(walletId: Long, amount: Double, type: String, category: String, note: String) {
-        viewModelScope.launch {
-            addTransactionUseCase(
-                Transaction(
-                    walletId = walletId,
-                    amount = amount,
-                    type = type,
-                    category = category,
-                    note = note,
-                    date = System.currentTimeMillis()
-                )
-            )
-        }
-    }
-
-    fun addWallet(name: String, type: String, accountNumber: String?, balance: Double) {
-        viewModelScope.launch {
-            addWalletUseCase(
-                Wallet(
-                    name = name,
-                    type = type,
-                    accountNumber = accountNumber,
-                    balance = balance
-                )
-            )
-        }
-    }
-
-    fun addDue(networkEntityId: Long, amount: Double, dueDate: Long, type: DueType, notes: String) {
-        viewModelScope.launch {
-            addDueUseCase(
-                Due(
-                    networkEntityId = networkEntityId,
-                    type = type,
-                    totalAmount = amount,
-                    dueDate = dueDate,
-                    status = "Pending",
-                    notes = notes
-                )
-            )
-        }
-    }
 
     private fun loadDashboardData() {
         viewModelScope.launch {
@@ -98,37 +51,55 @@ class DashboardViewModel @Inject constructor(
                 getWorkLogsUseCase(),
                 getGoalsUseCase(),
                 getNetworkEntitiesUseCase(),
-                dueRepository.getAllDues(),
-                analyticsEngine.getSmartInsights()
+                dueRepository.getAllDues()
             ) { array ->
-                @Suppress("UNCHECKED_CAST")
-                val wallets = array[0] as List<Wallet>
-                @Suppress("UNCHECKED_CAST")
-                val transactions = array[1] as List<Transaction>
-                @Suppress("UNCHECKED_CAST")
-                val workLogs = array[2] as List<WorkLog>
-                @Suppress("UNCHECKED_CAST")
-                val goals = array[3] as List<Goal>
-                @Suppress("UNCHECKED_CAST")
-                val networkEntities = array[4] as List<NetworkEntity>
-                @Suppress("UNCHECKED_CAST")
-                val dues = array[5] as List<Due>
-                @Suppress("UNCHECKED_CAST")
-                val insights = array[6] as List<String>
+                @Suppress("UNCHECKED_CAST") val wallets = array[0] as List<Wallet>
+
+                @Suppress("UNCHECKED_CAST") val transactions = array[1] as List<Transaction>
+
+                @Suppress("UNCHECKED_CAST") val workLogs = array[2] as List<WorkLog>
+
+                @Suppress("UNCHECKED_CAST") val goals = array[3] as List<Goal>
+
+                @Suppress("UNCHECKED_CAST") val networkEntities = array[4] as List<NetworkEntity>
+
+                @Suppress("UNCHECKED_CAST") val dues = array[5] as List<Due>
 
                 val currentMonth = Calendar.getInstance().get(Calendar.MONTH)
                 val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-                
+
                 val monthlyTransactions = transactions.filter {
                     val cal = Calendar.getInstance().apply { timeInMillis = it.date }
                     cal.get(Calendar.MONTH) == currentMonth && cal.get(Calendar.YEAR) == currentYear
                 }
 
-                val monthlyIncome = monthlyTransactions.filter { it.type == "Income" }.sumOf { it.amount }
-                val monthlyExpense = monthlyTransactions.filter { it.type == "Expense" }.sumOf { it.amount }
+                val monthlyIncome =
+                    monthlyTransactions.filter { it.type == "Income" }.sumOf { it.amount }
+                val monthlyExpense =
+                    monthlyTransactions.filter { it.type == "Expense" }.sumOf { it.amount }
 
-                val pendingReceivables = dues.filter { it.type == DueType.Receivable && it.status != "Paid" }.sumOf { it.totalAmount - it.paidAmount }
-                val pendingPayables = dues.filter { it.type == DueType.Payable && it.status != "Paid" }.sumOf { it.totalAmount - it.paidAmount }
+                val pendingReceivables =
+                    dues.filter { it.type == DueType.Receivable && it.status != "Paid" }
+                        .sumOf { it.totalAmount - it.paidAmount }
+                val pendingPayables =
+                    dues.filter { it.type == DueType.Payable && it.status != "Paid" }
+                        .sumOf { it.totalAmount - it.paidAmount }
+
+                val startOfToday = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+
+                val endOfWeek = Calendar.getInstance().apply {
+                    timeInMillis = startOfToday
+                    add(Calendar.DAY_OF_YEAR, 7)
+                }.timeInMillis
+
+                val weeklyWorkLogs = workLogs.filter {
+                    it.date in startOfToday..endOfWeek
+                }
 
                 DashboardUiState(
                     totalBalance = wallets.sumOf { it.balance },
@@ -139,7 +110,7 @@ class DashboardViewModel @Inject constructor(
                     todayWorkCount = workLogs.count { it.status == "Scheduled" || it.status == "Ongoing" },
                     recentTransactions = transactions.take(5),
                     upcomingWork = workLogs.filter { it.status == "Scheduled" }.take(3),
-                    smartInsights = insights,
+                    weeklyWorkLogs = weeklyWorkLogs,
                     wallets = wallets,
                     activeGoals = goals.filter { !it.isCompleted }.take(3),
                     networkEntities = networkEntities,

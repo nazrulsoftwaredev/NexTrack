@@ -37,10 +37,18 @@ class AnalyticsRepositoryImpl @Inject constructor(
             all.filter { it.type == "Income" && it.date in start..end }
                 .groupBy { txn ->
                     val cal = java.util.Calendar.getInstance().apply { timeInMillis = txn.date }
-                    "${cal.get(java.util.Calendar.MONTH) + 1}/${cal.get(java.util.Calendar.DAY_OF_MONTH)}"
+                    cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    cal.set(java.util.Calendar.MINUTE, 0)
+                    cal.set(java.util.Calendar.SECOND, 0)
+                    cal.set(java.util.Calendar.MILLISECOND, 0)
+                    cal.timeInMillis
                 }
-                .map { (label, items) -> IncomePoint(label, items.sumOf { it.amount }) }
-                .sortedBy { it.label }
+                .map { (dayMillis, items) ->
+                    val cal = java.util.Calendar.getInstance().apply { timeInMillis = dayMillis }
+                    val label = "${cal.get(java.util.Calendar.DAY_OF_MONTH)}/${cal.get(java.util.Calendar.MONTH) + 1}"
+                    IncomePoint(label, items.sumOf { it.amount }, dayMillis)
+                }
+                .sortedBy { it.date }
         }
     }
 

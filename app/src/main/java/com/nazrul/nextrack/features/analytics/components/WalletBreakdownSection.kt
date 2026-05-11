@@ -19,30 +19,77 @@ import com.nazrul.nextrack.features.dashboard.formatToBDT
 @Composable
 fun WalletBreakdownSection(wallets: List<Wallet>) {
     val total = wallets.sumOf { it.balance }.coerceAtLeast(1.0)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Neutral750)) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.xxl)
+    ) {
+        // Segmented Bar
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(spacing.sm)
+                .clip(CircleShape)
+                .background(colors.surface.copy(alpha = 0.3f))
+        ) {
             wallets.forEach { w ->
                 val weight = (w.balance / total).toFloat()
-                if (weight > 0) Box(Modifier.fillMaxHeight().weight(weight).background(getWalletColor(w.type)))
+                if (weight > 0.01f) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .weight(weight)
+                            .background(getWalletColor(w.type, colors))
+                    )
+                }
             }
         }
-        wallets.forEach { w ->
-            val pct = (w.balance / total * 100).toInt()
-            val color = getWalletColor(w.type)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(8.dp).background(color, CircleShape))
-                    Text(w.name, style = MaterialTheme.typography.bodyMedium, color = Neutral200)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(w.balance.formatToBDT(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Neutral100)
-                    Text("$pct%", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+
+        // Wallet List
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.xl)) {
+            wallets.filter { it.balance > 0 }.forEach { w ->
+                val pct = (w.balance / total * 100).toInt()
+                val color = getWalletColor(w.type, colors)
+                
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            Box(Modifier.size(spacing.xs + 2.dp).background(color, CircleShape))
+                            Text(
+                                text = w.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Spacer(Modifier.height(spacing.xs))
+                        Text(
+                            text = w.balance.formatToBDT(),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
+                    }
+                    
+                    Text(
+                        text = "$pct%",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textSecondary
+                    )
                 }
             }
         }
     }
 }
 
-private fun getWalletColor(type: String): Color = when (type.uppercase()) {
-    "CASH" -> Success400; "MFS" -> Error400; "BANK" -> Primary400; "SAVINGS" -> Warning400; else -> Accent400
+@Composable
+private fun getWalletColor(type: String, colors: NexColors): Color = when (type.uppercase()) {
+    "CASH" -> Success400; "MFS" -> Error400; "BANK" -> colors.primary; "SAVINGS" -> Warning400; else -> Accent400
 }

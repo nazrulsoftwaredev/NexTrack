@@ -8,18 +8,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.nazrul.nextrack.core.ui.theme.Neutral100
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
-    Row(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Neutral100)
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    Row(modifier = modifier.fillMaxWidth().padding(horizontal = spacing.screenPadding), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
         if (action != null) TextButton(onClick = onAction) { Text(action, fontWeight = FontWeight.SemiBold) }
     }
 }
 
 @Composable
 fun SectionTitle(title: String, modifier: Modifier = Modifier) {
-    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Neutral100, modifier = modifier.padding(horizontal = 20.dp))
+    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = NexTheme.colors.textPrimary, modifier = modifier.padding(horizontal = NexTheme.spacing.screenPadding))
 }

@@ -12,9 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nazrul.nextrack.core.ui.theme.Neutral400
-import com.nazrul.nextrack.core.ui.theme.Primary500
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 
 @Composable
 fun AppStatCard(
@@ -22,17 +22,18 @@ fun AppStatCard(
     value: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    valueColor: Color = Primary500,
-    containerColor: Color = MaterialTheme.colorScheme.surface
+    valueColor: Color = NexTheme.colors.primary,
+    containerColor: Color = NexTheme.colors.surface
 ) {
+    val spacing = NexTheme.spacing
     AppCard(modifier = modifier, containerColor = containerColor) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = label, style = MaterialTheme.typography.labelMedium, color = Neutral400)
+                Text(text = label, style = MaterialTheme.typography.labelMedium, color = NexTheme.colors.textSecondary)
                 if (icon != null) {
                     Box(
                         modifier = Modifier.size(32.dp).clip(CircleShape).background(valueColor.copy(alpha = 0.1f)),
@@ -42,7 +43,7 @@ fun AppStatCard(
                     }
                 }
             }
-            Text(text = value, style = MaterialTheme.typography.titleLarge, color = valueColor)
+            Text(text = value, style = MaterialTheme.typography.titleLarge, color = valueColor, fontWeight = FontWeight.Bold)
         }
     }
 }

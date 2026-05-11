@@ -1,200 +1,390 @@
 package com.nazrul.nextrack.features.network
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Message
+import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nazrul.nextrack.core.ui.theme.*
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.nazrul.nextrack.core.domain.model.Due
+import com.nazrul.nextrack.core.domain.model.DueType
+import com.nazrul.nextrack.core.domain.model.NetworkEntity
+import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.SkeletonLoader
+import com.nazrul.nextrack.core.ui.theme.NexTheme
+import java.text.SimpleDateFormat
+import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MemberDetailsScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onEdit: (Long) -> Unit,
+    viewModel: MemberDetailsViewModel = hiltViewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+
     Scaffold(
-        containerColor = Neutral950,
+        containerColor = NexTheme.colors.background,
         topBar = {
-            TopAppBar(
-                title = { Text("Member Details", color = Neutral100, fontWeight = FontWeight.Bold) },
+            AppTopBar(
+                title = "Client Profile",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = NexTheme.colors.textPrimary)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                actions = {
+                    val state = uiState
+                    if (state is MemberDetailsUiState.Success) {
+                        IconButton(onClick = { onEdit(state.entity.id) }) {
+                            Icon(Icons.Rounded.Edit, "Edit Contact", tint = NexTheme.colors.primary)
+                        }
+                    }
+                }
             )
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            item {
-                MemberProfileHeader()
+        when (val state = uiState) {
+            is MemberDetailsUiState.Loading -> LoadingState(padding)
+            is MemberDetailsUiState.Success -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentPadding = PaddingValues(bottom = NexTheme.spacing.xxxl),
+                    verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xxl)
+                ) {
+                    item {
+                        MemberProfileHeader(state.entity)
+                    }
+
+                    item {
+                        FinancialRelationshipSummary(
+                            totalValue = state.entity.totalBusinessValue,
+                            receivable = state.totalReceivable,
+                            payable = state.totalPayable
+                        )
+                    }
+
+                    item {
+                        ContactActions(state.entity)
+                    }
+
+                    if (!state.entity.companyName.isNullOrBlank() || !state.entity.jobTitle.isNullOrBlank() || state.entity.address.isNotBlank()) {
+                        item {
+                            BusinessInfoSection(state.entity)
+                        }
+                    }
+
+                    if (state.entity.notes.isNotBlank()) {
+                        item {
+                            NotesSection(state.entity.notes)
+                        }
+                    }
+
+                    if (state.dues.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Recent Activity",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = NexTheme.colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl)
+                            )
+                        }
+
+                        items(state.dues) { due ->
+                            ActivityHistoryItem(due)
+                        }
+                    }
+                }
             }
-            
-            item {
-                MemberStatsGrid()
-            }
-            
-            item {
-                ActionButtonsRow()
-            }
-            
-            item {
-                Text(
-                    "Recent Activity",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Neutral100
-                )
-            }
-            
-            items(5) {
-                ActivityHistoryItem()
-                Spacer(Modifier.height(12.dp))
+            is MemberDetailsUiState.Error -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(state.message, color = NexTheme.colors.error)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun MemberProfileHeader() {
+private fun MemberProfileHeader(entity: NetworkEntity) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NexTheme.spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(80.dp)
+                .size(90.dp)
                 .clip(CircleShape)
                 .background(
                     brush = Brush.linearGradient(
-                        listOf(Primary500.copy(alpha = 0.2f), Neutral800)
+                        listOf(NexTheme.colors.primary.copy(alpha = 0.2f), NexTheme.colors.card)
                     )
                 ),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                "N",
+                entity.name.take(1).uppercase(),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
-                color = Primary400
+                color = NexTheme.colors.primary
             )
         }
-        
-        Spacer(Modifier.height(16.dp))
-        
+
+        Spacer(Modifier.height(NexTheme.spacing.lg))
+
         Text(
-            "Nazrul",
-            style = MaterialTheme.typography.headlineSmall,
+            entity.name,
+            style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
-            color = Neutral100
+            color = NexTheme.colors.textPrimary
         )
-        Text(
-            "Client • 01700-000000",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Neutral500
-        )
+        
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm),
+            modifier = Modifier.padding(top = NexTheme.spacing.xs)
+        ) {
+            Surface(
+                color = NexTheme.colors.primary.copy(alpha = 0.1f),
+                shape = CircleShape,
+                border = BorderStroke(0.5.dp, NexTheme.colors.primary.copy(alpha = 0.2f))
+            ) {
+                Text(
+                    entity.relationshipType,
+                    modifier = Modifier.padding(horizontal = NexTheme.spacing.md, vertical = NexTheme.spacing.xs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NexTheme.colors.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                "•",
+                color = NexTheme.colors.border
+            )
+            Text(
+                entity.phone,
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexTheme.colors.textMuted
+            )
+        }
     }
 }
 
 @Composable
-private fun MemberStatsGrid() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        StatCard("Total Received", "৳12,500", Success400, Modifier.weight(1f))
-        StatCard("Total Pending", "৳2,396", Error400, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun StatCard(label: String, value: String, color: Color, modifier: Modifier) {
+private fun FinancialRelationshipSummary(totalValue: Double, receivable: Double, payable: Double) {
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = Neutral900,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NexTheme.spacing.xxl),
+        shape = RoundedCornerShape(NexTheme.radius.xl),
+        color = NexTheme.colors.background,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Neutral500)
-            Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
+        Column(Modifier.padding(NexTheme.spacing.screenPadding)) {
+            Text("Business Relationship", style = MaterialTheme.typography.labelMedium, color = NexTheme.colors.textMuted)
+            Spacer(Modifier.height(NexTheme.spacing.lg))
+            
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                SummaryItem("Receivable", "৳%,.0f".format(receivable), NexTheme.colors.success)
+                SummaryItem("Payable", "৳%,.0f".format(payable), NexTheme.colors.error)
+                SummaryItem("Total Value", "৳%,.0f".format(totalValue), NexTheme.colors.textPrimary)
+            }
         }
     }
 }
 
 @Composable
-private fun ActionButtonsRow() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        ActionButton(Icons.Rounded.Call, "Call", Modifier.weight(1f))
-        ActionButton(Icons.AutoMirrored.Rounded.Message, "WhatsApp", Modifier.weight(1f))
-        ActionButton(Icons.Rounded.NotificationsActive, "Remind", Modifier.weight(1f))
+private fun SummaryItem(label: String, value: String, color: Color) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
     }
 }
 
 @Composable
-private fun ActionButton(icon: ImageVector, label: String, modifier: Modifier) {
+private fun ContactActions(entity: NetworkEntity) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NexTheme.spacing.xxl),
+        horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.itemGap)
+    ) {
+        if (entity.phone.isNotBlank()) {
+            ActionButton(Icons.Rounded.Call, "Call", NexTheme.colors.primary, Modifier.weight(1f)) {
+                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entity.phone}"))
+                context.startActivity(intent)
+            }
+        }
+        
+        val whatsappNumber = entity.whatsapp ?: entity.phone
+        if (whatsappNumber.isNotBlank()) {
+            ActionButton(Icons.AutoMirrored.Rounded.Message, "WhatsApp", NexTheme.colors.success, Modifier.weight(1f)) {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$whatsappNumber"))
+                context.startActivity(intent)
+            }
+        }
+
+        if (!entity.email.isNullOrBlank()) {
+            ActionButton(Icons.Rounded.Email, "Email", NexTheme.colors.warning, Modifier.weight(1f)) {
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${entity.email}"))
+                context.startActivity(intent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(icon: ImageVector, label: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
     Surface(
         modifier = modifier,
-        onClick = {},
-        shape = RoundedCornerShape(NexTheme.radius.md),
-        color = Neutral850,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f))
+        onClick = onClick,
+        shape = RoundedCornerShape(NexTheme.radius.lg),
+        color = color.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.15f))
     ) {
         Column(
-            Modifier.padding(vertical = 12.dp),
+            Modifier.padding(vertical = NexTheme.spacing.itemGap),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xs)
         ) {
-            Icon(icon, null, tint = Neutral200, modifier = Modifier.size(20.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Neutral300)
+            Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Medium)
         }
     }
 }
 
 @Composable
-private fun ActivityHistoryItem() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(NexTheme.radius.md),
-        color = Neutral850.copy(alpha = 0.5f)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(8.dp).background(Success400, CircleShape))
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Payment Received", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Neutral100)
-                Text("Oct 24, 2023", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+private fun BusinessInfoSection(entity: NetworkEntity) {
+    CrmDetailSection(title = "Business Details", icon = Icons.Rounded.Business) {
+        Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.itemGap)) {
+            if (!entity.companyName.isNullOrBlank()) {
+                DetailRow("Company", entity.companyName!!)
             }
-            Text("+৳500", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Success400)
+            if (!entity.jobTitle.isNullOrBlank()) {
+                DetailRow("Job Title", entity.jobTitle!!)
+            }
+            if (entity.address.isNotBlank()) {
+                DetailRow("Address", entity.address)
+            }
         }
     }
 }
+
+@Composable
+private fun NotesSection(notes: String) {
+    CrmDetailSection(title = "Notes & Reminders", icon = Icons.AutoMirrored.Rounded.Notes) {
+        Text(
+            text = notes,
+            style = MaterialTheme.typography.bodyMedium,
+            color = NexTheme.colors.textSecondary,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun CrmDetailSection(title: String, icon: ImageVector, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.itemGap)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
+            Icon(icon, null, tint = NexTheme.colors.primary, modifier = Modifier.size(18.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall, color = NexTheme.colors.textPrimary, fontWeight = FontWeight.Bold)
+        }
+        Surface(
+            color = NexTheme.colors.background.copy(alpha = 0.5f),
+            shape = RoundedCornerShape(NexTheme.radius.lg),
+            border = BorderStroke(1.dp, NexTheme.colors.card)
+        ) {
+            Box(Modifier.padding(NexTheme.spacing.lg)) {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = NexTheme.colors.textMuted)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = NexTheme.colors.textPrimary, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun ActivityHistoryItem(due: Due) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NexTheme.spacing.xxl, vertical = NexTheme.spacing.xs),
+        shape = RoundedCornerShape(NexTheme.radius.lg),
+        color = NexTheme.colors.background.copy(alpha = 0.4f)
+    ) {
+        Row(
+            modifier = Modifier.padding(NexTheme.spacing.lg),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val color = if (due.type == DueType.Receivable) NexTheme.colors.success else NexTheme.colors.error
+            Box(Modifier.size(8.dp).background(color, CircleShape))
+            Spacer(Modifier.width(NexTheme.spacing.lg))
+            Column(Modifier.weight(1f)) {
+                Text(due.notes.ifBlank { "Due Payment" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = NexTheme.colors.textPrimary)
+                Text(
+                    SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date(due.dueDate)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NexTheme.colors.textMuted
+                )
+            }
+            Text(
+                "${if (due.type == DueType.Receivable) "+" else "-"}৳%,.0f".format(due.totalAmount),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = color
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadingState(padding: PaddingValues) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .padding(NexTheme.spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xl)
+    ) {
+        SkeletonLoader(Modifier.size(90.dp).clip(CircleShape).align(Alignment.CenterHorizontally))
+        SkeletonLoader(Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(NexTheme.radius.xl)))
+        SkeletonLoader(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(NexTheme.radius.lg)))
+    }
+}
+

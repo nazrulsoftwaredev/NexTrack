@@ -17,7 +17,9 @@ import javax.inject.Inject
 data class AddWorkUiState(
     val date: Long = System.currentTimeMillis(),
     val networkEntities: List<NetworkEntity> = emptyList(),
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val savedSuccessfully: Boolean = false
 )
 
 @HiltViewModel
@@ -31,7 +33,7 @@ class AddWorkViewModel @Inject constructor(
     val uiState: StateFlow<AddWorkUiState> = _uiState.asStateFlow()
 
     init {
-        val dateMillis = savedStateHandle.get<String>("date")?.toLongOrNull() ?: System.currentTimeMillis()
+        val dateMillis = savedStateHandle.get<Long>("date") ?: System.currentTimeMillis()
         _uiState.value = _uiState.value.copy(date = dateMillis)
         loadNetworkEntities()
     }
@@ -54,9 +56,20 @@ class AddWorkViewModel @Inject constructor(
         category: String,
         description: String,
         status: String,
-        location: String
+        location: String,
+        priority: String,
+        startTime: Long?,
+        endTime: Long?,
+        income: Double,
+        advancePaid: Double,
+        workerCost: Double,
+        equipmentCost: Double,
+        transportCost: Double,
+        progress: Int,
+        notes: String
     ) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true)
             addWorkLogUseCase(
                 WorkLog(
                     networkEntityId = networkEntityId,
@@ -65,9 +78,20 @@ class AddWorkViewModel @Inject constructor(
                     description = description,
                     date = _uiState.value.date,
                     status = status,
-                    location = location
+                    location = location,
+                    priority = priority,
+                    startTime = startTime,
+                    endTime = endTime,
+                    income = income,
+                    advancePaid = advancePaid,
+                    workerCost = workerCost,
+                    equipmentCost = equipmentCost,
+                    transportCost = transportCost,
+                    progress = progress,
+                    notes = notes
                 )
             )
+            _uiState.value = _uiState.value.copy(isSaving = false, savedSuccessfully = true)
         }
     }
 }

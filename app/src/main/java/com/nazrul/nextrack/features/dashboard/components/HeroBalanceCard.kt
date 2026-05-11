@@ -1,17 +1,11 @@
 package com.nazrul.nextrack.features.dashboard.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingDown
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
@@ -35,27 +29,32 @@ fun HeroBalanceCard(
     onToggleVisibility: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+
     val isPositive = netMonthly >= 0
-    val accentColor = if (isPositive) Success400 else Error400
+    val accentColor = if (isPositive) Success400.copy(alpha = 0.85f) else Error400.copy(alpha = 0.85f)
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = spacing.screenPadding),
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = Neutral850,
+        color = colors.surface,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
     ) {
         Box(
             modifier = Modifier.background(
-                Brush.radialGradient(
-                    colors = listOf(accentColor.copy(alpha = 0.1f), Color.Transparent),
-                    center = androidx.compose.ui.geometry.Offset(0f, 0f),
-                    radius = 800f
+                Brush.linearGradient(
+                    colors = listOf(
+                        colors.primary.copy(alpha = 0.14f),
+                        colors.accent.copy(alpha = 0.06f),
+                        colors.surface
+                    )
                 )
             )
         ) {
-            Column(modifier = Modifier.padding(24.dp)) {
+            Column(modifier = Modifier.padding(horizontal = spacing.cardPadding, vertical = spacing.sectionGap)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -63,35 +62,33 @@ fun HeroBalanceCard(
                 ) {
                     Text(
                         text = "Total Balance",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Neutral400
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary.copy(alpha = 0.95f),
+                        fontWeight = FontWeight.Normal
                     )
-                    IconButton(onClick = onToggleVisibility, modifier = Modifier.size(24.dp)) {
+                    IconButton(
+                        onClick = onToggleVisibility,
+                        modifier = Modifier.size(24.dp)
+                    ) {
                         Icon(
                             imageVector = if (isVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                             contentDescription = null,
-                            tint = Neutral500,
+                            tint = colors.textMuted.copy(alpha = 0.55f),
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(spacing.gridGap))
 
-                AnimatedContent(
-                    targetState = isVisible,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "bal_anim"
-                ) { visible ->
-                    Text(
-                        text = if (visible) totalBalance.formatToBDT() else "••••••••",
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Neutral100
-                    )
-                }
+                Text(
+                    text = if (isVisible) totalBalance.formatToBDT() else "••••••••",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(spacing.xxxl))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -99,33 +96,25 @@ fun HeroBalanceCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = if (isPositive) Icons.AutoMirrored.Rounded.TrendingUp else Icons.AutoMirrored.Rounded.TrendingDown,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
                         val prefix = if (netMonthly > 0) "+" else ""
                         Text(
-                            text = "$prefix${netMonthly.formatToBDT()} this month",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "↑ $prefix${netMonthly.formatToBDT()} this month",
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
-                            color = Neutral100
+                            color = colors.primary
                         )
                     }
 
-                    // Minimal savings badge
                     Surface(
                         shape = CircleShape,
-                        color = accentColor.copy(alpha = 0.1f),
-                        border = BorderStroke(0.5.dp, accentColor.copy(alpha = 0.2f))
+                        color = Color.Transparent,
+                        border = BorderStroke(0.6.dp, accentColor.copy(alpha = 0.15f))
                     ) {
                         Text(
                             text = "${(savingsRate * 100).roundToInt()}% saved",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs + 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = accentColor
                         )
                     }

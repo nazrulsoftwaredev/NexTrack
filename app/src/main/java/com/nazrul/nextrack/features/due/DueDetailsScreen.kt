@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.features.common.RecordPaymentModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 
@@ -37,14 +38,17 @@ fun DueDetailsScreen(onBack: () -> Unit, viewModel: DueDetailsViewModel = hiltVi
     Scaffold(
         containerColor = Neutral900,
         topBar = {
-            TopAppBar(
-                title = { Text("Due Details", color = Neutral100) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200) } },
+            AppTopBar(
+                title = "Due Details",
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200)
+                    }
+                },
                 actions = {
                     IconButton(onClick = {}) { Icon(Icons.Default.Edit, null, tint = Neutral300) }
                     IconButton(onClick = { showDeleteDialog = true }) { Icon(Icons.Default.Delete, null, tint = Error400) }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                }
             )
         },
         bottomBar = {

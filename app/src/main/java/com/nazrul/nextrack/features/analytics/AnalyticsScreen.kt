@@ -1,10 +1,11 @@
 package com.nazrul.nextrack.features.analytics
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -12,138 +13,167 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.automirrored.outlined.TrendingDown
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.analytics.components.WalletBreakdownSection
+import com.nazrul.nextrack.features.dashboard.components.SectionHeader
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 
 @Composable
 fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 120.dp)
-    ) {
-        item {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(NexTheme.radius.xl),
-                color = Neutral850,
-                border = BorderStroke(1.dp, Neutral800)
-            ) {
-                BalanceHeroCard(
-                    balance = "৳${uiState.financialStats.netProfit.toInt()}",
-                    trend = if (uiState.financialStats.growthRate != 0f) "${uiState.financialStats.growthRate}% from last range" else "Track your profit",
-                    greeting = "Total Profit",
-                    isVisible = uiState.isBalanceVisible,
-                    onToggleVisibility = viewModel::toggleBalanceVisibility,
-                    contentPadding = PaddingValues(20.dp)
-                )
+    val infiniteTransition = rememberInfiniteTransition(label = "ambient")
+    val ambientAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.04f, targetValue = 0.08f, animationSpec = infiniteRepeatable(
+            animation = tween(4000, easing = LinearEasing), repeatMode = RepeatMode.Reverse
+        ), label = "ambient_alpha"
+    )
+
+    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        Box(
+            modifier = Modifier.fillMaxSize().alpha(ambientAlpha).graphicsLayer {
+                translationX = -300f; translationY = -200f
             }
+        ) {
+            Spacer(modifier = Modifier.size(600.dp).graphicsLayer { alpha = 0.4f }.drawWithContent {
+                drawContent()
+                drawRect(brush = Brush.radialGradient(listOf(colors.primary, Color.Transparent)))
+            })
         }
 
-        item { TimeFilterRow(uiState.selectedRange, viewModel::onTimeRangeSelected) }
-
-        item { KpiGrid(uiState.financialStats) }
-
-        if (uiState.incomeTrends.isNotEmpty()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 140.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
+        ) {
             item {
-                SectionHeader("Income Trend")
-                IncomeTrendChart(uiState.incomeTrends)
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xxl).padding(top = spacing.screenPadding),
+                    shape = RoundedCornerShape(NexTheme.radius.xl),
+                    color = colors.background.copy(alpha = 0.42f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                ) {
+                    Box(modifier = Modifier.background(Brush.radialGradient(
+                        colors = listOf(colors.primary.copy(alpha = 0.15f), Color.Transparent), radius = 800f
+                    ))) {
+                        BalanceHeroCard(
+                            balance = uiState.financialStats.netProfit.formatToBDT(),
+                            trend = if (uiState.financialStats.growthRate != 0f) "${uiState.financialStats.growthRate}% from last range" else "Financial Summary",
+                            greeting = "Net Profit",
+                            isVisible = uiState.isBalanceVisible,
+                            onToggleVisibility = viewModel::toggleBalanceVisibility,
+                            contentPadding = PaddingValues(spacing.xxl)
+                        )
+                    }
+                }
             }
-        }
 
-        if (uiState.smartInsights.isNotEmpty()) {
-            item { SectionHeader("Smart Insights") }
-            items(uiState.smartInsights) { InsightCard(it) }
-        }
+            item { TimeFilterRow(uiState.selectedRange, viewModel::onTimeRangeSelected) }
 
-        if (uiState.wallets.isNotEmpty()) {
-            item {
-                SectionHeader("Wallet Distribution")
-                WalletBreakdownSection(uiState.wallets)
+            item { AnimatedKpiGrid(uiState.financialStats) }
+
+            if (uiState.trendData.isNotEmpty()) {
+                item {
+                    AnalyticsSection(title = "Revenue Trends") {
+                        InteractiveTrendChart(
+                            trendData = uiState.trendData,
+                            showExpense = uiState.showExpenseTrend,
+                            selectedIndex = uiState.selectedTrendIndex,
+                            onToggleExpense = viewModel::toggleExpenseTrend,
+                            onPointSelected = viewModel::onTrendPointSelected
+                        )
+                    }
+                }
             }
-        }
 
-        if (uiState.categoryDistribution.isNotEmpty()) {
-            item {
-                SectionHeader("Top Categories")
-                CategoryDistributionSection(uiState.categoryDistribution)
+            if (uiState.wallets.isNotEmpty()) {
+                item {
+                    AnalyticsSection(title = "Asset Allocation") {
+                        WalletBreakdownSection(uiState.wallets)
+                    }
+                }
             }
-        }
 
-        if (uiState.topClients.isNotEmpty()) {
-            item {
-                SectionHeader("Top Clients")
-                TopClientsSection(uiState.topClients)
+            if (uiState.categoryDistribution.isNotEmpty()) {
+                item {
+                    AnalyticsSection(title = "Work Classification") {
+                        CategoryDistributionSection(uiState.categoryDistribution)
+                    }
+                }
             }
-        }
 
-        if (!uiState.isLoading && uiState.incomeTrends.isEmpty() && uiState.topClients.isEmpty()) {
-            item { EmptyAnalyticsState() }
+            if (uiState.topClients.isNotEmpty()) {
+                item {
+                    AnalyticsSection(title = "Top Contributors") {
+                        TopClientsSection(uiState.topClients)
+                    }
+                }
+            }
+
+            if (!uiState.isLoading && uiState.trendData.isEmpty() && uiState.topClients.isEmpty()) {
+                item { EmptyAnalyticsState() }
+            }
         }
     }
 }
 
 @Composable
-fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = Neutral100,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
-    )
+private fun AnalyticsSection(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)) {
+        Spacer(Modifier.height(NexTheme.spacing.xs))
+        SectionHeader(title)
+        AppCard(modifier = Modifier.padding(horizontal = NexTheme.spacing.screenPadding)) { content() }
+    }
 }
 
 @Composable
 fun TimeFilterRow(selectedRange: TimeRange, onRangeSelected: (TimeRange) -> Unit) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(horizontal = spacing.screenPadding, vertical = spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(spacing.chipGap)
     ) {
         items(TimeRange.entries.toTypedArray()) { range ->
             val isSelected = range == selectedRange
             val label = when (range) {
-                TimeRange.WEEK -> "7D"
-                TimeRange.MONTH -> "30D"
-                TimeRange.QUARTER -> "90D"
-                TimeRange.YEAR -> "1Y"
-                TimeRange.ALL -> "ALL"
+                TimeRange.WEEK -> "7D"; TimeRange.MONTH -> "30D"; TimeRange.QUARTER -> "90D"
+                TimeRange.YEAR -> "1Y"; TimeRange.ALL -> "ALL"
             }
             Surface(
                 onClick = { onRangeSelected(range) },
-                shape = RoundedCornerShape(NexTheme.radius.sm),
-                color = if (isSelected) Primary500 else Neutral800,
-                border = if (isSelected) null else BorderStroke(1.dp, Neutral750)
+                shape = RoundedCornerShape(NexTheme.radius.full),
+                color = if (isSelected) colors.primary.copy(alpha = 0.12f) else colors.surface.copy(alpha = 0.4f),
+                border = BorderStroke(1.dp, if (isSelected) colors.primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.05f))
             ) {
                 Text(
                     text = label,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) Color.White else Neutral400
+                    modifier = Modifier.padding(horizontal = spacing.lg + 2.dp, vertical = spacing.sm + 2.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isSelected) colors.primary else colors.textSecondary
                 )
             }
         }
@@ -151,44 +181,39 @@ fun TimeFilterRow(selectedRange: TimeRange, onRangeSelected: (TimeRange) -> Unit
 }
 
 @Composable
-fun KpiGrid(stats: FinancialStats) {
+fun AnimatedKpiGrid(stats: FinancialStats) {
+    val spacing = NexTheme.spacing
+    // Animated counters
+    val incomeAnim by animateFloatAsState(stats.totalIncome.toFloat(), tween(800), label = "inc")
+    val expenseAnim by animateFloatAsState(stats.totalExpense.toFloat(), tween(800), label = "exp")
+    val savingsAnim by animateFloatAsState(stats.savingsRate * 100, tween(800), label = "sav")
+    val netAnim by animateFloatAsState(stats.netProfit.toFloat(), tween(800), label = "net")
+
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing.gridGap)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            KpiCard(
-                label = "Total Income",
-                value = "৳${stats.totalIncome.toInt()}",
-                color = Success400,
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)) {
+            AppStatCard(
+                label = "Total Income", value = incomeAnim.toDouble().formatToBDT(),
+                icon = Icons.AutoMirrored.Outlined.TrendingUp, valueColor = Success400,
                 modifier = Modifier.weight(1f)
             )
-            KpiCard(
-                label = "Total Expense",
-                value = "৳${stats.totalExpense.toInt()}",
-                color = Error400,
+            AppStatCard(
+                label = "Total Expense", value = expenseAnim.toDouble().formatToBDT(),
+                icon = Icons.AutoMirrored.Outlined.TrendingDown, valueColor = Error400,
                 modifier = Modifier.weight(1f)
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            KpiCard(
-                label = "Savings Rate",
-                value = "${(stats.savingsRate * 100).toInt()}%",
-                color = Primary400,
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)) {
+            AppStatCard(
+                label = "Savings Rate", value = "${savingsAnim.toInt()}%",
+                icon = Icons.Outlined.Percent, valueColor = NexTheme.colors.primary,
                 modifier = Modifier.weight(1f)
             )
-            KpiCard(
-                label = "Net Profit",
-                value = "৳${stats.netProfit.toInt()}",
-                color = if (stats.netProfit >= 0) Success400 else Error400,
+            AppStatCard(
+                label = "Net Profit", value = netAnim.toDouble().formatToBDT(),
+                icon = Icons.Outlined.AccountBalanceWallet, valueColor = Accent400,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -196,172 +221,213 @@ fun KpiGrid(stats: FinancialStats) {
 }
 
 @Composable
-fun KpiCard(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(NexTheme.radius.md),
-        color = Neutral850,
-        border = BorderStroke(1.dp, Neutral800)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Neutral500)
-            Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color)
+fun InteractiveTrendChart(
+    trendData: List<TrendPoint>,
+    showExpense: Boolean,
+    selectedIndex: Int,
+    onToggleExpense: () -> Unit,
+    onPointSelected: (Int) -> Unit
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+        // Toggle row
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = { if (showExpense) onToggleExpense() },
+                shape = RoundedCornerShape(NexTheme.radius.full),
+                color = if (!showExpense) Success400.copy(alpha = 0.15f) else colors.surface.copy(alpha = 0.4f),
+                border = BorderStroke(1.dp, if (!showExpense) Success400.copy(alpha = 0.4f) else Color.Transparent)
+            ) {
+                Text("Income", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                    color = if (!showExpense) Success400 else colors.textSecondary)
+            }
+            Surface(
+                onClick = { if (!showExpense) onToggleExpense() },
+                shape = RoundedCornerShape(NexTheme.radius.full),
+                color = if (showExpense) Error400.copy(alpha = 0.15f) else colors.surface.copy(alpha = 0.4f),
+                border = BorderStroke(1.dp, if (showExpense) Error400.copy(alpha = 0.4f) else Color.Transparent)
+            ) {
+                Text("Expense", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                    color = if (showExpense) Error400 else colors.textSecondary)
+            }
+        }
+
+        // Selected point details
+        AnimatedVisibility(visible = selectedIndex in trendData.indices) {
+            if (selectedIndex in trendData.indices) {
+                val point = trendData[selectedIndex]
+                Surface(
+                    shape = RoundedCornerShape(NexTheme.radius.md),
+                    color = colors.surface.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(spacing.md),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(point.label, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text(
+                            (if (showExpense) point.expense else point.income).formatToBDT(),
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                            color = if (showExpense) Error400 else Success400
+                        )
+                    }
+                }
+            }
+        }
+
+        // Chart
+        val lineColor = if (showExpense) Error400 else Success400
+        val data = trendData.map { if (showExpense) it.expense.toFloat() else it.income.toFloat() }
+        val maxVal = data.maxOrNull()?.coerceAtLeast(1f) ?: 1f
+        
+        var animationPlayed by remember { mutableStateOf(false) }
+        val animProgress by animateFloatAsState(
+            targetValue = if (animationPlayed) 1f else 0f,
+            animationSpec = tween(1000, easing = FastOutSlowInEasing),
+            label = "chart_anim"
+        )
+        LaunchedEffect(trendData, showExpense) {
+            animationPlayed = true
+        }
+
+        Box(modifier = Modifier.fillMaxWidth().height(180.dp).pointerInput(trendData, showExpense) {
+            detectTapGestures { offset ->
+                if (data.size > 1) {
+                    val sp = size.width.toFloat() / (data.size - 1)
+                    val idx = ((offset.x / sp) + 0.5f).toInt().coerceIn(0, data.size - 1)
+                    onPointSelected(idx)
+                }
+            }
+        }) {
+            Canvas(Modifier.fillMaxSize().padding(horizontal = spacing.md, vertical = spacing.sm)) {
+                if (data.size > 1) {
+                    val w = size.width
+                    val h = size.height
+                    val sp = w / (data.size - 1)
+
+                    val path = Path().apply {
+                        data.forEachIndexed { i, v ->
+                            val x = i * sp
+                            val y = h - (v / maxVal * h * animProgress)
+                            if (i == 0) moveTo(x, y)
+                            else {
+                                val prevX = (i - 1) * sp
+                                val prevY = h - (data[i - 1] / maxVal * h * animProgress)
+                                cubicTo((prevX + x) / 2, prevY, (prevX + x) / 2, y, x, y)
+                            }
+                        }
+                    }
+
+                    // Glow
+                    drawPath(path, lineColor.copy(alpha = 0.15f), style = Stroke(spacing.sm.toPx(), cap = StrokeCap.Round))
+                    // Line
+                    drawPath(path, lineColor, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+                    // Fill
+                    val fill = Path().apply { addPath(path); lineTo(w, h); lineTo(0f, h); close() }
+                    drawPath(fill, Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.15f), Color.Transparent)))
+
+                    // Selected point dot
+                    if (selectedIndex in data.indices) {
+                        val sx = selectedIndex * sp
+                        val sy = h - (data[selectedIndex] / maxVal * h * animProgress)
+                        drawCircle(lineColor, 8.dp.toPx(), Offset(sx, sy))
+                        drawCircle(Color.White, 4.dp.toPx(), Offset(sx, sy))
+                    }
+                }
+            }
+        }
+
+        // X-axis labels
+        if (trendData.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = spacing.md), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (trendData.size <= 7) {
+                    trendData.forEach { point ->
+                        Text(point.label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                    }
+                } else {
+                    // Show only first, middle and last labels for large data sets
+                    Text(trendData.first().label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                    Text(trendData[trendData.size / 2].label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                    Text(trendData.last().label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                }
+            }
         }
     }
 }
 
 @Composable
 fun CategoryDistributionSection(distribution: List<CategoryAnalytics>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)) {
         distribution.take(5).forEach { CategoryProgressRow(it.category, it.count, it.percentage) }
     }
 }
 
 @Composable
 fun CategoryProgressRow(category: String, count: Int, progress: Float) {
-    val anim by animateFloatAsState(progress, tween(800), label = "cat_prog")
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(category, style = MaterialTheme.typography.bodyMedium, color = Neutral200)
-            Text("$count works", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+    val anim by animateFloatAsState(progress, tween(1000), label = "cat_prog")
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.chipGap), modifier = Modifier.padding(vertical = spacing.xs / 2)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(category, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, fontWeight = FontWeight.Medium)
+            Text("$count entries", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
         }
         LinearProgressIndicator(
-            progress = { anim },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(CircleShape),
-            color = Primary500,
-            trackColor = Neutral750
+            progress = { anim }, modifier = Modifier.fillMaxWidth().height(spacing.sm).clip(CircleShape),
+            color = colors.primary, trackColor = colors.surface.copy(alpha = 0.5f)
         )
     }
 }
 
 @Composable
 fun TopClientsSection(clients: List<ClientInsight>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.none)) {
         clients.take(5).forEachIndexed { i, insight ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)
             ) {
-                Text(
-                    text = (i + 1).toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Primary400,
-                    modifier = Modifier.width(20.dp)
-                )
+                Box(
+                    modifier = Modifier.size(42.dp).clip(CircleShape).background(colors.primary.copy(alpha = 0.1f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text((i + 1).toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.primary)
+                }
                 Column(Modifier.weight(1f)) {
-                    Text(insight.clientName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Neutral100)
-                    Text("${insight.totalWorkCount} projects", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    Text(insight.clientName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                    Text("${insight.totalWorkCount} projects", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 }
-                Text("৳${insight.totalIncome.toInt()}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Neutral100)
+                Text(insight.totalIncome.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
             }
-            if (i < (clients.size.coerceAtMost(5) - 1)) HorizontalDivider(color = Neutral750)
-        }
-    }
-}
-
-@Composable
-fun IncomeTrendChart(points: List<IncomePoint>) {
-    val data = points.map { it.amount.toFloat() }
-    val maxVal = data.maxOrNull()?.coerceAtLeast(1f) ?: 1f
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .height(180.dp)
-            .background(Neutral850, RoundedCornerShape(NexTheme.radius.md))
-            .padding(16.dp)
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            if (data.size > 1) {
-                val w = size.width
-                val h = size.height
-                val sp = w / (data.size - 1)
-                val path = Path().apply {
-                    data.forEachIndexed { i, v ->
-                        val x = i * sp
-                        val y = h - (v / maxVal * h)
-                        if (i == 0) moveTo(x, y) else lineTo(x, y)
-                    }
-                }
-                drawPath(path, Primary500, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-                val fill = Path().apply {
-                    addPath(path)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(fill, Brush.verticalGradient(listOf(Primary500.copy(alpha = 0.2f), Color.Transparent)))
+            if (i < (clients.size.coerceAtMost(5) - 1)) {
+                HorizontalDivider(color = colors.divider.copy(alpha = 0.4f), thickness = 0.5.dp)
             }
-        }
-        Row(Modifier.align(Alignment.TopEnd), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Rounded.TrendingUp, null, tint = Success400, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Growth", style = MaterialTheme.typography.labelSmall, color = Success400, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-fun InsightCard(message: String) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(NexTheme.radius.md),
-        color = Neutral850,
-        border = BorderStroke(1.dp, Neutral800)
-    ) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Primary500.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Lightbulb, null, tint = Primary400, modifier = Modifier.size(16.dp))
-            }
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                color = Neutral200
-            )
         }
     }
 }
 
 @Composable
 fun EmptyAnalyticsState() {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(48.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.huge, vertical = spacing.massive),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing.lg)
     ) {
-        Text("No data for this period", style = MaterialTheme.typography.titleSmall, color = Neutral400)
-        Text("Start logging to see insights", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+        Text("No data available", style = MaterialTheme.typography.titleMedium, color = colors.textSecondary, fontWeight = FontWeight.SemiBold)
+        Text("Start logging to generate insights", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
     }
 }

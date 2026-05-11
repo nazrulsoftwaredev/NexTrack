@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import java.util.*
 import javax.inject.Inject
 
-data class WeeklyStats(
+data class SummaryStats(
     val totalEarnings: Double = 0.0,
     val completedTasks: Int = 0,
     val totalTasks: Int = 0,
@@ -26,9 +26,10 @@ data class CalendarUiState(
     val workLogsByDate: Map<String, List<WorkLog>> = emptyMap(),
     val selectedDate: Calendar = Calendar.getInstance(),
     val networkEntities: List<NetworkEntity> = emptyList(),
-    val isMonthExpanded: Boolean = false,
+    val isMonthExpanded: Boolean = true, // Default to true
     val isLoading: Boolean = false,
-    val weeklyStats: WeeklyStats = WeeklyStats(),
+    val dailyStats: SummaryStats = SummaryStats(),
+    val monthlyStats: SummaryStats = SummaryStats(),
     val productivityScore: Int = 0,
     val streakCount: Int = 0
 )
@@ -56,6 +57,7 @@ class CalendarViewModel @Inject constructor(
                     "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.MONTH)}-${cal.get(Calendar.DAY_OF_MONTH)}"
                 }
                 _uiState.value = _uiState.value.copy(workLogsByDate = grouped, isLoading = false)
+                updateStats(_uiState.value.selectedDate)
             }
         }
         viewModelScope.launch {
@@ -67,36 +69,49 @@ class CalendarViewModel @Inject constructor(
 
     fun onDateSelected(date: Calendar) {
         _uiState.value = _uiState.value.copy(selectedDate = date)
-        updateWeeklyStats(date)
+        updateStats(date)
     }
 
-    private fun updateWeeklyStats(date: Calendar) {
-        val calendar = (date.clone() as Calendar).apply {
-            set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+    private fun updateStats(date: Calendar) {
+        val selectedKey = "${date.get(Calendar.YEAR)}-${date.get(Calendar.MONTH)}-${date.get(Calendar.DAY_OF_MONTH)}"
+        val dailyLogs = _uiState.value.workLogsByDate[selectedKey] ?: emptyList()
+        
+        val dailyStats = SummaryStats(
+            totalEarnings = dailyLogs.filter { it.status == "Completed" }.sumOf { it.income },
+            completedTasks = dailyLogs.count { it.status == "Completed" },
+            totalTasks = dailyLogs.size,
+            focusScore = if (dailyLogs.isNotEmpty()) (dailyLogs.count { it.status == "Completed" } * 100 / dailyLogs.size) else 0
+        )
+
+        val monthCalendar = (date.clone() as Calendar).apply {
+            set(Calendar.DAY_OF_MONTH, 1)
         }
+        val daysInMonth = monthCalendar.getActualMaximum(Calendar.DAY_OF_MONTH)
         
-        var totalEarnings = 0.0
-        var completedTasks = 0
-        var totalTasks = 0
+        var monthlyEarnings = 0.0
+        var monthlyCompleted = 0
+        var monthlyTotal = 0
         
-        for (i in 0..6) {
-            val key = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.MONTH)}-${calendar.get(Calendar.DAY_OF_MONTH)}"
+        val tempCal = monthCalendar.clone() as Calendar
+        for (i in 1..daysInMonth) {
+            val key = "${tempCal.get(Calendar.YEAR)}-${tempCal.get(Calendar.MONTH)}-${tempCal.get(Calendar.DAY_OF_MONTH)}"
             val logs = _uiState.value.workLogsByDate[key] ?: emptyList()
-            totalEarnings += logs.filter { it.status == "Completed" }.sumOf { it.income }
-            completedTasks += logs.count { it.status == "Completed" }
-            totalTasks += logs.size
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
+            monthlyEarnings += logs.filter { it.status == "Completed" }.sumOf { it.income }
+            monthlyCompleted += logs.count { it.status == "Completed" }
+            monthlyTotal += logs.size
+            tempCal.add(Calendar.DAY_OF_YEAR, 1)
         }
         
-        val focusScore = if (totalTasks > 0) (completedTasks * 100 / totalTasks) else 0
+        val monthlyStats = SummaryStats(
+            totalEarnings = monthlyEarnings,
+            completedTasks = monthlyCompleted,
+            totalTasks = monthlyTotal,
+            focusScore = if (monthlyTotal > 0) (monthlyCompleted * 100 / monthlyTotal) else 0
+        )
         
         _uiState.value = _uiState.value.copy(
-            weeklyStats = WeeklyStats(
-                totalEarnings = totalEarnings,
-                completedTasks = completedTasks,
-                totalTasks = totalTasks,
-                focusScore = focusScore
-            )
+            dailyStats = dailyStats,
+            monthlyStats = monthlyStats
         )
     }
 

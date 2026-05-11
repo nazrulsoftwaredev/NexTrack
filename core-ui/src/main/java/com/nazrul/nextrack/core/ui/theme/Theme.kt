@@ -42,7 +42,8 @@ fun NexTrackTheme(
     CompositionLocalProvider(
         LocalNexSpacing provides NexSpacing(),
         LocalNexRadius provides NexRadius(),
-        LocalNexElevation provides NexElevation()
+        LocalNexElevation provides NexElevation(),
+        LocalNexColors provides NexColors()
     ) {
         MaterialTheme(
             colorScheme = NexDarkColorScheme,

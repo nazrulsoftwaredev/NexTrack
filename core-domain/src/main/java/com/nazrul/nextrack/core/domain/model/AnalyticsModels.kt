@@ -10,7 +10,15 @@ data class FinancialStats(
 
 data class IncomePoint(
     val label: String,
-    val amount: Double
+    val amount: Double,
+    val date: Long = 0L
+)
+
+data class TrendPoint(
+    val label: String,
+    val income: Double,
+    val expense: Double,
+    val date: Long
 )
 
 data class CategoryAnalytics(

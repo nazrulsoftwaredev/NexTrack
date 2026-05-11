@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.Neutral400
-import com.nazrul.nextrack.core.ui.theme.Neutral850
+import com.nazrul.nextrack.core.ui.theme.Neutral900
 import com.nazrul.nextrack.core.ui.theme.Primary500
 
 @Composable
@@ -35,40 +35,40 @@ fun FloatingBottomBar(
     onItemClick: (String) -> Unit,
     onCenterClick: () -> Unit,
     modifier: Modifier = Modifier,
-    alpha: Float = 1f // Added alpha parameter
+    centerIcon: ImageVector = Icons.Default.Add,
+    alpha: Float = 1f
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 18.dp)
-            .graphicsLayer { this.alpha = alpha }, // Apply alpha
+            .padding(horizontal = 28.dp) // Optical alignment
+            .padding(bottom = 16.dp) // More floating illusion
+            .graphicsLayer { this.alpha = alpha },
         contentAlignment = Alignment.Center
     ) {
-        // Floating pill container
         Surface(
             shape = RoundedCornerShape(32.dp),
-            color = Neutral850.copy(alpha = 0.82f),
-            shadowElevation = 12.dp,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
+            color = Neutral900.copy(alpha = 0.92f), // Solid enough to be visible
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
         ) {
             Row(
                 modifier = Modifier
-                    .height(74.dp) // Fixed at 74dp
+                    .height(68.dp) // Reduced height
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // First 2 nav items
                 items.take(2).forEach { item ->
                     NavItem(item, currentRoute == item.route, Modifier.weight(1f)) { onItemClick(item.route) }
                 }
 
-                // Center Quick Add button
+                // Reduced FAB size for world-class restraint
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 8.dp)
-                        .size(60.dp) // Reduced to 60dp
+                        .size(56.dp) // Reduced to 56dp
                         .clip(CircleShape)
                         .background(Primary500)
                         .clickable(
@@ -78,10 +78,9 @@ fun FloatingBottomBar(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                    Icon(centerIcon, null, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
 
-                // Last 2 nav items
                 items.drop(2).forEach { item ->
                     NavItem(item, currentRoute == item.route, Modifier.weight(1f)) { onItemClick(item.route) }
                 }
@@ -99,9 +98,10 @@ private fun NavItem(
 ) {
     val tint by animateColorAsState(
         targetValue = if (isSelected) Primary500 else Neutral400,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow),
         label = "nav_tint"
     )
+    
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -113,7 +113,20 @@ private fun NavItem(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(24.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(22.dp))
+            if (isSelected) {
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .size(3.dp)
+                        .background(Primary500, CircleShape)
+                )
+            }
+        }
     }
 }
 

@@ -1,6 +1,5 @@
 package com.nazrul.nextrack.features.dashboard.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,8 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BusinessCenter
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +18,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.ui.theme.*
 import java.text.SimpleDateFormat
@@ -29,13 +27,13 @@ import java.util.*
 fun WeeklyWorkCalendar(
     workLogs: List<WorkLog>,
     onWorkClick: (WorkLog) -> Unit,
+    onViewAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedDate by remember { mutableStateOf(Calendar.getInstance()) }
+    val spacing = NexTheme.spacing
     
     val weekDays = remember {
-        val calendar = Calendar.getInstance()
-        // Start from Monday or Sunday? Let's go with current day and 6 days ahead
         (0..6).map { i ->
             val day = Calendar.getInstance()
             day.add(Calendar.DAY_OF_YEAR, i)
@@ -50,20 +48,21 @@ fun WeeklyWorkCalendar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp)
+            .padding(vertical = spacing.lg)
     ) {
         SectionHeader(
             title = "Weekly Schedule",
-            modifier = Modifier.padding(horizontal = 24.dp),
-            action = "View Full"
+            modifier = Modifier.padding(horizontal = spacing.xs),
+            action = "View Full",
+            onAction = onViewAll
         )
         
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spacing.lg))
 
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = spacing.cardPadding),
+            horizontalArrangement = Arrangement.spacedBy(spacing.itemGap)
         ) {
             items(weekDays) { day ->
                 DayItem(
@@ -75,16 +74,16 @@ fun WeeklyWorkCalendar(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(spacing.xxl))
 
         if (selectedDayWorkLogs.isEmpty()) {
             EmptyWorkState()
         } else {
             Column(
                 modifier = Modifier
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = spacing.cardPadding)
                     .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(spacing.itemGap)
             ) {
                 selectedDayWorkLogs.forEach { workLog ->
                     WorkLogSmallItem(workLog = workLog, onClick = { onWorkClick(workLog) })
@@ -101,18 +100,16 @@ private fun DayItem(
     hasWork: Boolean,
     onClick: () -> Unit
 ) {
-    val dayName = SimpleDateFormat("EEE", Locale.getDefault()).format(date.time)
-    val dayNumber = date.get(Calendar.DAY_OF_MONTH).toString()
+    val dayName = remember(date) { SimpleDateFormat("EEE", Locale.getDefault()).format(date.time) }
+    val dayNumber = remember(date) { date.get(Calendar.DAY_OF_MONTH).toString() }
+    val colors = NexTheme.colors
 
-    val containerColor by animateColorAsState(
-        targetValue = if (isSelected) Primary500 else Neutral800,
-        label = "containerColor"
-    )
-    val contentColor = if (isSelected) Neutral950 else Neutral100
+    val containerColor = if (isSelected) colors.primary else colors.card
+    val contentColor = if (isSelected) colors.background else colors.textPrimary
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)
     ) {
         Box(
             modifier = Modifier
@@ -141,7 +138,7 @@ private fun DayItem(
             Box(
                 modifier = Modifier
                     .size(4.dp)
-                    .background(if (isSelected) Primary500 else Primary400, CircleShape)
+                    .background(if (isSelected) colors.primary else colors.primary.copy(alpha = 0.6f), CircleShape)
             )
         } else {
             Spacer(modifier = Modifier.size(4.dp))
@@ -154,52 +151,55 @@ private fun WorkLogSmallItem(
     workLog: WorkLog,
     onClick: () -> Unit
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = Neutral850,
+        color = colors.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
-                .padding(16.dp)
+                .padding(spacing.lg)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(Primary500.copy(alpha = 0.1f), CircleShape),
+                    .background(colors.primary.copy(alpha = 0.1f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.WorkOutline,
+                    imageVector = Icons.Rounded.BusinessCenter,
                     contentDescription = null,
-                    tint = Primary500,
+                    tint = colors.primary,
                     modifier = Modifier.size(20.dp)
                 )
             }
             
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(spacing.lg))
             
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = workLog.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Neutral100
+                    color = colors.textPrimary
                 )
+                val timeStr = workLog.startTime?.let { it.toTimeStr() } ?: "All day"
                 Text(
-                    text = "${workLog.category} • ${workLog.startTime?.toTimeStr() ?: "All day"}",
+                    text = "${workLog.category} • $timeStr",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Neutral500
+                    color = colors.textMuted
                 )
             }
             
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = Neutral600
+                tint = colors.divider
             )
         }
     }
@@ -210,13 +210,13 @@ private fun EmptyWorkState() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 24.dp),
+            .padding(vertical = NexTheme.spacing.xxl),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "No work scheduled for this day",
             style = MaterialTheme.typography.bodyMedium,
-            color = Neutral500
+            color = NexTheme.colors.textMuted
         )
     }
 }

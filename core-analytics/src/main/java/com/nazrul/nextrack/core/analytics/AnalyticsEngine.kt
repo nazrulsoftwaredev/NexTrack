@@ -4,11 +4,10 @@ import com.nazrul.nextrack.core.domain.model.CategoryAnalytics
 import com.nazrul.nextrack.core.domain.model.ClientInsight
 import com.nazrul.nextrack.core.domain.model.FinancialStats
 import com.nazrul.nextrack.core.domain.model.IncomePoint
-import com.nazrul.nextrack.core.domain.model.Transaction
+import com.nazrul.nextrack.core.domain.model.TrendPoint
 import com.nazrul.nextrack.core.domain.repository.AnalyticsRepository
 import com.nazrul.nextrack.core.domain.repository.NetworkRepository
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
-import com.nazrul.nextrack.core.domain.repository.WalletRepository
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -21,7 +20,6 @@ import javax.inject.Singleton
 class AnalyticsEngine @Inject constructor(
     private val analyticsRepository: AnalyticsRepository,
     private val transactionRepository: TransactionRepository,
-    private val walletRepository: WalletRepository,
     private val workLogRepository: WorkLogRepository,
     private val networkRepository: NetworkRepository
 ) {
@@ -55,10 +53,87 @@ class AnalyticsEngine @Inject constructor(
             all.filter { it.type == "Income" && it.date in start..end }
                 .groupBy { txn ->
                     val cal = Calendar.getInstance().apply { timeInMillis = txn.date }
-                    "${cal.get(Calendar.MONTH) + 1}/${cal.get(Calendar.DAY_OF_MONTH)}"
+                    // Zero out time for day-level grouping
+                    cal.set(Calendar.HOUR_OF_DAY, 0)
+                    cal.set(Calendar.MINUTE, 0)
+                    cal.set(Calendar.SECOND, 0)
+                    cal.set(Calendar.MILLISECOND, 0)
+                    cal.timeInMillis
                 }
-                .map { (label, txns) -> IncomePoint(label, txns.sumOf { it.amount }) }
-                .sortedBy { it.label }
+                .map { (dayMillis, txns) ->
+                    val cal = Calendar.getInstance().apply { timeInMillis = dayMillis }
+                    val label = "${cal.get(Calendar.DAY_OF_MONTH)}/${cal.get(Calendar.MONTH) + 1}"
+                    IncomePoint(label, txns.sumOf { it.amount }, dayMillis)
+                }
+                .sortedBy { it.date }
+        }
+    }
+
+    fun getTrendData(start: Long, end: Long): Flow<List<TrendPoint>> {
+        return transactionRepository.getAllTransactions().map { all ->
+            val filtered = all.filter { it.date in start..end }
+            
+            // Determine the actual start date to begin generating points
+            val actualStart = if (start > 0) {
+                start
+            } else {
+                // If start is 0 (TimeRange.ALL), start from the first transaction or today
+                all.minByOrNull { it.date }?.date ?: System.currentTimeMillis()
+            }
+
+            val result = mutableListOf<TrendPoint>()
+            val calendar = Calendar.getInstance().apply { 
+                timeInMillis = actualStart 
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            
+            val endCalendar = Calendar.getInstance().apply { 
+                timeInMillis = end 
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+
+            // Fill all days between start and end to ensure a continuous line
+            while (calendar.timeInMillis <= endCalendar.timeInMillis) {
+                val dayMillis = calendar.timeInMillis
+                val dayTxns = filtered.filter { txn ->
+                    val tCal = Calendar.getInstance().apply { timeInMillis = txn.date }
+                    tCal.set(Calendar.HOUR_OF_DAY, 0); tCal.set(Calendar.MINUTE, 0)
+                    tCal.set(Calendar.SECOND, 0); tCal.set(Calendar.MILLISECOND, 0)
+                    tCal.timeInMillis == dayMillis
+                }
+                
+                val label = "${calendar.get(Calendar.DAY_OF_MONTH)}/${calendar.get(Calendar.MONTH) + 1}"
+                result.add(TrendPoint(
+                    label = label,
+                    income = dayTxns.filter { it.type == "Income" }.sumOf { it.amount },
+                    expense = dayTxns.filter { it.type == "Expense" }.sumOf { it.amount },
+                    date = dayMillis
+                ))
+                
+                calendar.add(Calendar.DAY_OF_YEAR, 1)
+                
+                // Safety break for very large ranges
+                if (result.size > 500) break 
+            }
+            
+            // If we still have only 1 point, pad it so it's visible
+            if (result.size == 1) {
+                val point = result[0]
+                val prevDay = Calendar.getInstance().apply { 
+                    timeInMillis = point.date
+                    add(Calendar.DAY_OF_YEAR, -1)
+                }
+                val label = "${prevDay.get(Calendar.DAY_OF_MONTH)}/${prevDay.get(Calendar.MONTH) + 1}"
+                result.add(0, TrendPoint(label, 0.0, 0.0, prevDay.timeInMillis))
+            }
+
+            result
         }
     }
 
@@ -94,69 +169,5 @@ class AnalyticsEngine @Inject constructor(
                 }
                 .sortedByDescending { it.totalIncome }
         }
-    }
-
-    fun getSmartInsights(): Flow<List<String>> {
-        return combine(
-            transactionRepository.getAllTransactions(),
-            walletRepository.getAllWallets(),
-            workLogRepository.getAllWorkLogs()
-        ) { transactions, wallets, workLogs ->
-            generateInsights(transactions, wallets.sumOf { it.balance }, workLogs.size)
-        }
-    }
-
-    private fun generateInsights(transactions: List<Transaction>, totalBalance: Double, workCount: Int): List<String> {
-        val insights = mutableListOf<String>()
-        val now = System.currentTimeMillis()
-        val thirtyDaysAgo = now - 30L * 86_400_000L
-        val sevenDaysAgo = now - 7L * 86_400_000L
-
-        val recent30 = transactions.filter { it.date >= thirtyDaysAgo }
-        val recent7 = transactions.filter { it.date >= sevenDaysAgo }
-
-        val monthIncome = recent30.filter { it.type == "Income" }.sumOf { it.amount }
-        val monthExpense = recent30.filter { it.type == "Expense" }.sumOf { it.amount }
-        val weekExpense = recent7.filter { it.type == "Expense" }.sumOf { it.amount }
-
-        // Savings insight
-        if (monthIncome > 0) {
-            val rate = ((monthIncome - monthExpense) / monthIncome * 100).toInt()
-            if (rate > 30) insights.add("🎉 Saving $rate% of income this month — excellent!")
-            else if (rate > 0) insights.add("💡 Saving $rate% this month. Aim for 30%+")
-            else insights.add("⚠️ Spending exceeds income by ৳${(monthExpense - monthIncome).toInt()}")
-        }
-
-        // Top spending category
-        val topCategory = recent30.filter { it.type == "Expense" }
-            .groupBy { it.category }
-            .maxByOrNull { it.value.sumOf { t -> t.amount } }
-        topCategory?.let { (cat, txns) ->
-            val pct = if (monthExpense > 0) (txns.sumOf { it.amount } / monthExpense * 100).toInt() else 0
-            insights.add("📊 Top expense: $cat (${pct}% of spending)")
-        }
-
-        // Weekly spending trend
-        val prevWeekExpense = transactions.filter { it.type == "Expense" && it.date in (sevenDaysAgo - 7 * 86_400_000L) until sevenDaysAgo }.sumOf { it.amount }
-        if (prevWeekExpense > 0) {
-            val change = ((weekExpense - prevWeekExpense) / prevWeekExpense * 100).toInt()
-            if (change > 20) insights.add("📈 Spending up ${change}% vs last week")
-            else if (change < -20) insights.add("📉 Spending down ${-change}% vs last week — nice!")
-        }
-
-        // Balance insight
-        if (totalBalance > 0 && monthExpense > 0) {
-            val runwayDays = (totalBalance / (monthExpense / 30.0)).toInt()
-            insights.add("💰 At current rate, balance covers ~$runwayDays days")
-        }
-
-        // Productivity
-        if (workCount > 0) {
-            val recentWork = transactions.filter { it.date >= sevenDaysAgo }
-            insights.add("⚡ $workCount total work logs tracked")
-        }
-
-        if (insights.isEmpty()) insights.add("Start tracking to unlock smart insights")
-        return insights.take(5)
     }
 }

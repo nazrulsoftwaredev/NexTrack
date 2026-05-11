@@ -1,7 +1,5 @@
 package com.nazrul.nextrack.core.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -10,14 +8,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.Neutral100
-import com.nazrul.nextrack.core.ui.theme.Neutral400
-import com.nazrul.nextrack.core.ui.theme.Neutral750
-import com.nazrul.nextrack.core.ui.theme.Primary500
+import com.nazrul.nextrack.core.ui.theme.Neutral500
 
 /**
  * Unified top bar for all screens.
@@ -30,6 +25,7 @@ fun AppTopBar(
     title: String,
     subtitle: String? = null,
     navigationIcon: @Composable (() -> Unit)? = null,
+    actions: @Composable (RowScope.() -> Unit) = {},
     onProfileClick: () -> Unit = {},
     containerColor: Color = Color.Transparent,
     contentColor: Color = Neutral100,
@@ -43,7 +39,8 @@ fun AppTopBar(
         Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(top = 16.dp) // Match SmartHeader pacing
+                .padding(horizontal = 24.dp, vertical = 8.dp), // Match SmartHeader padding
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -60,21 +57,24 @@ fun AppTopBar(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (contentColor == Neutral100) Neutral400 else contentColor.copy(alpha = 0.7f)
+                            style = MaterialTheme.typography.bodyMedium, // Match SmartHeader
+                            color = if (contentColor == Neutral100) Neutral500 else contentColor.copy(alpha = 0.7f) // Match SmartHeader color
                         )
                     }
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineLarge, // Match SmartHeader
                         fontWeight = FontWeight.Bold,
                         color = contentColor
                     )
                 }
             }
 
-            if (navigationIcon == null) {
-                ProfileAvatar(onClick = onProfileClick)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                actions()
+                if (navigationIcon == null) {
+                    ProfileAvatar(onClick = onProfileClick)
+                }
             }
         }
     }
@@ -82,19 +82,19 @@ fun AppTopBar(
 
 @Composable
 fun ProfileAvatar(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(Neutral750)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.03f),
+        modifier = Modifier.size(48.dp) // Match SmartHeader size
     ) {
-        Text(
-            "NI",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = Primary500
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                "NI",
+                style = MaterialTheme.typography.titleMedium, // Match SmartHeader
+                fontWeight = FontWeight.SemiBold,
+                color = Neutral500
+            )
+        }
     }
 }

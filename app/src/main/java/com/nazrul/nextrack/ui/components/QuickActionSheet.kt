@@ -38,7 +38,7 @@ fun QuickActionSheet(
             QuickAction("Income", Icons.Default.Add, MaterialTheme.colorScheme.primary),
             QuickAction("Transfer", Icons.Default.SwapHoriz, MaterialTheme.colorScheme.tertiary),
             QuickAction("Due", Icons.Default.AccessTime, MaterialTheme.colorScheme.secondary),
-            QuickAction("Work", Icons.Default.WorkOutline, MaterialTheme.colorScheme.secondary),
+            QuickAction("Project", Icons.Default.BusinessCenter, MaterialTheme.colorScheme.secondary),
             QuickAction("Wallet", Icons.Default.AccountBalanceWallet, MaterialTheme.colorScheme.primary)
         )
 
