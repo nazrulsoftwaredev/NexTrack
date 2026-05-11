@@ -8,7 +8,8 @@ data class Due(
     val dueDate: Long,
     val status: String,
     val notes: String = "",
-    val paymentHistory: List<DuePayment> = emptyList()
+    val paymentHistory: List<DuePayment> = emptyList(),
+    val items: List<DueItem> = emptyList()
 ) {
     val paidAmount: Double
         get() = paymentHistory.sumOf { it.amount }

@@ -11,5 +11,11 @@ data class DueWithPayments(
         parentColumn = "id",
         entityColumn = "dueId"
     )
-    val payments: List<DuePaymentEntity>
+    val payments: List<DuePaymentEntity>,
+
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "dueId"
+    )
+    val items: List<DueItemEntity> = emptyList()
 )

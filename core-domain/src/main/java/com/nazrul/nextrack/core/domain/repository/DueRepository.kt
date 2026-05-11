@@ -1,15 +1,23 @@
 package com.nazrul.nextrack.core.domain.repository
 
 import com.nazrul.nextrack.core.domain.model.Due
+import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.domain.model.DuePayment
 import kotlinx.coroutines.flow.Flow
 
 interface DueRepository {
     fun getAllDues(): Flow<List<Due>>
+    fun getDueById(id: Long): Flow<Due?>
     fun getDuesByClient(networkEntityId: Long): Flow<List<Due>>
     suspend fun insertDue(due: Due)
     suspend fun updateDue(due: Due)
     suspend fun deleteDue(due: Due)
     suspend fun recordPayment(payment: DuePayment)
     fun getPaymentsForDue(dueId: Long): Flow<List<DuePayment>>
+
+    // Items
+    suspend fun insertDueItem(item: DueItem)
+    suspend fun updateDueItem(item: DueItem)
+    suspend fun deleteDueItem(item: DueItem)
+    fun getItemsForDue(dueId: Long): Flow<List<DueItem>>
 }

@@ -18,6 +18,9 @@ sealed interface NetworkUiState {
     object Loading : NetworkUiState
     data class Success(
         val members: List<NetworkMemberUiModel>,
+        val recentMembers: List<NetworkMemberUiModel>,
+        val activeMembers: List<NetworkMemberUiModel>,
+        val topMembers: List<NetworkMemberUiModel>,
         val totalBalance: Double
     ) : NetworkUiState
     data class Error(val message: String) : NetworkUiState
@@ -34,7 +37,7 @@ class NetworkViewModel @Inject constructor(
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
     private val addNetworkEntityUseCase: AddNetworkEntityUseCase,
     private val getDuesUseCase: com.nazrul.nextrack.core.domain.usecase.due.GetDuesUseCase,
-    private val networkRepository: com.nazrul.nextrack.core.domain.repository.NetworkRepository // Using repository directly for delete for now
+    private val networkRepository: com.nazrul.nextrack.core.domain.repository.NetworkRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<NetworkUiState>(NetworkUiState.Loading)
@@ -59,14 +62,27 @@ class NetworkViewModel @Inject constructor(
                         .filter { it.type == DueType.Payable }
                         .sumOf { it.remainingAmount }
                     
+                    val lastActivity = entityDues.maxByOrNull { it.dueDate }?.dueDate
+                    
                     NetworkMemberUiModel(
                         entity = entity,
-                        balance = totalReceivable - totalPayable
+                        balance = totalReceivable - totalPayable,
+                        lastActivity = lastActivity
                     )
                 }
                 
                 NetworkUiState.Success(
                     members = memberUiModels,
+                    recentMembers = memberUiModels
+                        .filter { it.lastActivity != null }
+                        .sortedByDescending { it.lastActivity }
+                        .take(10),
+                    activeMembers = memberUiModels
+                        .filter { it.balance != 0.0 }
+                        .sortedByDescending { Math.abs(it.balance) },
+                    topMembers = memberUiModels
+                        .sortedByDescending { it.entity.totalBusinessValue }
+                        .take(10),
                     totalBalance = memberUiModels.sumOf { it.balance }
                 )
             }.collect {

@@ -32,6 +32,7 @@ import com.nazrul.nextrack.features.backup.BackupScreen
 import com.nazrul.nextrack.features.calendar.CalendarScreen
 import com.nazrul.nextrack.features.dashboard.DashboardScreen
 import com.nazrul.nextrack.features.due.DueDetailsScreen
+import com.nazrul.nextrack.features.due.DueItemsHistoryScreen
 import com.nazrul.nextrack.features.due.DueScreen
 import com.nazrul.nextrack.features.goals.GoalDetailsScreen
 import com.nazrul.nextrack.features.goals.GoalsScreen
@@ -228,7 +229,20 @@ fun NexTrackAppShell() {
                     popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
                     popExitTransition = { slideOutHorizontally(tween(300)) { it } }
                 ) {
-                    DueDetailsScreen(onBack = { navController.popBackStack() })
+                    DueDetailsScreen(
+                        onBack = { navController.popBackStack() },
+                        onNavigateToAllItems = { id -> navController.navigate(Screen.DueItemsHistory.createRoute(id)) }
+                    )
+                }
+                composable(
+                    Screen.DueItemsHistory.route,
+                    arguments = listOf(navArgument("dueId") { type = NavType.LongType }),
+                    enterTransition = { slideInHorizontally(tween(300)) { it } },
+                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
+                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
+                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                ) {
+                    DueItemsHistoryScreen(onBack = { navController.popBackStack() })
                 }
                 composable(
                     Screen.GoalDetails.route,
@@ -250,7 +264,8 @@ fun NexTrackAppShell() {
                 ) {
                     MemberDetailsScreen(
                         onBack = { navController.popBackStack() },
-                        onEdit = { memberId -> navController.navigate(Screen.EditNetworkEntity.createRoute(memberId)) }
+                        onEdit = { memberId -> navController.navigate(Screen.EditNetworkEntity.createRoute(memberId)) },
+                        onNavigateToDueDetails = { dueId -> navController.navigate(Screen.DueDetails.createRoute(dueId)) }
                     )
                 }
                 composable(

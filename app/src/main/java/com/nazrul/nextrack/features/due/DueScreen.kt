@@ -1,14 +1,17 @@
 package com.nazrul.nextrack.features.due
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -30,9 +34,10 @@ import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.AddDueModal
 import com.nazrul.nextrack.features.common.RecordPaymentModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DueScreen(onNavigateToDetails: (Long) -> Unit, viewModel: DueViewModel = hiltViewModel()) {
     val payables by viewModel.payables.collectAsState()
@@ -41,7 +46,10 @@ fun DueScreen(onNavigateToDetails: (Long) -> Unit, viewModel: DueViewModel = hil
     val peopleList by viewModel.peopleList.collectAsState()
     val wallets by viewModel.wallets.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    var selectedTab by remember { mutableIntStateOf(0) }
+    
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val scope = rememberCoroutineScope()
+    
     var searchQuery by remember { mutableStateOf("") }
     var filterStatus by remember { mutableStateOf("All") }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -54,24 +62,62 @@ fun DueScreen(onNavigateToDetails: (Long) -> Unit, viewModel: DueViewModel = hil
 
     Column(modifier = Modifier.fillMaxSize()) {
         DueHeroCard(netBalance, receivableTotal, payableTotal, (receivables + payables).count { it.statusType == DueStatus.Overdue })
-        DueSearchFilterRow(searchQuery, { searchQuery = it }, filterStatus, { filterStatus = it })
-        DueSegmentedControl(selectedTab, { selectedTab = it }, receivables.count { !it.isCompleted }, payables.count { !it.isCompleted })
+        
+        DueSegmentedControl(
+            pagerState = pagerState,
+            receivableCount = receivables.count { !it.isCompleted }, 
+            payableCount = payables.count { !it.isCompleted }
+        )
 
-        if (isLoading) {
-            Column(Modifier.padding(20.dp)) { repeat(4) { SkeletonLoader(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 6.dp), RoundedCornerShape(NexTheme.radius.md)) } }
-        } else {
-            val currentList = remember(selectedTab, receivables, payables, filterStatus, searchQuery, peopleMap) {
-                val base = if (selectedTab == 0) receivables else payables
-                base.filter { due ->
-                    val name = peopleMap[due.networkEntityId]?.name ?: ""
-                    val matchSearch = name.contains(searchQuery, true)
-                    val matchFilter = when (filterStatus) { "Overdue" -> due.statusType == DueStatus.Overdue; "Partial" -> due.statusType == DueStatus.Partial; "Completed" -> due.statusType == DueStatus.Completed; "Upcoming" -> due.statusType == DueStatus.Upcoming; else -> true }
-                    matchSearch && matchFilter
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.Top
+        ) { page ->
+            if (isLoading) {
+                Column(Modifier.padding(20.dp)) { repeat(4) { SkeletonLoader(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 6.dp), RoundedCornerShape(NexTheme.radius.md)) } }
+            } else {
+                val currentList = remember(page, receivables, payables, filterStatus, searchQuery, peopleMap) {
+                    val base = if (page == 0) receivables else payables
+                    base.filter { due ->
+                        val name = peopleMap[due.networkEntityId]?.name ?: ""
+                        val matchSearch = name.contains(searchQuery, true)
+                        val matchFilter = when (filterStatus) { 
+                            "Overdue" -> due.statusType == DueStatus.Overdue 
+                            "Partial" -> due.statusType == DueStatus.Partial 
+                            "Completed" -> due.statusType == DueStatus.Completed 
+                            "Upcoming" -> due.statusType == DueStatus.Upcoming 
+                            else -> true 
+                        }
+                        matchSearch && matchFilter
+                    }
                 }
-            }
-            if (currentList.isEmpty()) DueEmptyState(selectedTab, filterStatus) { showAddDialog = true }
-            else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 140.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(currentList, key = { it.id }) { due -> DueCard(due, peopleMap[due.networkEntityId], { onNavigateToDetails(due.id) }, { dueForQuickAction = due }) }
+                
+                if (currentList.isEmpty()) DueEmptyState(page, filterStatus) { showAddDialog = true }
+                else LazyColumn(
+                    modifier = Modifier.fillMaxSize(), 
+                    contentPadding = PaddingValues(horizontal = NexTheme.spacing.xxl, vertical = 8.dp), 
+                    verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.chipGap)
+                ) {
+                    item {
+                        Text(
+                            text = if (page == 0) "Expected Income" else "Outstanding Bills",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = NexTheme.colors.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(vertical = NexTheme.spacing.sm)
+                        )
+                    }
+                    items(currentList, key = { it.id }) { due -> 
+                        DueCard(
+                            due = due, 
+                            person = peopleMap[due.networkEntityId], 
+                            onClick = { onNavigateToDetails(due.id) }, 
+                            onLongClick = { dueForQuickAction = due }
+                        ) 
+                    }
+                    item { Spacer(Modifier.height(140.dp)) }
+                }
             }
         }
     }
@@ -99,20 +145,62 @@ fun QuickDueActions(due: Due, person: NetworkEntity?, onAction: (String) -> Unit
 
 @Composable
 fun DueHeroCard(netBalance: Double, receivableTotal: Double, payableTotal: Double, overdueCount: Int) {
-    Surface(Modifier.fillMaxWidth().padding(20.dp), color = Neutral850, shape = RoundedCornerShape(NexTheme.radius.xl)) {
-        Column(Modifier.padding(20.dp)) {
-            Text(if (netBalance >= 0) "People owe you" else "You owe", style = MaterialTheme.typography.labelLarge, color = Neutral500)
-            Text(netBalance.absoluteValue.formatToBDT(), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = if (netBalance >= 0) Success400 else Error400)
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column { Text("Receivable", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(receivableTotal.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Success400) }
-                Column { Text("Payable", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(payableTotal.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Warning400) }
-            }
-            if (overdueCount > 0) {
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.ErrorOutline, null, tint = Error400, modifier = Modifier.size(14.dp))
-                    Text("$overdueCount overdue", style = MaterialTheme.typography.bodySmall, color = Error400, fontWeight = FontWeight.Medium)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NexTheme.spacing.xxl)
+            .padding(top = NexTheme.spacing.screenPadding, bottom = NexTheme.spacing.md), 
+        shape = RoundedCornerShape(NexTheme.radius.xl),
+        color = NexTheme.colors.background.copy(alpha = 0.42f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+    ) {
+        Box(
+            modifier = Modifier.background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        NexTheme.colors.primary.copy(alpha = 0.15f),
+                        Color.Transparent
+                    ),
+                    radius = 800f
+                )
+            ).padding(NexTheme.spacing.xxl)
+        ) {
+            Column {
+                Text(
+                    text = if (netBalance >= 0) "People owe you" else "You owe",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NexTheme.colors.textSecondary
+                )
+                Spacer(modifier = Modifier.height(NexTheme.spacing.itemGap))
+                Text(
+                    text = "৳%,.0f".format(netBalance.absoluteValue),
+                    style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-1).sp),
+                    color = if (netBalance >= 0) NexTheme.colors.success else NexTheme.colors.error,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(NexTheme.spacing.xxl))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    MetricInfo(label = "Receivable", value = receivableTotal.formatToBDT(), color = Success400)
+                    MetricInfo(label = "Payable", value = payableTotal.formatToBDT(), color = Warning400)
+                }
+                
+                if (overdueCount > 0) {
+                    Spacer(Modifier.height(NexTheme.spacing.md))
+                    Surface(color = Error400.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically, 
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.ErrorOutline, null, tint = Error400, modifier = Modifier.size(14.dp))
+                            Text("$overdueCount overdue items require attention", style = MaterialTheme.typography.labelMedium, color = Error400, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
@@ -120,20 +208,10 @@ fun DueHeroCard(netBalance: Double, receivableTotal: Double, payableTotal: Doubl
 }
 
 @Composable
-fun DueSearchFilterRow(searchQuery: String, onSearchChange: (String) -> Unit, selectedFilter: String, onFilterSelected: (String) -> Unit) {
-    Column(Modifier.padding(horizontal = 20.dp)) {
-        OutlinedTextField(
-            value = searchQuery, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            placeholder = { Text("Search by name...", color = Neutral500) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = Neutral500) },
-            shape = RoundedCornerShape(NexTheme.radius.sm), singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Neutral700, focusedBorderColor = Primary500, cursorColor = Primary400)
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 10.dp)) {
-            items(listOf("All", "Upcoming", "Overdue", "Partial", "Completed")) { filter ->
-                FilterChip(selected = selectedFilter == filter, onClick = { onFilterSelected(filter) }, label = { Text(filter) }, shape = RoundedCornerShape(NexTheme.radius.sm),
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Primary500.copy(alpha = 0.15f), selectedLabelColor = Primary400))
-            }
-        }
+private fun MetricInfo(label: String, value: String, color: Color) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -142,28 +220,106 @@ fun DueSearchFilterRow(searchQuery: String, onSearchChange: (String) -> Unit, se
 fun DueCard(due: Due, person: NetworkEntity?, onClick: () -> Unit, onLongClick: () -> Unit) {
     val accentColor = if (due.type == DueType.Receivable) Success400 else Warning400
     val relativeDate = remember(due.dueDate) { due.dueDate.getRelativeDate() }
-    Surface(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick), color = Neutral850, shape = RoundedCornerShape(NexTheme.radius.md)) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(if (due.statusType == DueStatus.Overdue) Error400 else accentColor))
-            Column(Modifier.padding(14.dp).weight(1f)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(accentColor.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                        Text(person?.name?.take(1)?.uppercase() ?: "?", style = MaterialTheme.typography.titleSmall, color = accentColor, fontWeight = FontWeight.Bold)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(person?.name ?: "Unknown", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Neutral100)
-                        Text(relativeDate, style = MaterialTheme.typography.labelSmall, color = if (due.statusType == DueStatus.Overdue) Error400 else Neutral500)
-                    }
-                    Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (due.isCompleted) Success400 else Neutral100)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick), 
+        shape = RoundedCornerShape(NexTheme.radius.xl),
+        color = NexTheme.colors.surface.copy(alpha = 0.3f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+    ) {
+        Row(
+            modifier = Modifier.padding(NexTheme.spacing.itemGap),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.md)
+        ) {
+            // Avatar with Status
+            Box {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(NexTheme.colors.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = person?.name?.take(1)?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor
+                    )
                 }
+
+                // Status dot
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(NexTheme.colors.background)
+                        .align(Alignment.BottomEnd)
+                        .padding(1.5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(if (due.statusType == DueStatus.Overdue) NexTheme.colors.error else accentColor)
+                    )
+                }
+            }
+
+            // Info
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = person?.name ?: "Unknown",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = NexTheme.colors.textPrimary,
+                    maxLines = 1
+                )
+                
+                Text(
+                    text = relativeDate,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (due.statusType == DueStatus.Overdue) NexTheme.colors.error.copy(alpha = 0.8f) else NexTheme.colors.textMuted
+                )
+
                 if (!due.isCompleted) {
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(progress = { due.progress }, Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = accentColor, trackColor = Neutral750)
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { due.progress }, 
+                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), 
+                        color = accentColor, 
+                        trackColor = NexTheme.colors.surfaceVariant.copy(alpha = 0.3f)
+                    )
                 }
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     StatusPill(due.statusType)
-                    if (due.paymentHistory.isNotEmpty()) Text("• ${due.paymentHistory.size} payments", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    if (due.paymentHistory.isNotEmpty()) {
+                        Text(
+                            text = "• ${due.paymentHistory.size} payments",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NexTheme.colors.textMuted
+                        )
+                    }
                 }
+            }
+
+            // Amount
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = due.remainingAmount.formatToBDT(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (due.isCompleted) NexTheme.colors.success else NexTheme.colors.textPrimary
+                )
+                Text(
+                    text = if (due.isCompleted) "Setted" else "Remaining",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NexTheme.colors.textMuted
+                )
             }
         }
     }
@@ -171,31 +327,98 @@ fun DueCard(due: Due, person: NetworkEntity?, onClick: () -> Unit, onLongClick: 
 
 @Composable
 fun StatusPill(status: DueStatus) {
-    val color = when (status) { DueStatus.Completed -> Success400; DueStatus.Overdue -> Error400; DueStatus.DueToday -> Warning400; DueStatus.Partial -> Primary400; DueStatus.Upcoming -> Neutral400 }
-    Surface(color = color.copy(alpha = 0.1f), shape = RoundedCornerShape(4.dp)) {
-        Text(status.name.uppercase(), Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color, fontSize = 9.sp)
+    val color = when (status) { 
+        DueStatus.Completed -> Success400 
+        DueStatus.Overdue -> Error400 
+        DueStatus.DueToday -> Warning400 
+        DueStatus.Partial -> Primary400 
+        DueStatus.Upcoming -> Neutral400 
+    }
+    Surface(
+        shape = RoundedCornerShape(NexTheme.radius.xs),
+        color = color.copy(alpha = 0.08f),
+        border = BorderStroke(0.5.dp, color.copy(alpha = 0.15f))
+    ) {
+        Text(
+            text = status.name.uppercase(),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp),
+            color = color.copy(alpha = 0.8f),
+            fontWeight = FontWeight.Black
+        )
     }
 }
 
 @Composable
-fun DueSegmentedControl(selectedTab: Int, onTabSelected: (Int) -> Unit, receivableCount: Int, payableCount: Int) {
-    Surface(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(44.dp), color = Neutral800, shape = RoundedCornerShape(NexTheme.radius.sm)) {
-        Row(Modifier.fillMaxSize()) {
-            TabPill("Receivables", receivableCount, selectedTab == 0, { onTabSelected(0) }, Modifier.weight(1f))
-            TabPill("Payables", payableCount, selectedTab == 1, { onTabSelected(1) }, Modifier.weight(1f))
+fun DueSegmentedControl(pagerState: PagerState, receivableCount: Int, payableCount: Int) {
+    val scope = rememberCoroutineScope()
+    Surface(
+        modifier = Modifier
+            .padding(horizontal = NexTheme.spacing.xxl, vertical = NexTheme.spacing.sm)
+            .fillMaxWidth()
+            .height(48.dp), 
+        color = NexTheme.colors.surfaceVariant.copy(alpha = 0.3f), 
+        shape = RoundedCornerShape(NexTheme.radius.md),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.02f))
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+            val tabWidth = maxWidth / 2
+            
+            // Moving Indicator
+            Box(
+                modifier = Modifier
+                    .offset(x = tabWidth * (pagerState.currentPage + pagerState.currentPageOffsetFraction))
+                    .width(tabWidth)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(NexTheme.radius.sm))
+                    .background(NexTheme.colors.primary)
+            )
+
+            Row(Modifier.fillMaxSize()) {
+                TabPill(
+                    label = "Receivables", 
+                    count = receivableCount, 
+                    isSelected = pagerState.currentPage == 0, 
+                    onClick = { scope.launch { pagerState.animateScrollToPage(0) } }, 
+                    modifier = Modifier.weight(1f)
+                )
+                TabPill(
+                    label = "Payables", 
+                    count = payableCount, 
+                    isSelected = pagerState.currentPage == 1, 
+                    onClick = { scope.launch { pagerState.animateScrollToPage(1) } }, 
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
 
 @Composable
 fun TabPill(label: String, count: Int, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val bg by animateColorAsState(if (isSelected) Primary500 else Color.Transparent, label = "tab_bg")
-    val fg by animateColorAsState(if (isSelected) Color.White else Neutral400, label = "tab_fg")
-    Box(modifier.fillMaxHeight().clip(RoundedCornerShape(NexTheme.radius.sm)).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val fg by animateColorAsState(if (isSelected) Color.White else NexTheme.colors.textSecondary, label = "tab_fg")
+    Box(
+        modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(NexTheme.radius.sm))
+            .clickable(onClick = onClick), 
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, color = fg)
-            if (count > 0) Surface(color = (if (isSelected) Color.White else Primary500).copy(alpha = 0.2f), shape = CircleShape) {
-                Text(count.toString(), Modifier.padding(horizontal = 5.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = fg)
+            if (count > 0) {
+                Surface(
+                    color = (if (isSelected) Color.White else NexTheme.colors.primary).copy(alpha = 0.2f), 
+                    shape = CircleShape
+                ) {
+                    Text(
+                        text = count.toString(), 
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), 
+                        style = MaterialTheme.typography.labelSmall, 
+                        fontWeight = FontWeight.Bold, 
+                        color = fg
+                    )
+                }
             }
         }
     }
@@ -204,11 +427,11 @@ fun TabPill(label: String, count: Int, isSelected: Boolean, onClick: () -> Unit,
 @Composable
 fun DueEmptyState(tab: Int, filter: String, onAddClick: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(if (tab == 0) Icons.Default.Celebration else Icons.Default.CheckCircle, null, Modifier.size(56.dp), tint = Primary500.copy(alpha = 0.3f))
-            Text(if (filter == "All") { if (tab == 0) "No pending receivables" else "No pending payables" } else "No $filter dues", style = MaterialTheme.typography.bodyLarge, color = Neutral400, textAlign = TextAlign.Center)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Icon(if (tab == 0) Icons.Default.Celebration else Icons.Default.CheckCircle, null, Modifier.size(64.dp), tint = Primary500.copy(alpha = 0.2f))
+            Text(if (filter == "All") { if (tab == 0) "No pending receivables" else "No pending payables" } else "No $filter dues", style = MaterialTheme.typography.titleMedium, color = Neutral400, textAlign = TextAlign.Center)
             Button(onClick = onAddClick, shape = RoundedCornerShape(NexTheme.radius.sm), colors = ButtonDefaults.buttonColors(containerColor = Primary500.copy(alpha = 0.1f), contentColor = Primary400)) {
-                Icon(Icons.Default.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Add Due", fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add New Due", fontWeight = FontWeight.Bold)
             }
         }
     }

@@ -2,12 +2,14 @@ package com.nazrul.nextrack.core.data.mapper
 
 import com.nazrul.nextrack.core.domain.model.DueType
 import com.nazrul.nextrack.core.database.entity.DueEntity
+import com.nazrul.nextrack.core.database.entity.DueItemEntity
 import com.nazrul.nextrack.core.database.entity.DuePaymentEntity
 import com.nazrul.nextrack.core.database.entity.DueWithPayments
 import com.nazrul.nextrack.core.domain.model.Due
+import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.domain.model.DuePayment
 
-fun DueEntity.toModel(payments: List<DuePayment> = emptyList()): Due {
+fun DueEntity.toModel(payments: List<DuePayment> = emptyList(), items: List<DueItem> = emptyList()): Due {
     return Due(
         id = id,
         networkEntityId = networkEntityId,
@@ -16,7 +18,8 @@ fun DueEntity.toModel(payments: List<DuePayment> = emptyList()): Due {
         dueDate = dueDate,
         status = status,
         notes = notes,
-        paymentHistory = payments
+        paymentHistory = payments,
+        items = items
     )
 }
 
@@ -37,7 +40,7 @@ fun DuePaymentEntity.toModel(): DuePayment {
         id = id,
         dueId = dueId,
         walletId = walletId,
-        walletName = "", // Resolved later or through join
+        walletName = "",
         amount = amount,
         paidAt = paidAt,
         note = note
@@ -55,6 +58,33 @@ fun DuePayment.toEntity(): DuePaymentEntity {
     )
 }
 
+fun DueItemEntity.toModel(): DueItem {
+    return DueItem(
+        id = id,
+        dueId = dueId,
+        name = name,
+        quantity = quantity,
+        unitPrice = unitPrice,
+        addedAt = addedAt,
+        isPaid = isPaid
+    )
+}
+
+fun DueItem.toEntity(): DueItemEntity {
+    return DueItemEntity(
+        id = id,
+        dueId = dueId,
+        name = name,
+        quantity = quantity,
+        unitPrice = unitPrice,
+        addedAt = addedAt,
+        isPaid = isPaid
+    )
+}
+
 fun DueWithPayments.toModel(): Due {
-    return due.toModel(payments = payments.map { it.toModel() })
+    return due.toModel(
+        payments = payments.map { it.toModel() },
+        items = items.map { it.toModel() }
+    )
 }

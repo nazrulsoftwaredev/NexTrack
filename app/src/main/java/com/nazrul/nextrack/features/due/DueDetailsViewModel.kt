@@ -26,41 +26,55 @@ class DueDetailsViewModel @Inject constructor(
 
     private val dueId: Long = checkNotNull(savedStateHandle["dueId"])
 
-    private val _due = MutableStateFlow<Due?>(null)
-    val due: StateFlow<Due?> = _due.asStateFlow()
+    val due: StateFlow<Due?> = dueRepository.getDueById(dueId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val _person = MutableStateFlow<NetworkEntity?>(null)
-    val person: StateFlow<NetworkEntity?> = _person.asStateFlow()
-
-    private val _wallets = MutableStateFlow<List<Wallet>>(emptyList())
-    val wallets: StateFlow<List<Wallet>> = _wallets.asStateFlow()
-
-    init {
-        loadData()
-    }
-
-    private fun loadData() {
-        viewModelScope.launch {
-            dueRepository.getAllDues().collect { dues ->
-                val currentDue = dues.find { it.id == dueId }
-                _due.value = currentDue
-                
-                if (currentDue != null && _person.value == null) {
-                    getNetworkEntitiesUseCase().collect { entities ->
-                        _person.value = entities.find { it.id == currentDue.networkEntityId }
-                    }
-                }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val person: StateFlow<NetworkEntity?> = due.filterNotNull()
+        .flatMapLatest { d ->
+            getNetworkEntitiesUseCase().map { entities ->
+                entities.find { it.id == d.networkEntityId }
             }
         }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val wallets: StateFlow<List<Wallet>> = getWalletsUseCase()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun addItem(name: String, quantity: Double, unitPrice: Double, date: Long = System.currentTimeMillis()) {
+        val currentDue = due.value ?: return
         viewModelScope.launch {
-            getWalletsUseCase().collect {
-                _wallets.value = it
-            }
+            val item = DueItem(
+                dueId = currentDue.id,
+                name = name,
+                quantity = quantity,
+                unitPrice = unitPrice,
+                addedAt = date
+            )
+            dueRepository.insertDueItem(item)
+            // Update total amount
+            val newTotal = currentDue.totalAmount + (quantity * unitPrice)
+            dueRepository.updateDue(currentDue.copy(totalAmount = newTotal))
+        }
+    }
+
+    fun deleteItem(item: DueItem) {
+        val currentDue = due.value ?: return
+        viewModelScope.launch {
+            dueRepository.deleteDueItem(item)
+            val newTotal = (currentDue.totalAmount - item.totalPrice).coerceAtLeast(0.0)
+            dueRepository.updateDue(currentDue.copy(totalAmount = newTotal))
+        }
+    }
+
+    fun toggleItemPaid(item: DueItem) {
+        viewModelScope.launch {
+            dueRepository.updateDueItem(item.copy(isPaid = !item.isPaid))
         }
     }
 
     fun recordPayment(amount: Double, walletId: Long) {
-        val currentDue = _due.value ?: return
+        val currentDue = due.value ?: return
         viewModelScope.launch {
             val payment = DuePayment(
                 dueId = currentDue.id,
@@ -68,15 +82,27 @@ class DueDetailsViewModel @Inject constructor(
                 amount = amount,
                 paidAt = System.currentTimeMillis()
             )
-            
             dueRepository.recordPayment(payment)
 
-            val currentPaid = currentDue.paidAmount + amount
-            val isFullyPaid = currentPaid >= currentDue.totalAmount
-            val updatedDue = currentDue.copy(
-                status = if (isFullyPaid) "Paid" else "Partial"
-            )
-            dueRepository.updateDue(updatedDue)
+            val totalPaidSoFar = currentDue.paidAmount + amount
+            
+            // Automatically mark items as paid using FIFO (First In First Out)
+            var remainingBalance = totalPaidSoFar
+            currentDue.items.sortedBy { it.addedAt }.forEach { item ->
+                if (remainingBalance >= item.totalPrice) {
+                    if (!item.isPaid) {
+                        dueRepository.updateDueItem(item.copy(isPaid = true))
+                    }
+                    remainingBalance -= item.totalPrice
+                } else {
+                    if (item.isPaid) {
+                        dueRepository.updateDueItem(item.copy(isPaid = false))
+                    }
+                }
+            }
+
+            val isFullyPaid = totalPaidSoFar >= currentDue.totalAmount
+            dueRepository.updateDue(currentDue.copy(status = if (isFullyPaid) "Paid" else "Partial"))
 
             addTransactionUseCase(
                 Transaction(
@@ -99,9 +125,7 @@ class DueDetailsViewModel @Inject constructor(
     }
 
     fun deleteDue() {
-        val currentDue = _due.value ?: return
-        viewModelScope.launch {
-            dueRepository.deleteDue(currentDue)
-        }
+        val currentDue = due.value ?: return
+        viewModelScope.launch { dueRepository.deleteDue(currentDue) }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +41,7 @@ import java.util.*
 fun MemberDetailsScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
+    onNavigateToDueDetails: (Long) -> Unit = {},
     viewModel: MemberDetailsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -115,7 +117,7 @@ fun MemberDetailsScreen(
                         }
 
                         items(state.dues) { due ->
-                            ActivityHistoryItem(due)
+                            ActivityHistoryItem(due, onNavigateToDueDetails)
                         }
                     }
                 }
@@ -340,11 +342,12 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun ActivityHistoryItem(due: Due) {
+private fun ActivityHistoryItem(due: Due, onNavigateToDueDetails: (Long) -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NexTheme.spacing.xxl, vertical = NexTheme.spacing.xs),
+            .padding(horizontal = NexTheme.spacing.xxl, vertical = NexTheme.spacing.xs)
+            .clickable { onNavigateToDueDetails(due.id) },
         shape = RoundedCornerShape(NexTheme.radius.lg),
         color = NexTheme.colors.background.copy(alpha = 0.4f)
     ) {

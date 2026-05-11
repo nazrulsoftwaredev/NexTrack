@@ -25,6 +25,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
         fun createRoute(dueId: Long) = "due_details/$dueId"
     }
 
+    object DueItemsHistory : Screen("due_items_history/{dueId}", "Item History", Icons.Default.List) {
+        fun createRoute(dueId: Long) = "due_items_history/$dueId"
+    }
+
     object GoalDetails : Screen("goal_details/{goalId}", "Goal Details", Icons.Default.Star) {
         fun createRoute(goalId: Long) = "goal_details/$goalId"
     }

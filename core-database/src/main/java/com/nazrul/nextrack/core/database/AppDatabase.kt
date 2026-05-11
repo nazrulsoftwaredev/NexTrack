@@ -13,12 +13,13 @@ import com.nazrul.nextrack.core.database.entity.*
         TransactionEntity::class,
         DueEntity::class,
         DuePaymentEntity::class,
+        DueItemEntity::class,
         NotificationEntity::class,
         TimelineEntity::class,
         AnalyticsEntity::class,
         GoalEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

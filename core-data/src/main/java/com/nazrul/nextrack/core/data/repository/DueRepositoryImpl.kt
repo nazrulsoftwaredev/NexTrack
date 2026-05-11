@@ -4,6 +4,7 @@ import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.DueDao
 import com.nazrul.nextrack.core.domain.model.Due
+import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.domain.model.DuePayment
 import com.nazrul.nextrack.core.domain.repository.DueRepository
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +16,10 @@ class DueRepositoryImpl @Inject constructor(
 ) : DueRepository {
     override fun getAllDues(): Flow<List<Due>> {
         return dao.getAllDuesWithPayments().map { list -> list.map { it.toModel() } }
+    }
+
+    override fun getDueById(id: Long): Flow<Due?> {
+        return dao.getDueWithPaymentsById(id).map { it?.toModel() }
     }
 
     override fun getDuesByClient(networkEntityId: Long): Flow<List<Due>> {
@@ -39,5 +44,21 @@ class DueRepositoryImpl @Inject constructor(
 
     override fun getPaymentsForDue(dueId: Long): Flow<List<DuePayment>> {
         return dao.getPaymentsForDue(dueId).map { list -> list.map { it.toModel() } }
+    }
+
+    override suspend fun insertDueItem(item: DueItem) {
+        dao.insertDueItem(item.toEntity())
+    }
+
+    override suspend fun updateDueItem(item: DueItem) {
+        dao.updateDueItem(item.toEntity())
+    }
+
+    override suspend fun deleteDueItem(item: DueItem) {
+        dao.deleteDueItem(item.toEntity())
+    }
+
+    override fun getItemsForDue(dueId: Long): Flow<List<DueItem>> {
+        return dao.getItemsForDue(dueId).map { list -> list.map { it.toModel() } }
     }
 }

@@ -29,20 +29,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.nazrul.nextrack.core.domain.model.Due
+import com.nazrul.nextrack.core.domain.model.DueItem
+import com.nazrul.nextrack.core.domain.model.DuePayment
 import com.nazrul.nextrack.core.domain.model.DueType
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.model.WorkLog
-import com.nazrul.nextrack.core.ui.components.AppBottomSheet
-import com.nazrul.nextrack.core.ui.components.AppButton
-import com.nazrul.nextrack.core.ui.components.AppDropdown
-import com.nazrul.nextrack.core.ui.components.AppTextField
-import com.nazrul.nextrack.core.ui.theme.Primary
-import com.nazrul.nextrack.core.ui.theme.Success
-import com.nazrul.nextrack.core.ui.theme.Surface
-import com.nazrul.nextrack.core.ui.theme.Warning
+import com.nazrul.nextrack.core.ui.components.*
+import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import com.nazrul.nextrack.features.due.toReadableDate
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -101,6 +98,81 @@ fun TransactionDetailModal(
             }
             
             DetailItem(label = "Transaction ID", value = "#TRX-${transaction.id}")
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AppButton(
+                text = "Close",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DueItemDetailModal(
+    item: DueItem,
+    onDismiss: () -> Unit
+) {
+    val dateFormat = remember { SimpleDateFormat("dd MMMM yyyy, hh:mm a", Locale.getDefault()) }
+
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = if (item.isPaid) "Paid" else "Pending",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (item.isPaid) Success else Warning,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Text(
+                    text = item.totalPrice.formatToBDT(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black,
+                    color = if (item.isPaid) Success else Color.White
+                )
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+
+            Row(Modifier.fillMaxWidth()) {
+                DetailItem(
+                    label = "Quantity",
+                    value = "${item.quantity}",
+                    modifier = Modifier.weight(1f)
+                )
+                DetailItem(
+                    label = "Unit Price",
+                    value = item.unitPrice.formatToBDT(),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            DetailItem(label = "Date & Time", value = dateFormat.format(Date(item.addedAt)))
+
+            DetailItem(label = "Item ID", value = "#ITEM-${item.id}")
 
             Spacer(modifier = Modifier.height(12.dp))
 
