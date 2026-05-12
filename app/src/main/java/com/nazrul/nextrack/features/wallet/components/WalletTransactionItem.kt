@@ -40,9 +40,9 @@ fun WalletTransactionItem(
     val spacing = NexTheme.spacing
     
     val color = when {
-        isIncome -> colors.success
+        isIncome -> Success400
         isTransfer -> colors.primary
-        else -> colors.primary
+        else -> Error500
     }
     
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
@@ -84,7 +84,7 @@ fun WalletTransactionItem(
             
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = transaction.merchant ?: transaction.note.ifBlank { transaction.category },
+                    text = transaction.category,
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
@@ -93,9 +93,11 @@ fun WalletTransactionItem(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = transaction.category,
+                        text = transaction.note.ifBlank { transaction.type },
                         style = MaterialTheme.typography.labelMedium,
-                        color = colors.textMuted
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = " • $timeStr",
@@ -110,7 +112,7 @@ fun WalletTransactionItem(
                     text = (if (isIncome) "+" else "-") + transaction.amount.formatToBDT(),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isIncome) colors.success else colors.textPrimary
+                    color = if (isIncome) Success400 else Error500
                 )
                 transaction.balanceAfter?.let { balance ->
                     Text(

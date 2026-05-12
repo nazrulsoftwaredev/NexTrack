@@ -45,104 +45,159 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         stopRealtimeSync()
         val uid = firebaseAuth.currentUser?.uid ?: return
 
-        listeners += userCollection(FirestoreConstants.WALLETS).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    database.walletDao().insertWallet(doc.toWalletEntity())
+        listeners += userCollection(FirestoreConstants.WALLETS).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        database.walletDao().insertWallet(change.document.toWalletEntity())
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.NETWORK_ENTITIES).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    database.networkDao().insertEntity(doc.toNetworkEntity())
+        listeners += userCollection(FirestoreConstants.NETWORK_ENTITIES).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        database.networkDao().insertEntity(change.document.toNetworkEntity())
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.TRANSACTIONS).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.transactionDao().insertTransaction(doc.toTransactionEntity()) }
-                    catch (_: Exception) { /* FK parent may not exist yet */ }
+        listeners += userCollection(FirestoreConstants.TRANSACTIONS).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        try { database.transactionDao().insertTransaction(change.document.toTransactionEntity()) }
+                        catch (_: Exception) { /* FK parent may not exist yet */ }
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.WORK_LOGS).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    database.workLogDao().insertWorkLog(doc.toWorkLogEntity())
+        listeners += userCollection(FirestoreConstants.WORK_LOGS).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        database.workLogDao().insertWorkLog(change.document.toWorkLogEntity())
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.DUES).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    database.dueDao().insertDue(doc.toDueEntity())
+        listeners += userCollection(FirestoreConstants.DUES).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        database.dueDao().insertDue(change.document.toDueEntity())
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.DUE_ITEMS).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.dueDao().insertDueItem(doc.toDueItemEntity()) }
-                    catch (_: Exception) { /* FK parent may not exist yet */ }
+        listeners += userCollection(FirestoreConstants.DUE_ITEMS).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        try { database.dueDao().insertDueItem(change.document.toDueItemEntity()) }
+                        catch (_: Exception) { /* FK parent may not exist yet */ }
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.DUE_PAYMENTS).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.dueDao().insertDuePayment(doc.toDuePaymentEntity()) }
-                    catch (_: Exception) { /* FK parent may not exist yet */ }
+        listeners += userCollection(FirestoreConstants.DUE_PAYMENTS).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        try { database.dueDao().insertDuePayment(change.document.toDuePaymentEntity()) }
+                        catch (_: Exception) { /* FK parent may not exist yet */ }
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.TIMELINE).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    database.timelineDao().insertTimelineEntry(doc.toTimelineEntity())
+        listeners += userCollection(FirestoreConstants.TIMELINE).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        database.timelineDao().insertTimelineEntry(change.document.toTimelineEntity())
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.GOALS).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    database.goalDao().insertGoal(doc.toGoalEntity())
+        listeners += userCollection(FirestoreConstants.GOALS).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        database.goalDao().insertGoal(change.document.toGoalEntity())
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.NOTIFICATIONS).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    database.notificationDao().insertNotification(doc.toNotificationEntity())
+        listeners += userCollection(FirestoreConstants.NOTIFICATIONS).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        database.notificationDao().insertNotification(change.document.toNotificationEntity())
+                    }
                 }
             }
         }
 
-        listeners += userCollection(FirestoreConstants.ANALYTICS).addSnapshotListener { snapshot, e ->
-            if (e != null || snapshot == null) return@addSnapshotListener
-            scope.launch {
-                snapshot.documents.forEach { doc ->
-                    database.analyticsDao().insertAnalytics(doc.toAnalyticsEntity())
+        listeners += userCollection(FirestoreConstants.ANALYTICS).let { col ->
+            var first = true
+            col.addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) return@addSnapshotListener
+                if (first) { first = false; return@addSnapshotListener }
+                scope.launch {
+                    snapshot.documentChanges.forEach { change ->
+                        if (change.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) return@forEach
+                        database.analyticsDao().insertAnalytics(change.document.toAnalyticsEntity())
+                    }
                 }
             }
         }

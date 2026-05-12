@@ -89,6 +89,9 @@ class DueRepositoryImpl @Inject constructor(
     override suspend fun getOverdueDueCount(now: Long): Int = dao.getOverdueDueCount(now)
     override suspend fun getOverdueTotalRemaining(now: Long): Double = dao.getOverdueTotalRemaining(now) ?: 0.0
     override suspend fun getApproachingDueCount(start: Long, end: Long): Int = dao.getApproachingDueCount(start, end)
+    override suspend fun getApproachingDueDetails(start: Long, end: Long): List<Triple<String, Double, Long>> {
+        return dao.getApproachingDueDetails(start, end).map { Triple(it.personName, it.remainingAmount, it.dueDate) }
+    }
 
     override fun getPendingReceivableTotal(): Flow<Double> = dao.getPendingReceivableTotal()
     override fun getPendingPayableTotal(): Flow<Double> = dao.getPendingPayableTotal()

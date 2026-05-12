@@ -62,21 +62,6 @@ class AutomationManager @Inject constructor(
 
     override suspend fun onGoalProgressUpdated(goalTitle: String, progress: Float) {
         _events.emit(AutomationEvent.GoalProgressUpdated(goalTitle, progress))
-
-        // Notify milestones: 25%, 50%, 75%, 100%
-        val milestone = when {
-            progress >= 1.0f -> 100
-            progress >= 0.75f -> 75
-            progress >= 0.50f -> 50
-            progress >= 0.25f -> 25
-            else -> null
-        }
-        if (milestone != null) {
-            notificationHelper.showNotification(
-                "🎯 Goal Milestone!",
-                "$goalTitle reached $milestone% progress!"
-            )
-        }
     }
 
     /**

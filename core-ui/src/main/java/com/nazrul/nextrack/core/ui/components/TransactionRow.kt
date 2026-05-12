@@ -49,7 +49,7 @@ fun TransactionRow(
         Text(
             text = (if (isExpense) "-" else "+") + amount,
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (isExpense) Neutral200 else Success400
+            color = if (isExpense) Error500 else Success400
         )
     }
 }

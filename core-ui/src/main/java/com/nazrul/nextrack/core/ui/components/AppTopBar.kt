@@ -38,8 +38,8 @@ fun AppTopBar(
         Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(top = 16.dp)
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(top = 8.dp)
+                .padding(horizontal = 24.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -56,13 +56,13 @@ fun AppTopBar(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.labelMedium,
                             color = if (contentColor == Neutral100) Neutral500 else contentColor.copy(alpha = 0.7f)
                         )
                     }
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = contentColor
                     )
@@ -85,20 +85,20 @@ fun ProfileAvatar(initials: String = "U", photoUrl: String? = null, onClick: () 
         onClick = onClick,
         shape = CircleShape,
         color = Color.White.copy(alpha = 0.03f),
-        modifier = Modifier.size(48.dp)
+        modifier = Modifier.size(40.dp)
     ) {
         if (!photoUrl.isNullOrBlank()) {
             AsyncImage(
                 model = photoUrl,
                 contentDescription = "Profile",
-                modifier = Modifier.size(48.dp).clip(CircleShape),
+                modifier = Modifier.size(40.dp).clip(CircleShape),
                 contentScale = ContentScale.Crop
             )
         } else {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Text(
                     initials,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = Neutral500
                 )

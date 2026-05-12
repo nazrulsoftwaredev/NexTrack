@@ -67,6 +67,7 @@ import com.nazrul.nextrack.core.ui.components.AppBottomSheet
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
 import com.nazrul.nextrack.core.ui.components.AppTextField
+import com.nazrul.nextrack.core.ui.theme.Error
 import com.nazrul.nextrack.core.ui.theme.Primary
 import com.nazrul.nextrack.core.ui.theme.Success
 import com.nazrul.nextrack.core.ui.theme.Surface
@@ -115,7 +116,7 @@ fun TransactionDetailModal(
                     text = "${if (transaction.type == "Income") "+" else "-"} ${transaction.amount.formatToBDT()}",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Black,
-                    color = if (transaction.type == "Income") Success else Color.White
+                    color = if (transaction.type == "Income") Success else Error
                 )
             }
 

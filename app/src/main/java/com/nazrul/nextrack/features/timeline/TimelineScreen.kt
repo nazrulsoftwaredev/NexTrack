@@ -524,19 +524,29 @@ fun ActivityRow(
                         color = Neutral100,
                         maxLines = 1
                     )
+                    val subtitle = if (entry.type == "TRANSACTION") {
+                        val note = entry.content.substringBefore(" [TxnID").let {
+                            it.substringAfter(" - ").takeIf { part -> part != it } ?: ""
+                        }
+                        if (note.isNotBlank()) "$note • ${entry.timestamp.toTimeStr()}"
+                        else entry.timestamp.toTimeStr()
+                    } else {
+                        "${entry.type.lowercase().replaceFirstChar { it.uppercase() }} • ${entry.timestamp.toTimeStr()}"
+                    }
                     Text(
-                        text = "${entry.type.lowercase().replaceFirstChar { it.uppercase() }} • ${entry.timestamp.toTimeStr()}",
+                        text = subtitle,
                         style = MaterialTheme.typography.labelMedium,
                         color = Neutral100.copy(alpha = 0.4f)
                     )
                 }
 
                 if (amount != null) {
+                    val isIncome = tint == Success400
                     Text(
-                        text = amount,
+                        text = (if (isIncome) "+" else "-") + amount,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = if (tint == Success400) Success400 else Neutral100
+                        color = if (isIncome) Success400 else Error500
                     )
                 }
             }

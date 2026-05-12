@@ -54,13 +54,24 @@ fun NexTrackAppShell(
     userName: String = "User",
     userEmail: String = "",
     userPhotoUrl: String? = null,
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    startDestination: String? = null
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var activeModal by remember { mutableStateOf<AppModal>(AppModal.None) }
     val userInitials = userName.split(" ").take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
+
+    // Navigate to deep link destination on first composition
+    LaunchedEffect(startDestination) {
+        if (startDestination != null && startDestination != "dashboard") {
+            navController.navigate(startDestination) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     val topLevelRoutes = remember { bottomNavItems.map { it.route } + profileHubItems.map { it.route } }
     val showBottomBar = currentRoute in topLevelRoutes

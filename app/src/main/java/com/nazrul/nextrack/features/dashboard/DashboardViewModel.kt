@@ -26,71 +26,66 @@ class DashboardViewModel @Inject constructor(
     private val workLogRepository: WorkLogRepository
 ) : ViewModel() {
 
-    private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
-
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
-    val uiState: StateFlow<DashboardUiState> = refreshTrigger.flatMapLatest {
-        val startOfMonth = Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val endOfMonth = Calendar.getInstance().apply {
-            timeInMillis = startOfMonth; add(Calendar.MONTH, 1)
-        }.timeInMillis
-        val startOfToday = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val endOfWeek = Calendar.getInstance().apply {
-            timeInMillis = startOfToday; add(Calendar.DAY_OF_YEAR, 7)
-        }.timeInMillis
+    private val startOfMonth = Calendar.getInstance().apply {
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    private val endOfMonth = Calendar.getInstance().apply {
+        timeInMillis = startOfMonth; add(Calendar.MONTH, 1)
+    }.timeInMillis
+    private val startOfToday = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    private val endOfWeek = Calendar.getInstance().apply {
+        timeInMillis = startOfToday; add(Calendar.DAY_OF_YEAR, 7)
+    }.timeInMillis
 
-        combine(
-            getWalletsUseCase(),
-            transactionRepository.getRecentTransactions(5),
-            workLogRepository.getWorkLogsByDateRange(startOfToday, endOfWeek),
-            getGoalsUseCase().map { goals -> goals.filter { !it.isCompleted }.take(3) },
-            dueRepository.getPendingReceivableTotal(),
-            dueRepository.getPendingPayableTotal(),
-            transactionRepository.getDashboardSummary(startOfMonth, endOfMonth)
-        ) { array ->
-            @Suppress("UNCHECKED_CAST")
-            val wallets = array[0] as List<Wallet>
-            @Suppress("UNCHECKED_CAST")
-            val recentTransactions = array[1] as List<Transaction>
-            @Suppress("UNCHECKED_CAST")
-            val weeklyWorkLogs = array[2] as List<WorkLog>
-            @Suppress("UNCHECKED_CAST")
-            val activeGoals = array[3] as List<Goal>
-            val pendingReceivables = array[4] as Double
-            val pendingPayables = array[5] as Double
-            val monthlySummary = array[6] as DashboardSummary
+    val uiState: StateFlow<DashboardUiState> = combine(
+        getWalletsUseCase(),
+        transactionRepository.getRecentTransactions(5),
+        workLogRepository.getWorkLogsByDateRange(startOfToday, endOfWeek),
+        getGoalsUseCase().map { goals -> goals.filter { !it.isCompleted }.take(3) },
+        dueRepository.getPendingReceivableTotal(),
+        dueRepository.getPendingPayableTotal(),
+        transactionRepository.getDashboardSummary(startOfMonth, endOfMonth)
+    ) { array ->
+        @Suppress("UNCHECKED_CAST")
+        val wallets = array[0] as List<Wallet>
+        @Suppress("UNCHECKED_CAST")
+        val recentTransactions = array[1] as List<Transaction>
+        @Suppress("UNCHECKED_CAST")
+        val weeklyWorkLogs = array[2] as List<WorkLog>
+        @Suppress("UNCHECKED_CAST")
+        val activeGoals = array[3] as List<Goal>
+        val pendingReceivables = array[4] as Double
+        val pendingPayables = array[5] as Double
+        val monthlySummary = array[6] as DashboardSummary
 
-            DashboardUiState(
-                totalBalance = wallets.sumOf { it.balance },
-                pendingReceivables = pendingReceivables,
-                pendingPayables = pendingPayables,
-                monthlyIncome = monthlySummary.income,
-                monthlyExpense = monthlySummary.expense,
-                todayWorkCount = weeklyWorkLogs.count { it.status == "Scheduled" || it.status == "Ongoing" },
-                recentTransactions = recentTransactions,
-                upcomingWork = weeklyWorkLogs.filter { it.status == "Scheduled" }.take(3),
-                weeklyWorkLogs = weeklyWorkLogs,
-                wallets = wallets,
-                activeGoals = activeGoals,
-                networkEntities = emptyList(),
-                isLoading = false
-            )
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardUiState())
+        DashboardUiState(
+            totalBalance = wallets.sumOf { it.balance },
+            pendingReceivables = pendingReceivables,
+            pendingPayables = pendingPayables,
+            monthlyIncome = monthlySummary.income,
+            monthlyExpense = monthlySummary.expense,
+            todayWorkCount = weeklyWorkLogs.count { it.status == "Scheduled" || it.status == "Ongoing" },
+            recentTransactions = recentTransactions,
+            upcomingWork = weeklyWorkLogs.filter { it.status == "Scheduled" }.take(3),
+            weeklyWorkLogs = weeklyWorkLogs,
+            wallets = wallets,
+            activeGoals = activeGoals,
+            networkEntities = emptyList(),
+            isLoading = false
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, DashboardUiState())
 
     fun refresh() {
         viewModelScope.launch {
             _isRefreshing.value = true
-            refreshTrigger.emit(Unit)
             delay(300)
             _isRefreshing.value = false
         }

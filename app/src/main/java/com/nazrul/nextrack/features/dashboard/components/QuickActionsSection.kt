@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CompareArrows
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.BusinessCenter
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.TrendingDown
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 
@@ -50,13 +54,13 @@ fun QuickActionsSection(
             QuickActionUi("Transfer", Icons.AutoMirrored.Rounded.CompareArrows, colors.primary, "transfer"),
             QuickActionUi("Due", Icons.Rounded.Flag, colors.warning, "due"),
             QuickActionUi("Project", Icons.Rounded.BusinessCenter, colors.accent, "work"),
-            QuickActionUi("Wallet", Icons.Rounded.AccountBalanceWallet, colors.textSecondary, "wallet")
+            QuickActionUi("Wallet", Icons.Rounded.AccountBalanceWallet, colors.textSecondary, "wallet"),
         )
     }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(spacing.lg)
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         SectionHeader(
             title = "Quick Actions",
@@ -65,13 +69,17 @@ fun QuickActionsSection(
             onAction = {}
         )
 
+        // 4-column first row, remaining in second row
         Column(
             modifier = Modifier.padding(horizontal = spacing.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(spacing.md)
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                actions.take(3).forEach { action ->
-                    QuickActionCard(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                actions.take(4).forEach { action ->
+                    CompactActionCard(
                         label = action.label,
                         icon = action.icon,
                         color = action.color,
@@ -80,16 +88,24 @@ fun QuickActionsSection(
                     )
                 }
             }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                actions.drop(3).forEach { action ->
-                    QuickActionCard(
-                        label = action.label,
-                        icon = action.icon,
-                        color = action.color,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onActionClick(action.action) }
-                    )
+            if (actions.size > 4) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    actions.drop(4).forEach { action ->
+                        CompactActionCard(
+                            label = action.label,
+                            icon = action.icon,
+                            color = action.color,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onActionClick(action.action) }
+                        )
+                    }
+                    // Fill remaining space for alignment
+                    repeat(4 - actions.drop(4).size) {
+                        Box(Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -97,7 +113,7 @@ fun QuickActionsSection(
 }
 
 @Composable
-private fun QuickActionCard(
+private fun CompactActionCard(
     label: String,
     icon: ImageVector,
     color: Color,
@@ -105,40 +121,39 @@ private fun QuickActionCard(
     onClick: () -> Unit
 ) {
     val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = colors.surface.copy(alpha = 0.64f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
-        modifier = modifier.height(104.dp)
+        shape = RoundedCornerShape(NexTheme.radius.md),
+        color = colors.card.copy(alpha = 0.70f),
+        border = BorderStroke(0.5.dp, color.copy(alpha = 0.10f)),
+        modifier = modifier
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-            verticalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .background(color.copy(alpha = 0.12f), RoundedCornerShape(NexTheme.radius.md)),
+                    .size(32.dp)
+                    .background(color.copy(alpha = 0.10f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = null,
+                    contentDescription = label,
                     tint = color,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
-
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textPrimary,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
         }
     }

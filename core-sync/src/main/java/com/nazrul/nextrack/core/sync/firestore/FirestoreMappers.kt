@@ -7,7 +7,8 @@ import com.nazrul.nextrack.core.database.entity.*
 
 fun WalletEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "name" to name, "type" to type,
-    "accountNumber" to accountNumber, "balance" to balance, "isDefault" to isDefault
+    "accountNumber" to accountNumber, "balance" to balance,
+    "initialBalance" to initialBalance, "isDefault" to isDefault, "isRemovable" to isRemovable
 )
 
 fun NetworkEntity.toMap(): Map<String, Any?> = mapOf(
@@ -73,8 +74,10 @@ fun DocumentSnapshot.toWalletEntity() = WalletEntity(
     name = getString("name") ?: "",
     type = getString("type") ?: "",
     accountNumber = getString("accountNumber"),
+    initialBalance = getDouble("initialBalance") ?: 0.0,
     balance = getDouble("balance") ?: 0.0,
-    isDefault = getBoolean("isDefault") ?: false
+    isDefault = getBoolean("isDefault") ?: false,
+    isRemovable = getBoolean("isRemovable") ?: true
 )
 
 fun DocumentSnapshot.toNetworkEntity() = NetworkEntity(

@@ -36,6 +36,8 @@ class WalletSmsImporter @Inject constructor(
                 toImport.add(Transaction(
                     walletId = wallet.id,
                     amount = parsed.amount,
+                    fee = parsed.fee,
+                    balanceAfter = parsed.balanceAfter,
                     type = parsed.type,
                     category = parsed.category,
                     note = parsed.note,

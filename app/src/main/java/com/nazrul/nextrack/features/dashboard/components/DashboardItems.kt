@@ -32,7 +32,7 @@ fun TransactionItem(
     val isIncome = transaction.type == "Income"
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val color = if (isIncome) colors.success.copy(alpha = 0.8f) else colors.primary.copy(alpha = 0.8f)
+    val color = if (isIncome) Success400 else Error500
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -46,7 +46,7 @@ fun TransactionItem(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(color.copy(alpha = 0.06f)),
+                    .background(color.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -59,7 +59,7 @@ fun TransactionItem(
             Spacer(Modifier.width(spacing.md + 2.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = transaction.note.ifBlank { transaction.category },
+                    text = transaction.category,
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Medium,
@@ -67,16 +67,18 @@ fun TransactionItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = transaction.category,
+                    text = transaction.note.ifBlank { transaction.type },
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.textMuted
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Text(
                 text = (if (isIncome) "+" else "-") + transaction.amount.formatToBDT(),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isIncome) colors.success.copy(alpha = 0.9f) else colors.textSecondary
+                color = if (isIncome) Success400 else Error500
             )
         }
     }

@@ -1,32 +1,59 @@
 package com.nazrul.nextrack.features.work
 
-import androidx.compose.animation.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
-import com.nazrul.nextrack.core.ui.components.*
-import com.nazrul.nextrack.core.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.*
-import java.util.Calendar
+import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.theme.NexTheme
+// Note: removed dependency on kotlinx.collections.immutable for compatibility
+// ...existing code...
+import java.text.NumberFormat
 
-// Category colors and data
-val categoryColors = mapOf(
+// ----------------------------------------------------
+// OPTIMIZED DATA
+// ----------------------------------------------------
+
+private val WORK_CATEGORIES = listOf(
+    "Event",
+    "CCTV",
+    "Repair",
+    "Lighting",
+    "Installation",
+    "Other"
+)
+
+private val CATEGORY_COLORS = mapOf(
     "Event" to Color(0xFFFF6B6B),
     "CCTV" to Color(0xFF4ECDC4),
     "Repair" to Color(0xFFFFA500),
@@ -35,8 +62,9 @@ val categoryColors = mapOf(
     "Other" to Color(0xFF95A5A6)
 )
 
-val workCategories = listOf("Event", "CCTV", "Repair", "Lighting", "Installation", "Other")
-val workPriorities = listOf("Low", "Medium", "High", "Emergency")
+// ----------------------------------------------------
+// MAIN SCREEN
+// ----------------------------------------------------
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,462 +73,921 @@ fun AddWorkScreen(
     onBack: () -> Unit,
     viewModel: AddWorkViewModel = hiltViewModel()
 ) {
+
     val uiState by viewModel.uiState.collectAsState()
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
 
-    LaunchedEffect(date) {
-        viewModel.setDate(date)
-    }
-
+    // Navigate back when save completes
     LaunchedEffect(uiState.savedSuccessfully) {
         if (uiState.savedSuccessfully) {
             onBack()
         }
     }
-    
-    var title by remember { mutableStateOf("") }
-    var clientSearch by remember { mutableStateOf("") }
-    var selectedEntity by remember { mutableStateOf<NetworkEntity?>(null) }
-    var categorySearch by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("Installation") }
-    var priority by remember { mutableStateOf("Medium") }
-    var location by remember { mutableStateOf("") }
 
-    // Financials
-    var budget by remember { mutableStateOf("") }
-    var advance by remember { mutableStateOf("") }
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
 
-    // Date/Time Picker State
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showStartTimePicker by remember { mutableStateOf(false) }
-    var showEndTimePicker by remember { mutableStateOf(false) }
+    // ----------------------------------------------------
+    // STATE
+    // ----------------------------------------------------
 
-    val scrollState = rememberScrollState()
-    val dateFormat = remember { SimpleDateFormat("EEE, MMM dd", Locale.getDefault()) }
-    val timeFormat = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
 
-    val filteredClients = remember(clientSearch) {
-        if (clientSearch.isBlank()) {
-            uiState.networkEntities.take(5)
-        } else {
-            uiState.networkEntities.filter {
-                it.name.contains(clientSearch, ignoreCase = true)
-            }.take(6)
-        }
+    var budget by rememberSaveable { mutableStateOf("") }
+    var advance by rememberSaveable { mutableStateOf("") }
+
+    var selectedClient by remember {
+        mutableStateOf<NetworkEntity?>(null)
     }
 
-    val filteredCategories = remember(categorySearch) {
-        if (categorySearch.isBlank()) {
-            workCategories.take(5)
-        } else {
-            workCategories.filter {
-                it.contains(categorySearch, ignoreCase = true)
+    var selectedCategory by rememberSaveable {
+        mutableStateOf("Installation")
+    }
+
+    var priority by rememberSaveable {
+        mutableStateOf("Medium")
+    }
+
+    var clientQuery by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    var categoryQuery by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    var showClientSuggestions by remember {
+        mutableStateOf(false)
+    }
+
+    var showCategorySuggestions by remember {
+        mutableStateOf(false)
+    }
+
+    val titleFocus = remember {
+        FocusRequester()
+    }
+
+    // ----------------------------------------------------
+    // OPTIMIZED FILTERING
+    // ----------------------------------------------------
+
+    val filteredClients by remember(
+        clientQuery,
+        uiState.networkEntities
+    ) {
+
+        derivedStateOf {
+
+            val query = clientQuery.trim()
+
+            when {
+
+                query.isEmpty() -> {
+                    uiState.networkEntities.take(6)
+                }
+
+                else -> {
+                    uiState.networkEntities
+                        .asSequence()
+                        .filter {
+                            it.name.contains(
+                                query,
+                                ignoreCase = true
+                            )
+                        }
+                        .take(10)
+                        .toList()
+                }
             }
         }
     }
 
-    // Date Picker Dialog
-    if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = uiState.date)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { viewModel.setDate(it) }
-                    showDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+    val filteredCategories by remember(categoryQuery) {
+
+        derivedStateOf {
+
+            val query = categoryQuery.trim()
+
+            when {
+
+                query.isEmpty() -> {
+                    WORK_CATEGORIES.take(6)
+                }
+
+                else -> {
+                    WORK_CATEGORIES
+                        .asSequence()
+                        .filter {
+                            it.contains(
+                                query,
+                                ignoreCase = true
+                            )
+                        }
+                        .take(10)
+                        .toList()
+                }
             }
-        ) {
-            DatePicker(state = datePickerState)
         }
     }
 
-    // Start Time Picker Dialog
-    if (showStartTimePicker) {
-        val timePickerState = rememberTimePickerState(
-            initialHour = if (uiState.startTime != null) {
-                Calendar.getInstance().apply { timeInMillis = uiState.startTime!! }.get(Calendar.HOUR_OF_DAY)
-            } else 9,
-            initialMinute = if (uiState.startTime != null) {
-                Calendar.getInstance().apply { timeInMillis = uiState.startTime!! }.get(Calendar.MINUTE)
-            } else 0
-        )
-        TimePickerModal(
-            onDismiss = { showStartTimePicker = false },
-            onConfirm = {
-                val cal = Calendar.getInstance().apply { timeInMillis = uiState.date }
-                cal.set(Calendar.HOUR_OF_DAY, timePickerState.hour)
-                cal.set(Calendar.MINUTE, timePickerState.minute)
-                viewModel.setStartTime(cal.timeInMillis)
-                showStartTimePicker = false
-            },
-            timePickerState = timePickerState
-        )
+    // ----------------------------------------------------
+    // FINANCIALS
+    // ----------------------------------------------------
+
+    val budgetValue = budget.toDoubleOrNull() ?: 0.0
+    val advanceValue = advance.toDoubleOrNull() ?: 0.0
+
+    val remaining = remember(
+        budgetValue,
+        advanceValue
+    ) {
+        budgetValue - advanceValue
     }
 
-    // End Time Picker Dialog
-    if (showEndTimePicker) {
-        val timePickerState = rememberTimePickerState(
-            initialHour = if (uiState.endTime != null) {
-                Calendar.getInstance().apply { timeInMillis = uiState.endTime!! }.get(Calendar.HOUR_OF_DAY)
-            } else 17,
-            initialMinute = if (uiState.endTime != null) {
-                Calendar.getInstance().apply { timeInMillis = uiState.endTime!! }.get(Calendar.MINUTE)
-            } else 0
-        )
-        TimePickerModal(
-            onDismiss = { showEndTimePicker = false },
-            onConfirm = {
-                val cal = Calendar.getInstance().apply { timeInMillis = uiState.date }
-                cal.set(Calendar.HOUR_OF_DAY, timePickerState.hour)
-                cal.set(Calendar.MINUTE, timePickerState.minute)
-                viewModel.setEndTime(cal.timeInMillis)
-                showEndTimePicker = false
-            },
-            timePickerState = timePickerState
-        )
-    }
+    // ----------------------------------------------------
+    // UI
+    // ----------------------------------------------------
 
     Scaffold(
         containerColor = colors.background,
         topBar = {
+
             AppTopBar(
-                title = "Create New Project",
-                subtitle = "Fast and secure setup",
+                title = "Create Project",
+                subtitle = "Professional workflow",
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+
+                    IconButton(
+                        onClick = onBack
+                    ) {
+
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            tint = colors.textPrimary
+                        )
                     }
                 }
             )
         },
+
         bottomBar = {
+
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = colors.background.copy(alpha = 0.95f),
-                tonalElevation = 8.dp
+                tonalElevation = 10.dp,
+                color = colors.background.copy(alpha = 0.96f)
             ) {
-                Box(Modifier.padding(spacing.screenPadding).padding(bottom = spacing.md)) {
-                    Button(
-                        onClick = {
-                            selectedEntity?.let {
-                                viewModel.saveWork(
-                                    networkEntityId = it.id,
-                                    title = title,
-                                    category = selectedCategory,
-                                    description = "",
-                                    status = "Scheduled",
-                                    location = location,
-                                    priority = priority,
-                                    income = budget.toDoubleOrNull() ?: 0.0,
-                                    advancePaid = advance.toDoubleOrNull() ?: 0.0,
-                                    workerCost = 0.0,
-                                    equipmentCost = 0.0,
-                                    transportCost = 0.0,
-                                    progress = 0,
-                                    notes = ""
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(58.dp),
-                        enabled = title.isNotBlank() && selectedEntity != null && !uiState.isSaving,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NexTheme.colors.primary,
-                            contentColor = Color.White,
-                            disabledContainerColor = NexTheme.colors.primary.copy(alpha = 0.2f)
-                        ),
-                        shape = RoundedCornerShape(22.dp)
-                    ) {
-                        if (uiState.isSaving) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
-                        } else {
-                            Text("Launch Project", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+                Button(
+                    onClick = {
+                        selectedClient?.let { client ->
+                            val income = budget.toDoubleOrNull() ?: 0.0
+                            val advancePaid = advance.toDoubleOrNull() ?: 0.0
+                            viewModel.saveWork(
+                                networkEntityId = client.id,
+                                title = title,
+                                category = selectedCategory.ifEmpty { "Installation" },
+                                description = "",
+                                status = "Scheduled",
+                                location = location,
+                                priority = priority,
+                                income = income,
+                                advancePaid = advancePaid,
+                                workerCost = 0.0,
+                                equipmentCost = 0.0,
+                                transportCost = 0.0,
+                                progress = 0,
+                                notes = ""
+                            )
                         }
+                    },
+
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 12.dp, bottom = 20.dp)
+                        .height(60.dp),
+
+                    shape = RoundedCornerShape(22.dp),
+
+                    enabled = selectedClient != null &&
+                            title.isNotBlank() && !uiState.isSaving
+                ) {
+
+                    if (uiState.isSaving) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.Black)
+                    } else {
+                        Icon(
+                            Icons.Default.RocketLaunch,
+                            contentDescription = null
+                        )
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Text(
+                            "Launch Project",
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
         }
     ) { padding ->
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(scrollState)
-                .padding(horizontal = spacing.screenPadding, vertical = spacing.md),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screenPadding)
+                .padding(top = 12.dp),
+
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Project Title
-            PremiumTextField(
+
+            // ----------------------------------------------------
+            // CLIENT FIELD
+            // ----------------------------------------------------
+
+            SmartClientField(
+                value = clientQuery,
+                selectedClient = selectedClient,
+                suggestions = filteredClients,
+                expanded = showClientSuggestions,
+                onValueChange = {
+                    clientQuery = it
+                    showClientSuggestions = true
+                },
+                onSelectClient = {
+
+                    selectedClient = it
+                    clientQuery = ""
+                    showClientSuggestions = false
+                },
+                onRemoveClient = {
+                    selectedClient = null
+                }
+            )
+
+            // ----------------------------------------------------
+            // CATEGORY FIELD
+            // ----------------------------------------------------
+
+            SmartCategoryField(
+                value = categoryQuery,
+                selectedCategory = selectedCategory,
+                suggestions = filteredCategories,
+                expanded = showCategorySuggestions,
+                onValueChange = {
+                    categoryQuery = it
+                    showCategorySuggestions = true
+                },
+                onSelectCategory = {
+
+                    selectedCategory = it
+                    categoryQuery = ""
+                    showCategorySuggestions = false
+
+                    titleFocus.requestFocus()
+                }
+                ,
+                onRemoveCategory = {
+                    selectedCategory = ""
+                }
+            )
+
+            // ----------------------------------------------------
+            // TITLE
+            // ----------------------------------------------------
+
+            PremiumField(
                 value = title,
-                onValueChange = { title = it },
-                label = "Project Title",
-                placeholder = "e.g., Wedding Lighting Setup",
-                modifier = Modifier.fillMaxWidth()
+                onValueChange = {
+                    title = it
+                },
+                placeholder = "Project title",
+                icon = Icons.Default.Work,
+                modifier = Modifier.focusRequester(titleFocus)
             )
 
-            // Client Search with Suggestions
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PremiumSearchInput(
-                    value = clientSearch,
-                    onValueChange = { clientSearch = it },
-                    placeholder = "Search client...",
-                    modifier = Modifier.fillMaxWidth()
-                )
+            // ----------------------------------------------------
+            // PRIORITY
+            // ----------------------------------------------------
 
-                AnimatedVisibility(
-                    visible = filteredClients.isNotEmpty() && clientSearch.isNotEmpty() || (clientSearch.isEmpty() && selectedEntity == null),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = colors.surface.copy(alpha = 0.6f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
-                    ) {
-                        Column {
-                            filteredClients.forEach { client ->
-                                SuggestionItem(
-                                    suggestion = SuggestionItemData(
-                                        id = client.id.toString(),
-                                        title = client.name,
-                                        subtitle = "Client",
-                                        color = NexTheme.colors.primary
-                                    ),
-                                    onClick = {
-                                        selectedEntity = client
-                                        clientSearch = ""
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (selectedEntity != null) {
-                    Surface(
-                        shape = RoundedCornerShape(NexTheme.radius.full),
-                        color = NexTheme.colors.primary.copy(alpha = 0.1f),
-                        border = BorderStroke(1.dp, NexTheme.colors.primary.copy(alpha = 0.2f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                selectedEntity!!.name,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = NexTheme.colors.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Remove",
-                                modifier = Modifier.size(16.dp).clickable { selectedEntity = null },
-                                tint = NexTheme.colors.primary
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Category Search with Suggestions
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PremiumSearchInput(
-                    value = categorySearch,
-                    onValueChange = { categorySearch = it },
-                    placeholder = "Search category...",
-                    brandColor = categoryColors[selectedCategory] ?: NexTheme.colors.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                AnimatedVisibility(
-                    visible = filteredCategories.isNotEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = colors.surface.copy(alpha = 0.6f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
-                    ) {
-                        Column {
-                            filteredCategories.forEach { cat ->
-                                SuggestionItem(
-                                    suggestion = SuggestionItemData(
-                                        id = cat,
-                                        title = cat,
-                                        subtitle = "Category",
-                                        color = categoryColors[cat] ?: NexTheme.colors.primary
-                                    ),
-                                    onClick = {
-                                        selectedCategory = cat
-                                        categorySearch = ""
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(NexTheme.radius.full),
-                    color = (categoryColors[selectedCategory] ?: NexTheme.colors.primary).copy(alpha = 0.1f),
-                    border = BorderStroke(1.dp, (categoryColors[selectedCategory] ?: NexTheme.colors.primary).copy(alpha = 0.2f))
-                ) {
-                    Text(
-                        selectedCategory,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = categoryColors[selectedCategory] ?: NexTheme.colors.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            // Priority
-            PremiumSearchInput(
-                value = priority,
-                onValueChange = { },
-                placeholder = priority,
-                modifier = Modifier.fillMaxWidth().clickable {
-                    val options = workPriorities
-                    priority = options[(options.indexOf(priority) + 1) % options.size]
-                }
-            )
-
-            // Date and Time
-            Surface(
-                modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true },
-                shape = RoundedCornerShape(22.dp),
-                color = colors.surface.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f))
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+
+                Text(
+                    "Priority",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.textSecondary
+                )
+
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Event, null, tint = NexTheme.colors.primary, modifier = Modifier.size(20.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Scheduled Date", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                        Text(dateFormat.format(Date(uiState.date)), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, fontWeight = FontWeight.Bold)
+
+                    listOf(
+                        "Low",
+                        "Medium",
+                        "High",
+                        "Emergency"
+                    ).forEach { item ->
+
+                        FilterChip(
+                            selected = item == "Medium",
+                            onClick = { },
+                            label = {
+                                Text(item)
+                            }
+                        )
                     }
                 }
             }
 
-            // Start and End Time
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                TimePickerCard(
-                    label = "Start Time",
-                    time = if (uiState.startTime != null) timeFormat.format(Date(uiState.startTime!!)) else "09:00 AM",
-                    onClick = { showStartTimePicker = true },
-                    modifier = Modifier.weight(1f)
-                )
-                TimePickerCard(
-                    label = "End Time",
-                    time = if (uiState.endTime != null) timeFormat.format(Date(uiState.endTime!!)) else "05:00 PM",
-                    onClick = { showEndTimePicker = true },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // ----------------------------------------------------
+            // LOCATION
+            // ----------------------------------------------------
 
-            // Location
-            PremiumTextField(
+            PremiumField(
                 value = location,
-                onValueChange = { location = it },
-                label = "Location / Venue",
-                placeholder = "Enter address or venue name",
-                modifier = Modifier.fillMaxWidth()
+                onValueChange = {
+                    location = it
+                },
+                placeholder = "Venue or location",
+                icon = Icons.Default.LocationOn
             )
 
-            // Budget and Advance
+            // ----------------------------------------------------
+            // FINANCIAL
+            // ----------------------------------------------------
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                PremiumTextField(
+
+                PremiumField(
                     value = budget,
-                    onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) budget = it },
-                    label = "Total Budget (৳)",
-                    placeholder = "0.00",
+                    onValueChange = {
+
+                        if (
+                            it.all { char ->
+                                char.isDigit() || char == '.'
+                            }
+                        ) {
+                            budget = it
+                        }
+                    },
+                    placeholder = "Budget",
+                    icon = Icons.Default.AttachMoney,
                     modifier = Modifier.weight(1f)
                 )
-                PremiumTextField(
+
+                PremiumField(
                     value = advance,
-                    onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) advance = it },
-                    label = "Advance Paid (৳)",
-                    placeholder = "0.00",
+                    onValueChange = {
+
+                        if (
+                            it.all { char ->
+                                char.isDigit() || char == '.'
+                            }
+                        ) {
+                            advance = it
+                        }
+                    },
+                    placeholder = "Advance",
+                    icon = Icons.Default.Payments,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            Spacer(Modifier.height(100.dp))
+            // ----------------------------------------------------
+            // REMAINING CARD
+            // ----------------------------------------------------
+
+            RemainingBalanceCard(
+                remaining = remaining
+            )
+
+            Spacer(modifier = Modifier.height(100.dp))
         }
     }
 }
 
+// ----------------------------------------------------
+// CLIENT FIELD
+// ----------------------------------------------------
+
 @Composable
-fun TimePickerCard(
-    label: String,
-    time: String,
-    onClick: () -> Unit,
+private fun SmartClientField(
+    value: String,
+    selectedClient: NetworkEntity?,
+    suggestions: List<NetworkEntity>,
+    expanded: Boolean,
+    onValueChange: (String) -> Unit,
+    onSelectClient: (NetworkEntity) -> Unit,
+    onRemoveClient: () -> Unit
+) {
+
+    val colors = NexTheme.colors
+
+    Column {
+
+        SmartInlineField(
+            value = value,
+            placeholder = "Search client...",
+            icon = Icons.Default.Person,
+            chipText = selectedClient?.name,
+            chipColor = NexTheme.colors.primary,
+            onValueChange = onValueChange,
+            onRemoveChip = onRemoveClient
+        )
+
+        AnimatedVisibility(
+            visible = expanded && suggestions.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+
+            SuggestionContainer {
+
+                LazyColumn {
+
+                    items(
+                        items = suggestions,
+                        key = { it.id }
+                    ) { client ->
+
+                        SuggestionRow(
+                            title = client.name,
+                            subtitle = "Client",
+                            icon = Icons.Default.Person,
+                            color = NexTheme.colors.primary,
+                            onClick = {
+                                onSelectClient(client)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------
+// CATEGORY FIELD
+// ----------------------------------------------------
+
+@Composable
+private fun SmartCategoryField(
+    value: String,
+    selectedCategory: String,
+    suggestions: List<String>,
+    expanded: Boolean,
+    onValueChange: (String) -> Unit,
+    onSelectCategory: (String) -> Unit,
+    onRemoveCategory: (() -> Unit)? = null
+) {
+
+    Column {
+
+        SmartInlineField(
+            value = value,
+            placeholder = "Search category...",
+            icon = Icons.Default.LocalOffer,
+            chipText = selectedCategory,
+            chipColor = CATEGORY_COLORS[selectedCategory]
+                ?: NexTheme.colors.primary,
+            onValueChange = onValueChange,
+            onRemoveChip = onRemoveCategory
+        )
+
+        AnimatedVisibility(
+            visible = expanded && suggestions.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+
+            SuggestionContainer {
+
+                LazyColumn {
+
+                    items(
+                        items = suggestions,
+                        key = { it }
+                    ) { category ->
+
+                        SuggestionRow(
+                            title = category,
+                            subtitle = "Category",
+                            icon = Icons.Default.LocalOffer,
+                            color = CATEGORY_COLORS[category]
+                                ?: NexTheme.colors.primary,
+                            onClick = {
+                                onSelectCategory(category)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------
+// INLINE FIELD
+// ----------------------------------------------------
+
+@Composable
+private fun SmartInlineField(
+    value: String,
+    placeholder: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    chipText: String?,
+    chipColor: Color,
+    onValueChange: (String) -> Unit,
+    onRemoveChip: (() -> Unit)? = null
+) {
+
+    val colors = NexTheme.colors
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surface.copy(alpha = 0.75f),
+        border = BorderStroke(
+            1.dp,
+            Color.White.copy(alpha = 0.04f)
+        )
+    ) {
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = colors.textMuted
+            )
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+
+                textStyle = TextStyle(
+                    color = colors.textPrimary
+                ),
+
+                modifier = Modifier.weight(1f),
+
+                decorationBox = { innerTextField ->
+
+                    Box {
+
+                        if (value.isEmpty()) {
+
+                            if (!chipText.isNullOrEmpty()) {
+                                // Show selected item as full text inside the field and provide a small remove icon
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        chipText,
+                                        color = colors.textPrimary,
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+
+                                    if (onRemoveChip != null) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Remove",
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clickable { onRemoveChip() },
+                                            tint = chipColor
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    placeholder,
+                                    color = colors.textMuted
+                                )
+                            }
+                        }
+
+                        innerTextField()
+                    }
+                }
+            )
+        }
+    }
+}
+
+// ----------------------------------------------------
+// INLINE CHIP
+// ----------------------------------------------------
+
+@Composable
+private fun InlineChip(
+    text: String,
+    color: Color,
+    onRemove: (() -> Unit)? = null
+) {
+
+    Surface(
+        shape = RoundedCornerShape(100.dp),
+        color = color.copy(alpha = 0.12f),
+        border = BorderStroke(
+            1.dp,
+            color.copy(alpha = 0.2f)
+        )
+    ) {
+
+        Row(
+            modifier = Modifier.padding(
+                horizontal = 10.dp,
+                vertical = 6.dp
+            ),
+
+            verticalAlignment = Alignment.CenterVertically,
+
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+
+            Text(
+                text = text,
+                color = color,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium
+            )
+
+            if (onRemove != null) {
+
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = null,
+
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clickable {
+                            onRemove()
+                        },
+
+                    tint = color
+                )
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------
+// SUGGESTION CONTAINER
+// ----------------------------------------------------
+
+@Composable
+private fun SuggestionContainer(
+    content: @Composable () -> Unit
+) {
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+
+        shape = RoundedCornerShape(22.dp),
+
+        color = NexTheme.colors.surface.copy(alpha = 0.95f),
+
+        tonalElevation = 10.dp
+    ) {
+
+        Box(
+            modifier = Modifier.heightIn(max = 300.dp)
+        ) {
+            content()
+        }
+    }
+}
+
+// ----------------------------------------------------
+// SUGGESTION ROW
+// ----------------------------------------------------
+
+@Composable
+private fun SuggestionRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color,
+    onClick: () -> Unit
+) {
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember {
+                    MutableInteractionSource()
+                },
+                indication = null
+            ) {
+                onClick()
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.15f)),
+
+            contentAlignment = Alignment.Center
+        ) {
+
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = color
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = NexTheme.colors.textMuted
+            )
+        }
+
+        Icon(
+            Icons.Default.NorthWest,
+            contentDescription = null,
+            tint = NexTheme.colors.textMuted,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+// ----------------------------------------------------
+// PREMIUM FIELD
+// ----------------------------------------------------
+
+@Composable
+private fun PremiumField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier
 ) {
+
+    val colors = NexTheme.colors
+
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = NexTheme.colors.surface.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)),
-        modifier = modifier.clickable(onClick = onClick).height(58.dp)
+        modifier = modifier.fillMaxWidth(),
+
+        shape = RoundedCornerShape(24.dp),
+
+        color = colors.surface.copy(alpha = 0.75f),
+
+        border = BorderStroke(
+            1.dp,
+            Color.White.copy(alpha = 0.04f)
+        )
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.Center
+
+        Row(
+            modifier = Modifier.padding(
+                horizontal = 16.dp,
+                vertical = 16.dp
+            ),
+
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textSecondary)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Default.AccessTime, null, tint = NexTheme.colors.textMuted, modifier = Modifier.size(14.dp))
-                Text(time, style = MaterialTheme.typography.bodyMedium, color = NexTheme.colors.textPrimary, fontWeight = FontWeight.Medium)
-            }
+
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = colors.textMuted
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+
+                textStyle = TextStyle(
+                    color = colors.textPrimary
+                ),
+
+                modifier = Modifier.fillMaxWidth(),
+
+                decorationBox = { innerTextField ->
+
+                    Box {
+
+                        if (value.isEmpty()) {
+
+                            Text(
+                                placeholder,
+                                color = colors.textMuted
+                            )
+                        }
+
+                        innerTextField()
+                    }
+                }
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// ----------------------------------------------------
+// BALANCE CARD
+// ----------------------------------------------------
+
 @Composable
-fun TimePickerModal(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    timePickerState: TimePickerState
+private fun RemainingBalanceCard(
+    remaining: Double
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text("OK")
+
+    val colors = NexTheme.colors
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+
+        shape = RoundedCornerShape(24.dp),
+
+        color = NexTheme.colors.primary.copy(alpha = 0.08f),
+
+        border = BorderStroke(
+            1.dp,
+            NexTheme.colors.primary.copy(alpha = 0.12f)
+        )
+    ) {
+
+        Row(
+            modifier = Modifier.padding(18.dp),
+
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Icon(
+                Icons.Default.AccountBalanceWallet,
+                contentDescription = null,
+                tint = NexTheme.colors.primary
+            )
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column {
+
+                Text(
+                    "Remaining Balance",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textSecondary
+                )
+
+                Text(
+                    "৳ ${
+                        NumberFormat
+                            .getNumberInstance()
+                            .format(remaining)
+                    }",
+
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-        title = {
-            Text("Select Time", style = MaterialTheme.typography.headlineSmall)
-        },
-        text = {
-            TimePicker(state = timePickerState)
         }
-    )
+    }
 }

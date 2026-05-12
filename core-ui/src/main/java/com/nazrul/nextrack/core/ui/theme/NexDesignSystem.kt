@@ -19,14 +19,14 @@ data class NexSpacing(
     val xxxl: Dp = 32.dp,
     val huge: Dp = 48.dp,
     val massive: Dp = 64.dp,
-    
-    // Layout semantic tokens
+
+    // Layout semantic tokens (8dp grid)
     val screenPadding: Dp = 20.dp,
-    val sectionGap: Dp = 28.dp,
-    val cardPadding: Dp = 24.dp,
+    val sectionGap: Dp = 24.dp,
+    val cardPadding: Dp = 20.dp,
     val itemGap: Dp = 12.dp,
-    val gridGap: Dp = 18.dp,
-    val chipGap: Dp = 10.dp
+    val gridGap: Dp = 12.dp,
+    val chipGap: Dp = 8.dp
 )
 
 @Immutable
@@ -36,7 +36,7 @@ data class NexRadius(
     val sm: Dp = 10.dp,
     val md: Dp = 14.dp,
     val lg: Dp = 20.dp,
-    val xl: Dp = 28.dp,
+    val xl: Dp = 24.dp,
     val full: Dp = 999.dp
 )
 
@@ -59,14 +59,17 @@ data class NexColors(
     val surface: Color = Neutral850,
     val surfaceVariant: Color = Neutral750,
     val card: Color = Neutral800,
-    val border: Color = Neutral600,
+    val cardElevated: Color = Neutral750,
+    val border: Color = Neutral700,
+    val borderSubtle: Color = Color.White.copy(alpha = 0.06f),
     val success: Color = Success500,
     val error: Color = Error500,
     val warning: Color = Warning500,
     val textPrimary: Color = Neutral100,
     val textSecondary: Color = Neutral400,
     val textMuted: Color = Neutral500,
-    val divider: Color = Neutral700
+    val divider: Color = Neutral700,
+    val glow: Color = Primary500.copy(alpha = 0.15f)
 )
 
 val LocalNexSpacing = staticCompositionLocalOf { NexSpacing() }

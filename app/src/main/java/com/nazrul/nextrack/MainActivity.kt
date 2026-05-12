@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
         autoWorkScheduler.initializeAll()
         offlineSyncManager.startAutoSync()
         enableEdgeToEdge()
+
+        val navigateTo = intent?.getStringExtra("navigate_to")
+
         setContent {
             NexTrackTheme {
                 val authViewModel: AuthViewModel = hiltViewModel()
@@ -59,17 +62,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     is AuthState.Unauthenticated -> {
-                        firestoreSyncRepository.stopRealtimeSync()
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            firestoreSyncRepository.stopRealtimeSync()
+                        }
                         AuthScreen(viewModel = authViewModel)
                     }
                     is AuthState.Authenticated -> {
                         val user = (authState as AuthState.Authenticated).user
-                        DisposableEffect(Unit) {
+                        DisposableEffect(user.uid) {
                             firestoreSyncRepository.startRealtimeSync()
                             onDispose { firestoreSyncRepository.stopRealtimeSync() }
-                        }
-                        androidx.compose.runtime.LaunchedEffect(Unit) {
-                            firestoreSyncRepository.initialSync()
                         }
                         Column(Modifier.fillMaxSize()) {
                             OfflineBadge(isOffline = !isOnline)
@@ -77,7 +79,8 @@ class MainActivity : ComponentActivity() {
                                 userName = user.displayName ?: "User",
                                 userEmail = user.email ?: "",
                                 userPhotoUrl = user.photoUrl,
-                                onLogout = { authViewModel.signOut() }
+                                onLogout = { authViewModel.signOut() },
+                                startDestination = navigateTo
                             )
                         }
                     }
