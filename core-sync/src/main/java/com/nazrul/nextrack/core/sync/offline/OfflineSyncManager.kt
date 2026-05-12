@@ -38,25 +38,60 @@ class OfflineSyncManager @Inject constructor(
     }
 
     suspend fun queueChange(collection: String, documentId: String, data: Map<String, Any?>) {
-        val entity = PendingSyncActionEntity(
-            collection = collection,
-            documentId = documentId,
-            action = "SET",
-            payload = gson.toJson(data)
-        )
-        pendingSyncDao.insert(entity)
-        if (connectivityObserver.getCurrentStatus()) pushPendingChanges()
+        if (documentId == "0" || documentId == "-1") {
+            Timber.w("Skipping sync for $collection with invalid documentId: $documentId")
+            return
+        }
+        val uid = firebaseAuth.currentUser?.uid ?: return
+        // Filter nulls and fix Gson Double->Long for Firestore
+        val cleanData = data.filterValues { it != null }.mapValues { (_, v) ->
+            when {
+                v is Double && v == v.toLong().toDouble() -> v.toLong()
+                else -> v
+            }
+        }
+        if (connectivityObserver.getCurrentStatus()) {
+            // Push directly to Firestore
+            try {
+                firestore.collection("users").document(uid)
+                    .collection(collection).document(documentId)
+                    .set(cleanData).await()
+            } catch (e: Exception) {
+                Timber.e(e, "Direct push failed for $collection/$documentId, queuing")
+                pendingSyncDao.insert(PendingSyncActionEntity(
+                    collection = collection, documentId = documentId,
+                    action = "SET", payload = gson.toJson(data)
+                ))
+            }
+        } else {
+            // Queue for later
+            pendingSyncDao.insert(PendingSyncActionEntity(
+                collection = collection, documentId = documentId,
+                action = "SET", payload = gson.toJson(data)
+            ))
+        }
     }
 
     suspend fun queueDelete(collection: String, documentId: String) {
-        val entity = PendingSyncActionEntity(
-            collection = collection,
-            documentId = documentId,
-            action = "DELETE",
-            payload = ""
-        )
-        pendingSyncDao.insert(entity)
-        if (connectivityObserver.getCurrentStatus()) pushPendingChanges()
+        val uid = firebaseAuth.currentUser?.uid ?: return
+        if (connectivityObserver.getCurrentStatus()) {
+            try {
+                firestore.collection("users").document(uid)
+                    .collection(collection).document(documentId)
+                    .delete().await()
+            } catch (e: Exception) {
+                Timber.e(e, "Direct delete failed, queuing")
+                pendingSyncDao.insert(PendingSyncActionEntity(
+                    collection = collection, documentId = documentId,
+                    action = "DELETE", payload = ""
+                ))
+            }
+        } else {
+            pendingSyncDao.insert(PendingSyncActionEntity(
+                collection = collection, documentId = documentId,
+                action = "DELETE", payload = ""
+            ))
+        }
     }
 
     suspend fun pushPendingChanges() {
@@ -72,7 +107,14 @@ class OfflineSyncManager @Inject constructor(
                 when (action.action) {
                     "SET" -> {
                         val type = object : TypeToken<Map<String, Any?>>() {}.type
-                        val data: Map<String, Any?> = gson.fromJson(action.payload, type)
+                        val rawData: Map<String, Any?> = gson.fromJson(action.payload, type)
+                        // Filter nulls and fix Gson Double->Long conversion
+                        val data = rawData.filterValues { it != null }.mapValues { (_, v) ->
+                            when {
+                                v is Double && v == v.toLong().toDouble() -> v.toLong()
+                                else -> v
+                            }
+                        }
                         docRef.set(data).await()
                     }
                     "DELETE" -> docRef.delete().await()

@@ -154,6 +154,30 @@ class TransactionRepositoryImpl @Inject constructor(
         fromWalletId: Long, toWalletId: Long, amount: Double, fee: Double, note: String, date: Long
     ) {
         dao.executeTransfer(fromWalletId, toWalletId, amount, fee, note, date)
+        // Sync the latest transactions (the 2 transfer transactions just created)
+        val recent = dao.getRecentTransactionsList(2)
+        recent.forEach { txn ->
+            syncTrigger.onDataChanged("transactions", txn.id.toString(), mapOf(
+                "id" to txn.id, "walletId" to txn.walletId, "networkEntityId" to txn.networkEntityId,
+                "workLogId" to txn.workLogId, "amount" to txn.amount, "fee" to txn.fee, "date" to txn.date,
+                "category" to txn.category, "note" to txn.note, "type" to txn.type, "transactionId" to txn.transactionId
+            ))
+        }
+        // Also sync updated wallet balances
+        val fromWallet = dao.getWalletEntityById(fromWalletId)
+        val toWallet = dao.getWalletEntityById(toWalletId)
+        fromWallet?.let {
+            syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
+                "id" to it.id, "name" to it.name, "type" to it.type,
+                "accountNumber" to it.accountNumber, "balance" to it.balance, "isDefault" to it.isDefault
+            ))
+        }
+        toWallet?.let {
+            syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
+                "id" to it.id, "name" to it.name, "type" to it.type,
+                "accountNumber" to it.accountNumber, "balance" to it.balance, "isDefault" to it.isDefault
+            ))
+        }
     }
 
     override fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummary> {

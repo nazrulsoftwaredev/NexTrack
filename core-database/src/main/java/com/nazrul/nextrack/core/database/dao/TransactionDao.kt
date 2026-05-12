@@ -29,6 +29,9 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY date DESC LIMIT :limit")
     abstract fun getRecentTransactions(limit: Int): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions ORDER BY id DESC LIMIT :limit")
+    abstract suspend fun getRecentTransactionsList(limit: Int): List<TransactionEntity>
+
     @Query("""
         SELECT * FROM transactions 
         WHERE (:walletIds IS NULL OR walletId IN (:walletIds))
@@ -89,6 +92,9 @@ abstract class TransactionDao {
 
     @Query("SELECT * FROM wallets WHERE id = :id")
     protected abstract suspend fun getWalletById(id: Long): WalletEntity?
+
+    @Query("SELECT * FROM wallets WHERE id = :id")
+    abstract suspend fun getWalletEntityById(id: Long): WalletEntity?
 
     @Update
     abstract suspend fun updateWallet(wallet: WalletEntity)
