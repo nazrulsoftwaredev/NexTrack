@@ -9,6 +9,8 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import timber.log.Timber
 import javax.inject.Inject
@@ -23,6 +25,8 @@ class OfflineSyncManager @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val gson = Gson()
+    private val pushMutex = Mutex()
+    private var autoSyncJob: Job? = null
 
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
@@ -30,7 +34,8 @@ class OfflineSyncManager @Inject constructor(
     val pendingCount: Flow<Int> = pendingSyncDao.getPendingCount()
 
     fun startAutoSync() {
-        scope.launch {
+        if (autoSyncJob?.isActive == true) return
+        autoSyncJob = scope.launch {
             connectivityObserver.isOnline.collect { online ->
                 if (online) pushPendingChanges()
             }
@@ -38,33 +43,22 @@ class OfflineSyncManager @Inject constructor(
     }
 
     suspend fun queueChange(collection: String, documentId: String, data: Map<String, Any?>) {
-        if (documentId == "0" || documentId == "-1") {
-            Timber.w("Skipping sync for $collection with invalid documentId: $documentId")
-            return
-        }
+        if (documentId == "0" || documentId == "-1") return
         val uid = firebaseAuth.currentUser?.uid ?: return
-        // Filter nulls and fix Gson Double->Long for Firestore
-        val cleanData = data.filterValues { it != null }.mapValues { (_, v) ->
-            when {
-                v is Double && v == v.toLong().toDouble() -> v.toLong()
-                else -> v
-            }
-        }
+        val cleanData = cleanForFirestore(data)
         if (connectivityObserver.getCurrentStatus()) {
-            // Push directly to Firestore
             try {
                 firestore.collection("users").document(uid)
                     .collection(collection).document(documentId)
                     .set(cleanData).await()
             } catch (e: Exception) {
-                Timber.e(e, "Direct push failed for $collection/$documentId, queuing")
+                Timber.e(e, "Direct push failed, queuing")
                 pendingSyncDao.insert(PendingSyncActionEntity(
                     collection = collection, documentId = documentId,
                     action = "SET", payload = gson.toJson(data)
                 ))
             }
         } else {
-            // Queue for later
             pendingSyncDao.insert(PendingSyncActionEntity(
                 collection = collection, documentId = documentId,
                 action = "SET", payload = gson.toJson(data)
@@ -80,7 +74,6 @@ class OfflineSyncManager @Inject constructor(
                     .collection(collection).document(documentId)
                     .delete().await()
             } catch (e: Exception) {
-                Timber.e(e, "Direct delete failed, queuing")
                 pendingSyncDao.insert(PendingSyncActionEntity(
                     collection = collection, documentId = documentId,
                     action = "DELETE", payload = ""
@@ -94,38 +87,45 @@ class OfflineSyncManager @Inject constructor(
         }
     }
 
-    suspend fun pushPendingChanges() {
+    suspend fun pushPendingChanges() = pushMutex.withLock {
         val uid = firebaseAuth.currentUser?.uid ?: return
         val pending = pendingSyncDao.getAllPending()
         if (pending.isEmpty()) return
 
         _isSyncing.value = true
         try {
-            for (action in pending) {
-                val docRef = firestore.collection("users").document(uid)
-                    .collection(action.collection).document(action.documentId)
-                when (action.action) {
-                    "SET" -> {
-                        val type = object : TypeToken<Map<String, Any?>>() {}.type
-                        val rawData: Map<String, Any?> = gson.fromJson(action.payload, type)
-                        // Filter nulls and fix Gson Double->Long conversion
-                        val data = rawData.filterValues { it != null }.mapValues { (_, v) ->
-                            when {
-                                v is Double && v == v.toLong().toDouble() -> v.toLong()
-                                else -> v
-                            }
+            // Process in batches of 400 (Firestore limit is 500)
+            pending.chunked(400).forEach { batch ->
+                val writeBatch = firestore.batch()
+                batch.forEach { action ->
+                    val docRef = firestore.collection("users").document(uid)
+                        .collection(action.collection).document(action.documentId)
+                    when (action.action) {
+                        "SET" -> {
+                            val type = object : TypeToken<Map<String, Any?>>() {}.type
+                            val rawData: Map<String, Any?> = gson.fromJson(action.payload, type)
+                            writeBatch.set(docRef, cleanForFirestore(rawData))
                         }
-                        docRef.set(data).await()
+                        "DELETE" -> writeBatch.delete(docRef)
                     }
-                    "DELETE" -> docRef.delete().await()
                 }
-                pendingSyncDao.delete(action)
+                writeBatch.commit().await()
+                batch.forEach { pendingSyncDao.delete(it) }
             }
-            Timber.d("Pushed ${pending.size} pending changes to Firestore")
+            Timber.d("Pushed ${pending.size} pending changes via WriteBatch")
         } catch (e: Exception) {
             Timber.e(e, "Failed to push pending changes")
         } finally {
             _isSyncing.value = false
+        }
+    }
+
+    private fun cleanForFirestore(data: Map<String, Any?>): Map<String, Any> {
+        return data.filterValues { it != null }.mapValues { (_, v) ->
+            when {
+                v is Double && v == v.toLong().toDouble() -> v.toLong()
+                else -> v!!
+            }
         }
     }
 }

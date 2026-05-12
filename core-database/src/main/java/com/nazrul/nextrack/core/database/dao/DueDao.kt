@@ -47,6 +47,12 @@ interface DueDao {
     @Query("SELECT COUNT(*) FROM dues WHERE status != 'Paid' AND dueDate BETWEEN :start AND :end")
     suspend fun getApproachingDueCount(start: Long, end: Long): Int
 
+    @Query("SELECT COALESCE(SUM(totalAmount - COALESCE((SELECT SUM(amount) FROM due_payments WHERE dueId = dues.id), 0)), 0) FROM dues WHERE type = 'Receivable' AND status != 'Paid'")
+    fun getPendingReceivableTotal(): Flow<Double>
+
+    @Query("SELECT COALESCE(SUM(totalAmount - COALESCE((SELECT SUM(amount) FROM due_payments WHERE dueId = dues.id), 0)), 0) FROM dues WHERE type = 'Payable' AND status != 'Paid'")
+    fun getPendingPayableTotal(): Flow<Double>
+
     @Update
     suspend fun updateDue(due: DueEntity)
 

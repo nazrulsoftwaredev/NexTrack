@@ -25,4 +25,8 @@ interface DueRepository {
     suspend fun getOverdueDueCount(now: Long): Int
     suspend fun getOverdueTotalRemaining(now: Long): Double
     suspend fun getApproachingDueCount(start: Long, end: Long): Int
+
+    // Aggregate totals (no full list load)
+    fun getPendingReceivableTotal(): Flow<Double>
+    fun getPendingPayableTotal(): Flow<Double>
 }

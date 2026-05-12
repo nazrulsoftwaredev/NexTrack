@@ -14,13 +14,13 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY date DESC")
     abstract fun getAllTransactionsPaged(): PagingSource<Int, TransactionEntity>
 
-    @Query("SELECT SUM(amount) FROM transactions WHERE LOWER(type) = 'income' AND date BETWEEN :start AND :end")
+    @Query("SELECT SUM(amount) FROM transactions WHERE type IN ('Income', 'income') AND date BETWEEN :start AND :end")
     abstract fun getTotalIncome(start: Long, end: Long): Flow<Double?>
 
-    @Query("SELECT SUM(amount) FROM transactions WHERE LOWER(type) = 'expense' AND date BETWEEN :start AND :end")
+    @Query("SELECT SUM(amount) FROM transactions WHERE type IN ('Expense', 'expense') AND date BETWEEN :start AND :end")
     abstract fun getTotalExpense(start: Long, end: Long): Flow<Double?>
 
-    @Query("SELECT category, COUNT(*) as count, SUM(amount) as total FROM transactions WHERE LOWER(type) = 'expense' AND date BETWEEN :start AND :end GROUP BY category ORDER BY total DESC")
+    @Query("SELECT category, COUNT(*) as count, SUM(amount) as total FROM transactions WHERE type IN ('Expense', 'expense') AND date BETWEEN :start AND :end GROUP BY category ORDER BY total DESC")
     abstract fun getCategoryAnalytics(start: Long, end: Long): Flow<List<CategoryResult>>
 
     @Query("SELECT * FROM transactions WHERE walletId = :walletId ORDER BY date DESC LIMIT :limit")
@@ -161,8 +161,8 @@ abstract class TransactionDao {
     }
 
     @Query("""
-        SELECT SUM(CASE WHEN LOWER(type) = 'income' THEN amount ELSE 0 END) as income,
-               SUM(CASE WHEN LOWER(type) = 'expense' THEN amount ELSE 0 END) as expense
+        SELECT SUM(CASE WHEN type IN ('Income', 'income') THEN amount ELSE 0 END) as income,
+               SUM(CASE WHEN type IN ('Expense', 'expense') THEN amount ELSE 0 END) as expense
         FROM transactions 
         WHERE date BETWEEN :start AND :end
     """)
@@ -173,7 +173,7 @@ abstract class TransactionDao {
                SUM(amount) as amount,
                MIN(date) as date
         FROM transactions 
-        WHERE LOWER(type) = 'income' AND date BETWEEN :start AND :end
+        WHERE type IN ('Income', 'income') AND date BETWEEN :start AND :end
         GROUP BY strftime('%d/%m', date/1000, 'unixepoch')
         ORDER BY date ASC
     """)
@@ -181,10 +181,10 @@ abstract class TransactionDao {
 
     @Query("""
         SELECT 
-            SUM(CASE WHEN LOWER(type) = 'income' THEN amount ELSE 0 END) as totalIncome,
-            SUM(CASE WHEN LOWER(type) = 'expense' THEN amount ELSE 0 END) as totalExpense,
+            SUM(CASE WHEN type IN ('Income', 'income') THEN amount ELSE 0 END) as totalIncome,
+            SUM(CASE WHEN type IN ('Expense', 'expense') THEN amount ELSE 0 END) as totalExpense,
             COUNT(*) as transactionCount,
-            MAX(CASE WHEN LOWER(type) = 'expense' THEN amount ELSE 0 END) as highestExpense
+            MAX(CASE WHEN type IN ('Expense', 'expense') THEN amount ELSE 0 END) as highestExpense
         FROM transactions 
         WHERE walletId = :walletId
         AND (:startDate IS NULL OR date >= :startDate)
@@ -195,7 +195,7 @@ abstract class TransactionDao {
     @Query("""
         SELECT strftime('%m/%Y', date/1000, 'unixepoch') as monthYear,
                COUNT(*) as count,
-               SUM(CASE WHEN LOWER(type) = 'income' THEN amount ELSE -amount END) as netAmount
+               SUM(CASE WHEN type IN ('Income', 'income') THEN amount ELSE -amount END) as netAmount
         FROM transactions 
         WHERE walletId = :walletId
         GROUP BY strftime('%m/%Y', date/1000, 'unixepoch')
@@ -205,8 +205,8 @@ abstract class TransactionDao {
 
     @Query("""
         SELECT strftime('%d/%m', date/1000, 'unixepoch') as label,
-               SUM(CASE WHEN LOWER(type) = 'income' THEN amount ELSE 0 END) as income,
-               SUM(CASE WHEN LOWER(type) = 'expense' THEN amount ELSE 0 END) as expense,
+               SUM(CASE WHEN type IN ('Income', 'income') THEN amount ELSE 0 END) as income,
+               SUM(CASE WHEN type IN ('Expense', 'expense') THEN amount ELSE 0 END) as expense,
                MIN(date) as date
         FROM transactions 
         WHERE date BETWEEN :start AND :end

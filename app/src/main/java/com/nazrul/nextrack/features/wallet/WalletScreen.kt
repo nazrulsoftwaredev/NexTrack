@@ -51,14 +51,6 @@ fun WalletScreen(
     val spacing = NexTheme.spacing
     val colors = NexTheme.colors
 
-    // Breathing Ambient Background Light
-    val infiniteTransition = rememberInfiniteTransition(label = "ambient")
-    val ambientAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.04f, targetValue = 0.08f, animationSpec = infiniteRepeatable(
-            animation = tween(4000, easing = LinearEasing), repeatMode = RepeatMode.Reverse
-        ), label = "ambient_alpha"
-    )
-
     Scaffold(
         containerColor = colors.background
     ) { paddingValues ->
@@ -70,17 +62,8 @@ fun WalletScreen(
                 .padding(bottom = paddingValues.calculateBottomPadding())
                 .background(colors.background)
         ) {
-            // Ambient glow
-            Box(
-                modifier = Modifier.fillMaxSize().alpha(ambientAlpha).graphicsLayer {
-                    translationX = -300f; translationY = -200f
-                }
-            ) {
-                Spacer(modifier = Modifier.size(600.dp).graphicsLayer { alpha = 0.4f }.drawWithContent {
-                    drawContent()
-                    drawRect(brush = Brush.radialGradient(listOf(colors.primary, Color.Transparent)))
-                })
-            }
+            // Ambient glow — isolated to prevent full-tree recomposition
+            AmbientGlow(color = colors.primary)
 
             if (uiState.isLoading) {
                 Box(Modifier.fillMaxSize()) {
@@ -256,5 +239,25 @@ fun EmptyWalletsState(onAddClick: () -> Unit) {
         ) {
             Text("Create First Wallet", color = Color.White, fontWeight = FontWeight.Bold)
         }
+    }
+}
+
+@Composable
+private fun AmbientGlow(color: Color) {
+    val infiniteTransition = rememberInfiniteTransition(label = "ambient")
+    val ambientAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.04f, targetValue = 0.08f, animationSpec = infiniteRepeatable(
+            animation = tween(4000, easing = LinearEasing), repeatMode = RepeatMode.Reverse
+        ), label = "ambient_alpha"
+    )
+    Box(
+        modifier = Modifier.fillMaxSize().alpha(ambientAlpha).graphicsLayer {
+            translationX = -300f; translationY = -200f
+        }
+    ) {
+        Spacer(modifier = Modifier.size(600.dp).graphicsLayer { alpha = 0.4f }.drawWithContent {
+            drawContent()
+            drawRect(brush = Brush.radialGradient(listOf(color, Color.Transparent)))
+        })
     }
 }
