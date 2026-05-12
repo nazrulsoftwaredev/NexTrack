@@ -1,0 +1,38 @@
+{
+  "project_info": {
+    "project_number": "152071162346",
+    "project_id": "nextrack-5e72c",
+    "storage_bucket": "nextrack-5e72c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:152071162346:android:e334d3ab2bce22266f4a93",
+        "android_client_info": {
+          "package_name": "com.nazrul.nextrack"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "152071162346-e7k72rtcrdn71gp6ir3t1ovmhpkehia4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nazrul.nextrack",
+            "certificate_hash": "40a360cd7b83f915cdae921d42bcc408b1797545"
+          }
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBmnGllEY6NoxbtAK5MwE5-uVMuq-Mm8A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
