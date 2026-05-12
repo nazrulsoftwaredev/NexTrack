@@ -3,7 +3,9 @@ package com.nazrul.nextrack.core.sync.di
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.nazrul.nextrack.core.domain.repository.AuthRepository
+import com.nazrul.nextrack.core.domain.repository.FirestoreSyncRepository
 import com.nazrul.nextrack.core.sync.auth.AuthRepositoryImpl
+import com.nazrul.nextrack.core.sync.firestore.FirestoreSyncRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -29,4 +31,8 @@ abstract class SyncBindsModule {
     @Binds
     @Singleton
     abstract fun bindAuthRepository(impl: AuthRepositoryImpl): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFirestoreSyncRepository(impl: FirestoreSyncRepositoryImpl): FirestoreSyncRepository
 }

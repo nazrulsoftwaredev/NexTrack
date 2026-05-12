@@ -1,0 +1,20 @@
+package com.nazrul.nextrack.core.sync.firestore
+
+object FirestoreConstants {
+    const val USERS_COLLECTION = "users"
+
+    // Sub-collections under users/{uid}/
+    const val WALLETS = "wallets"
+    const val TRANSACTIONS = "transactions"
+    const val NETWORK_ENTITIES = "network_entities"
+    const val WORK_LOGS = "work_logs"
+    const val DUES = "dues"
+    const val DUE_ITEMS = "due_items"
+    const val DUE_PAYMENTS = "due_payments"
+    const val TIMELINE = "timeline"
+    const val GOALS = "goals"
+
+    // Metadata
+    const val METADATA = "metadata"
+    const val SYNC_INFO_DOC = "sync_info"
+}

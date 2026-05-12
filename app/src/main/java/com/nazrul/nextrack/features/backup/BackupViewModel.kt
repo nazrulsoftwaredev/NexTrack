@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import com.nazrul.nextrack.core.domain.model.BackupData
+import com.nazrul.nextrack.core.domain.repository.FirestoreSyncRepository
+import com.nazrul.nextrack.core.domain.repository.SyncStatus
 import com.nazrul.nextrack.core.domain.usecase.backup.GetBackupDataUseCase
 import com.nazrul.nextrack.core.domain.usecase.backup.RestoreDataUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,30 +25,24 @@ sealed class BackupUiEvent {
 @HiltViewModel
 class BackupViewModel @Inject constructor(
     private val getBackupDataUseCase: GetBackupDataUseCase,
-    private val restoreDataUseCase: RestoreDataUseCase
+    private val restoreDataUseCase: RestoreDataUseCase,
+    private val firestoreSyncRepository: FirestoreSyncRepository
 ) : ViewModel() {
 
     private val _uiEvent = MutableStateFlow<BackupUiEvent>(BackupUiEvent.Idle)
     val uiEvent: StateFlow<BackupUiEvent> = _uiEvent.asStateFlow()
 
+    private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
+    val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
+
     private val gson = Gson()
 
-    fun exportData(): String? {
-        var json: String? = null
+    init {
         viewModelScope.launch {
-            _uiEvent.value = BackupUiEvent.Loading
-            try {
-                val data = getBackupDataUseCase()
-                json = gson.toJson(data)
-                _uiEvent.value = BackupUiEvent.Success("Data exported successfully.")
-            } catch (e: Exception) {
-                _uiEvent.value = BackupUiEvent.Error("Export failed: ${e.message}")
-            }
+            firestoreSyncRepository.syncStatus.collect { _syncStatus.value = it }
         }
-        return json // Note: This might return null because launch is async. 
     }
 
-    // Better version for UI
     fun onExportClick(onJsonReady: (String) -> Unit) {
         viewModelScope.launch {
             _uiEvent.value = BackupUiEvent.Loading
@@ -73,7 +69,25 @@ class BackupViewModel @Inject constructor(
             }
         }
     }
-    
+
+    fun backupToCloud() {
+        viewModelScope.launch {
+            _uiEvent.value = BackupUiEvent.Loading
+            firestoreSyncRepository.backupToFirestore()
+                .onSuccess { _uiEvent.value = BackupUiEvent.Success("Cloud backup complete.") }
+                .onFailure { _uiEvent.value = BackupUiEvent.Error("Cloud backup failed: ${it.message}") }
+        }
+    }
+
+    fun restoreFromCloud() {
+        viewModelScope.launch {
+            _uiEvent.value = BackupUiEvent.Loading
+            firestoreSyncRepository.restoreFromFirestore()
+                .onSuccess { _uiEvent.value = BackupUiEvent.Success("Cloud restore complete.") }
+                .onFailure { _uiEvent.value = BackupUiEvent.Error("Cloud restore failed: ${it.message}") }
+        }
+    }
+
     fun resetEvent() {
         _uiEvent.value = BackupUiEvent.Idle
     }

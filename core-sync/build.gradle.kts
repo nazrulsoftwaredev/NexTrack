@@ -24,11 +24,16 @@ android {
 
 dependencies {
     implementation(project(":core-domain"))
+    implementation(project(":core-database"))
 
     // Firebase
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+
+    // Room (needed for AppDatabase access)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
 
     // Credential Manager (Google Sign-In)
     implementation(libs.credentials)

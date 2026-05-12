@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -19,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.automation.AutoWorkScheduler
 import com.nazrul.nextrack.core.domain.model.AuthState
+import com.nazrul.nextrack.core.domain.repository.FirestoreSyncRepository
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.features.auth.AuthScreen
 import com.nazrul.nextrack.features.auth.AuthViewModel
@@ -30,6 +32,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var autoWorkScheduler: AutoWorkScheduler
+    @Inject lateinit var firestoreSyncRepository: FirestoreSyncRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,8 +50,17 @@ class MainActivity : ComponentActivity() {
                             CircularProgressIndicator()
                         }
                     }
-                    is AuthState.Unauthenticated -> AuthScreen(viewModel = authViewModel)
-                    is AuthState.Authenticated -> NexTrackAppShell()
+                    is AuthState.Unauthenticated -> {
+                        firestoreSyncRepository.stopRealtimeSync()
+                        AuthScreen(viewModel = authViewModel)
+                    }
+                    is AuthState.Authenticated -> {
+                        DisposableEffect(Unit) {
+                            firestoreSyncRepository.startRealtimeSync()
+                            onDispose { firestoreSyncRepository.stopRealtimeSync() }
+                        }
+                        NexTrackAppShell()
+                    }
                 }
             }
         }

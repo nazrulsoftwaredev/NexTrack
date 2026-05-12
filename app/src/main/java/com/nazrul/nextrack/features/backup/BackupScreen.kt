@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.nazrul.nextrack.core.domain.repository.SyncStatus
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppCard
 import com.nazrul.nextrack.core.ui.components.AppTextField
@@ -17,6 +18,7 @@ fun BackupScreen(
     viewModel: BackupViewModel = hiltViewModel()
 ) {
     val uiEvent by viewModel.uiEvent.collectAsState()
+    val syncStatus by viewModel.syncStatus.collectAsState()
     var jsonToImport by remember { mutableStateOf("") }
     var exportedJson by remember { mutableStateOf("") }
 
@@ -49,6 +51,58 @@ fun BackupScreen(
         ) {
             Spacer(Modifier.height(8.dp))
 
+            // Cloud Backup/Restore
+            AppCard {
+                Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
+                    Text("Cloud Sync", style = MaterialTheme.typography.titleMedium, color = Neutral100)
+                    Text(
+                        "Backup or restore your data to/from Firebase cloud. Requires sign-in.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neutral400
+                    )
+                    when (syncStatus) {
+                        is SyncStatus.Syncing -> {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        is SyncStatus.Success -> {
+                            Text(
+                                "Last synced: ${java.text.SimpleDateFormat("MMM dd, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date((syncStatus as SyncStatus.Success).timestamp))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Success400
+                            )
+                        }
+                        is SyncStatus.Error -> {
+                            Text(
+                                (syncStatus as SyncStatus.Error).message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Error500
+                            )
+                        }
+                        else -> {}
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AppButton(
+                            text = "Backup to Cloud",
+                            onClick = { viewModel.backupToCloud() },
+                            modifier = Modifier.weight(1f),
+                            enabled = syncStatus !is SyncStatus.Syncing
+                        )
+                        AppButton(
+                            text = "Restore from Cloud",
+                            onClick = { viewModel.restoreFromCloud() },
+                            modifier = Modifier.weight(1f),
+                            enabled = syncStatus !is SyncStatus.Syncing,
+                            containerColor = Warning400,
+                            contentColor = Neutral900
+                        )
+                    }
+                }
+            }
+
+            // Local JSON Export
             AppCard {
                 Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
                     Text("Export Data", style = MaterialTheme.typography.titleMedium, color = Neutral100)
@@ -76,6 +130,7 @@ fun BackupScreen(
                 }
             }
 
+            // Local JSON Restore
             AppCard {
                 Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
                     Text("Restore Data", style = MaterialTheme.typography.titleMedium, color = Neutral100)

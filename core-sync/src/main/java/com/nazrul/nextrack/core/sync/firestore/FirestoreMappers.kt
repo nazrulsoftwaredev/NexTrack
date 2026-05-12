@@ -1,0 +1,195 @@
+package com.nazrul.nextrack.core.sync.firestore
+
+import com.google.firebase.firestore.DocumentSnapshot
+import com.nazrul.nextrack.core.database.entity.*
+
+// --- Entity to Map ---
+
+fun WalletEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "name" to name, "type" to type,
+    "accountNumber" to accountNumber, "balance" to balance, "isDefault" to isDefault
+)
+
+fun NetworkEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "name" to name, "nickname" to nickname, "phone" to phone,
+    "whatsapp" to whatsapp, "email" to email, "photoUrl" to photoUrl,
+    "relationshipType" to relationshipType, "companyName" to companyName,
+    "jobTitle" to jobTitle, "businessType" to businessType, "serviceNeeded" to serviceNeeded,
+    "address" to address, "facebookPage" to facebookPage, "website" to website,
+    "currentProject" to currentProject, "projectType" to projectType,
+    "eventDate" to eventDate, "equipmentInstalled" to equipmentInstalled,
+    "budget" to budget, "paymentStatus" to paymentStatus,
+    "creditLimit" to creditLimit, "defaultPaymentMethod" to defaultPaymentMethod,
+    "totalBusinessValue" to totalBusinessValue, "lastInteraction" to lastInteraction,
+    "trustLevel" to trustLevel, "notes" to notes, "tags" to tags, "createdAt" to createdAt
+)
+
+fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "networkEntityId" to networkEntityId, "title" to title,
+    "description" to description, "category" to category, "location" to location,
+    "date" to date, "startTime" to startTime, "endTime" to endTime,
+    "income" to income, "advancePaid" to advancePaid, "expense" to expense,
+    "workerCost" to workerCost, "equipmentCost" to equipmentCost,
+    "transportCost" to transportCost, "status" to status, "priority" to priority,
+    "progress" to progress, "notes" to notes
+)
+
+fun TransactionEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "walletId" to walletId, "networkEntityId" to networkEntityId,
+    "workLogId" to workLogId, "amount" to amount, "fee" to fee, "date" to date,
+    "category" to category, "note" to note, "type" to type, "transactionId" to transactionId
+)
+
+fun DueEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "networkEntityId" to networkEntityId, "type" to type,
+    "totalAmount" to totalAmount, "dueDate" to dueDate, "status" to status, "notes" to notes
+)
+
+fun DueItemEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "dueId" to dueId, "name" to name,
+    "quantity" to quantity, "unitPrice" to unitPrice, "addedAt" to addedAt, "isPaid" to isPaid
+)
+
+fun DuePaymentEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "dueId" to dueId, "walletId" to walletId,
+    "amount" to amount, "paidAt" to paidAt, "note" to note
+)
+
+fun TimelineEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "title" to title, "content" to content,
+    "type" to type, "timestamp" to timestamp, "linkedId" to linkedId
+)
+
+fun GoalEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "title" to title, "targetAmount" to targetAmount,
+    "currentAmount" to currentAmount, "deadline" to deadline,
+    "createdAt" to createdAt, "isCompleted" to isCompleted, "color" to color
+)
+
+// --- Document to Entity ---
+
+fun DocumentSnapshot.toWalletEntity() = WalletEntity(
+    id = getLong("id") ?: 0L,
+    name = getString("name") ?: "",
+    type = getString("type") ?: "",
+    accountNumber = getString("accountNumber"),
+    balance = getDouble("balance") ?: 0.0,
+    isDefault = getBoolean("isDefault") ?: false
+)
+
+fun DocumentSnapshot.toNetworkEntity() = NetworkEntity(
+    id = getLong("id") ?: 0L,
+    name = getString("name") ?: "",
+    nickname = getString("nickname"),
+    phone = getString("phone") ?: "",
+    whatsapp = getString("whatsapp"),
+    email = getString("email"),
+    photoUrl = getString("photoUrl"),
+    relationshipType = getString("relationshipType") ?: "",
+    companyName = getString("companyName"),
+    jobTitle = getString("jobTitle"),
+    businessType = getString("businessType"),
+    serviceNeeded = getString("serviceNeeded"),
+    address = getString("address") ?: "",
+    facebookPage = getString("facebookPage"),
+    website = getString("website"),
+    currentProject = getString("currentProject"),
+    projectType = getString("projectType"),
+    eventDate = getLong("eventDate"),
+    equipmentInstalled = getString("equipmentInstalled"),
+    budget = getDouble("budget"),
+    paymentStatus = getString("paymentStatus"),
+    creditLimit = getDouble("creditLimit"),
+    defaultPaymentMethod = getString("defaultPaymentMethod"),
+    totalBusinessValue = getDouble("totalBusinessValue") ?: 0.0,
+    lastInteraction = getLong("lastInteraction") ?: System.currentTimeMillis(),
+    trustLevel = getLong("trustLevel")?.toInt() ?: 0,
+    notes = getString("notes") ?: "",
+    tags = getString("tags") ?: "",
+    createdAt = getLong("createdAt") ?: System.currentTimeMillis()
+)
+
+fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
+    id = getLong("id") ?: 0L,
+    networkEntityId = getLong("networkEntityId") ?: 0L,
+    title = getString("title") ?: "",
+    description = getString("description") ?: "",
+    category = getString("category") ?: "",
+    location = getString("location") ?: "",
+    date = getLong("date") ?: 0L,
+    startTime = getLong("startTime"),
+    endTime = getLong("endTime"),
+    income = getDouble("income") ?: 0.0,
+    advancePaid = getDouble("advancePaid") ?: 0.0,
+    expense = getDouble("expense") ?: 0.0,
+    workerCost = getDouble("workerCost") ?: 0.0,
+    equipmentCost = getDouble("equipmentCost") ?: 0.0,
+    transportCost = getDouble("transportCost") ?: 0.0,
+    status = getString("status") ?: "",
+    priority = getString("priority") ?: "Medium",
+    progress = getLong("progress")?.toInt() ?: 0,
+    notes = getString("notes") ?: ""
+)
+
+fun DocumentSnapshot.toTransactionEntity() = TransactionEntity(
+    id = getLong("id") ?: 0L,
+    walletId = getLong("walletId") ?: 0L,
+    networkEntityId = getLong("networkEntityId"),
+    workLogId = getLong("workLogId"),
+    amount = getDouble("amount") ?: 0.0,
+    fee = getDouble("fee") ?: 0.0,
+    date = getLong("date") ?: 0L,
+    category = getString("category") ?: "",
+    note = getString("note") ?: "",
+    type = getString("type") ?: "",
+    transactionId = getString("transactionId")
+)
+
+fun DocumentSnapshot.toDueEntity() = DueEntity(
+    id = getLong("id") ?: 0L,
+    networkEntityId = getLong("networkEntityId") ?: 0L,
+    type = getString("type") ?: "",
+    totalAmount = getDouble("totalAmount") ?: 0.0,
+    dueDate = getLong("dueDate") ?: 0L,
+    status = getString("status") ?: "",
+    notes = getString("notes") ?: ""
+)
+
+fun DocumentSnapshot.toDueItemEntity() = DueItemEntity(
+    id = getLong("id") ?: 0L,
+    dueId = getLong("dueId") ?: 0L,
+    name = getString("name") ?: "",
+    quantity = getDouble("quantity") ?: 1.0,
+    unitPrice = getDouble("unitPrice") ?: 0.0,
+    addedAt = getLong("addedAt") ?: System.currentTimeMillis(),
+    isPaid = getBoolean("isPaid") ?: false
+)
+
+fun DocumentSnapshot.toDuePaymentEntity() = DuePaymentEntity(
+    id = getLong("id") ?: 0L,
+    dueId = getLong("dueId") ?: 0L,
+    walletId = getLong("walletId") ?: 0L,
+    amount = getDouble("amount") ?: 0.0,
+    paidAt = getLong("paidAt") ?: 0L,
+    note = getString("note")
+)
+
+fun DocumentSnapshot.toTimelineEntity() = TimelineEntity(
+    id = getLong("id") ?: 0L,
+    title = getString("title") ?: "",
+    content = getString("content") ?: "",
+    type = getString("type") ?: "",
+    timestamp = getLong("timestamp") ?: 0L,
+    linkedId = getLong("linkedId")
+)
+
+fun DocumentSnapshot.toGoalEntity() = GoalEntity(
+    id = getLong("id") ?: 0L,
+    title = getString("title") ?: "",
+    targetAmount = getDouble("targetAmount") ?: 0.0,
+    currentAmount = getDouble("currentAmount") ?: 0.0,
+    deadline = getLong("deadline"),
+    createdAt = getLong("createdAt") ?: System.currentTimeMillis(),
+    isCompleted = getBoolean("isCompleted") ?: false,
+    color = getLong("color")?.toInt() ?: 0xFF00E676.toInt()
+)
