@@ -212,6 +212,35 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun initialSync(): Result<Unit> {
+        firebaseAuth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("Not authenticated"))
+
+        _syncStatus.value = SyncStatus.Syncing
+        return try {
+            downloadWallets()
+            downloadNetworkEntities()
+            downloadWorkLogs()
+            downloadTransactions()
+            downloadDues()
+            downloadDueItems()
+            downloadDuePayments()
+            downloadTimeline()
+            downloadGoals()
+            downloadNotifications()
+            downloadAnalytics()
+
+            val now = System.currentTimeMillis()
+            _syncStatus.value = SyncStatus.Success(now)
+            Timber.d("Initial sync completed")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Timber.e(e, "Initial sync failed")
+            _syncStatus.value = SyncStatus.Error(e.message ?: "Initial sync failed")
+            Result.failure(e)
+        }
+    }
+
     // --- Upload methods ---
 
     private suspend fun uploadWallets() {

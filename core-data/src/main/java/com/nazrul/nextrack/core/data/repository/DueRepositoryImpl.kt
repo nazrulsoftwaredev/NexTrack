@@ -29,9 +29,9 @@ class DueRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertDue(due: Due) {
-        dao.insertDue(due.toEntity())
-        syncTrigger.onDataChanged("dues", due.id.toString(), mapOf(
-            "id" to due.id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
+        val id = dao.insertDue(due.toEntity())
+        syncTrigger.onDataChanged("dues", id.toString(), mapOf(
+            "id" to id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
             "totalAmount" to due.totalAmount, "dueDate" to due.dueDate, "status" to due.status, "notes" to due.notes
         ))
     }
@@ -50,9 +50,9 @@ class DueRepositoryImpl @Inject constructor(
     }
 
     override suspend fun recordPayment(payment: DuePayment) {
-        dao.insertDuePayment(payment.toEntity())
-        syncTrigger.onDataChanged("due_payments", payment.id.toString(), mapOf(
-            "id" to payment.id, "dueId" to payment.dueId, "walletId" to payment.walletId,
+        val id = dao.insertDuePayment(payment.toEntity())
+        syncTrigger.onDataChanged("due_payments", id.toString(), mapOf(
+            "id" to id, "dueId" to payment.dueId, "walletId" to payment.walletId,
             "amount" to payment.amount, "paidAt" to payment.paidAt, "note" to payment.note
         ))
     }
@@ -62,9 +62,9 @@ class DueRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertDueItem(item: DueItem) {
-        dao.insertDueItem(item.toEntity())
-        syncTrigger.onDataChanged("due_items", item.id.toString(), mapOf(
-            "id" to item.id, "dueId" to item.dueId, "name" to item.name,
+        val id = dao.insertDueItem(item.toEntity())
+        syncTrigger.onDataChanged("due_items", id.toString(), mapOf(
+            "id" to id, "dueId" to item.dueId, "name" to item.name,
             "quantity" to item.quantity, "unitPrice" to item.unitPrice, "addedAt" to item.addedAt, "isPaid" to item.isPaid
         ))
     }

@@ -76,10 +76,10 @@ abstract class TransactionDao {
     abstract suspend fun existsByFingerprint(walletId: Long, amount: Double, dateStart: Long, dateEnd: Long, type: String): Boolean
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun insertTransaction(transaction: TransactionEntity)
+    abstract suspend fun insertTransaction(transaction: TransactionEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun insertTransactions(transactions: List<TransactionEntity>)
+    abstract suspend fun insertTransactions(transactions: List<TransactionEntity>): List<Long>
 
     @Update
     abstract suspend fun updateTransaction(transaction: TransactionEntity)
@@ -94,15 +94,16 @@ abstract class TransactionDao {
     abstract suspend fun updateWallet(wallet: WalletEntity)
 
     @Transaction
-    open suspend fun insertTransactionWithBalanceUpdate(transaction: TransactionEntity) {
-        val wallet = getWalletById(transaction.walletId) ?: return
+    open suspend fun insertTransactionWithBalanceUpdate(transaction: TransactionEntity): Long {
+        val wallet = getWalletById(transaction.walletId) ?: return -1L
         val newBalance = when (transaction.type.lowercase()) {
             "income" -> wallet.balance + transaction.amount - transaction.fee
             "expense" -> wallet.balance - transaction.amount - transaction.fee
             else -> wallet.balance
         }
-        insertTransaction(transaction)
+        val id = insertTransaction(transaction)
         updateWallet(wallet.copy(balance = newBalance))
+        return id
     }
 
     @Transaction

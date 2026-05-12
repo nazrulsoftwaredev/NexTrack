@@ -83,8 +83,8 @@ class NetworkRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertEntity(entity: NetworkEntity) {
-        dao.insertEntity(entity.toEntity())
-        syncTrigger.onDataChanged("network_entities", entity.id.toString(), entity.toSyncMap())
+        val id = dao.insertEntity(entity.toEntity())
+        syncTrigger.onDataChanged("network_entities", id.toString(), entity.copy(id = id).toSyncMap())
     }
 
     override suspend fun updateEntity(entity: NetworkEntity) {

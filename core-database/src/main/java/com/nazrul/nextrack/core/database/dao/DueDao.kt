@@ -22,7 +22,7 @@ interface DueDao {
     fun getDuesWithPaymentsByClient(networkEntityId: Long): Flow<List<DueWithPayments>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertDue(due: DueEntity)
+    suspend fun insertDue(due: DueEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDues(dues: List<DueEntity>)
@@ -54,14 +54,14 @@ interface DueDao {
     suspend fun deleteDue(due: DueEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertDuePayment(payment: DuePaymentEntity)
+    suspend fun insertDuePayment(payment: DuePaymentEntity): Long
 
     @Query("SELECT * FROM due_payments WHERE dueId = :dueId")
     fun getPaymentsForDue(dueId: Long): Flow<List<DuePaymentEntity>>
 
     // Due Items
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertDueItem(item: DueItemEntity)
+    suspend fun insertDueItem(item: DueItemEntity): Long
 
     @Update
     suspend fun updateDueItem(item: DueItemEntity)

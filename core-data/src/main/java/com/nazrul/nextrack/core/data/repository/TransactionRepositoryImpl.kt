@@ -110,18 +110,20 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertTransaction(transaction: Transaction) {
-        dao.insertTransaction(transaction.toEntity())
-        syncTrigger.onDataChanged("transactions", transaction.id.toString(), transaction.toSyncMap())
+        val id = dao.insertTransaction(transaction.toEntity())
+        syncTrigger.onDataChanged("transactions", id.toString(), transaction.copy(id = id).toSyncMap())
     }
 
     override suspend fun insertTransactions(transactions: List<Transaction>) {
-        dao.insertTransactions(transactions.map { it.toEntity() })
-        transactions.forEach { syncTrigger.onDataChanged("transactions", it.id.toString(), it.toSyncMap()) }
+        val ids = dao.insertTransactions(transactions.map { it.toEntity() })
+        transactions.zip(ids).forEach { (txn, id) ->
+            syncTrigger.onDataChanged("transactions", id.toString(), txn.copy(id = id).toSyncMap())
+        }
     }
 
     override suspend fun insertTransactionWithBalanceUpdate(transaction: Transaction) {
-        dao.insertTransactionWithBalanceUpdate(transaction.toEntity())
-        syncTrigger.onDataChanged("transactions", transaction.id.toString(), transaction.toSyncMap())
+        val id = dao.insertTransactionWithBalanceUpdate(transaction.toEntity())
+        if (id > 0) syncTrigger.onDataChanged("transactions", id.toString(), transaction.copy(id = id).toSyncMap())
     }
 
     override suspend fun updateTransaction(transaction: Transaction) {

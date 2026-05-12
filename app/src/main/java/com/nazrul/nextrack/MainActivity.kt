@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
                             firestoreSyncRepository.startRealtimeSync()
                             onDispose { firestoreSyncRepository.stopRealtimeSync() }
                         }
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            firestoreSyncRepository.initialSync()
+                        }
                         Column(Modifier.fillMaxSize()) {
                             OfflineBadge(isOffline = !isOnline)
                             NexTrackAppShell()

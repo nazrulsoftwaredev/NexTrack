@@ -13,6 +13,7 @@ interface FirestoreSyncRepository {
     val syncStatus: Flow<SyncStatus>
     suspend fun backupToFirestore(): Result<Unit>
     suspend fun restoreFromFirestore(): Result<Unit>
+    suspend fun initialSync(): Result<Unit>
     fun startRealtimeSync()
     fun stopRealtimeSync()
 }

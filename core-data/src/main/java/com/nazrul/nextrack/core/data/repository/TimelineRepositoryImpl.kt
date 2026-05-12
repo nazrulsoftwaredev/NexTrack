@@ -34,9 +34,9 @@ class TimelineRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertTimelineEntry(entry: TimelineEntry) {
-        dao.insertTimelineEntry(entry.toEntity())
-        syncTrigger.onDataChanged("timeline", entry.id.toString(), mapOf(
-            "id" to entry.id, "title" to entry.title, "content" to entry.content,
+        val id = dao.insertTimelineEntry(entry.toEntity())
+        syncTrigger.onDataChanged("timeline", id.toString(), mapOf(
+            "id" to id, "title" to entry.title, "content" to entry.content,
             "type" to entry.type, "timestamp" to entry.timestamp, "linkedId" to entry.linkedId
         ))
     }

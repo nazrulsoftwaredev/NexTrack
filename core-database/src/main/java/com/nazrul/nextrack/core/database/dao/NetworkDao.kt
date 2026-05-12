@@ -172,7 +172,7 @@ interface NetworkDao {
     fun getTotalNetworkBalance(): Flow<Double?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertEntity(entity: NetworkEntity)
+    suspend fun insertEntity(entity: NetworkEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEntities(entities: List<NetworkEntity>)

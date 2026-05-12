@@ -27,7 +27,7 @@ interface TimelineDao {
     fun getDaysWithData(): Flow<List<Int>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTimelineEntry(entry: TimelineEntity)
+    suspend fun insertTimelineEntry(entry: TimelineEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTimelineEntries(entries: List<TimelineEntity>)
