@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.DisposableEffect
@@ -19,8 +20,11 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.automation.AutoWorkScheduler
+import com.nazrul.nextrack.core.domain.connectivity.ConnectivityObserver
 import com.nazrul.nextrack.core.domain.model.AuthState
 import com.nazrul.nextrack.core.domain.repository.FirestoreSyncRepository
+import com.nazrul.nextrack.core.sync.offline.OfflineSyncManager
+import com.nazrul.nextrack.core.ui.components.OfflineBadge
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.features.auth.AuthScreen
 import com.nazrul.nextrack.features.auth.AuthViewModel
@@ -33,16 +37,20 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var autoWorkScheduler: AutoWorkScheduler
     @Inject lateinit var firestoreSyncRepository: FirestoreSyncRepository
+    @Inject lateinit var connectivityObserver: ConnectivityObserver
+    @Inject lateinit var offlineSyncManager: OfflineSyncManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestPermissions()
         autoWorkScheduler.initializeAll()
+        offlineSyncManager.startAutoSync()
         enableEdgeToEdge()
         setContent {
             NexTrackTheme {
                 val authViewModel: AuthViewModel = hiltViewModel()
                 val authState by authViewModel.authState.collectAsState()
+                val isOnline by connectivityObserver.isOnline.collectAsState(initial = true)
 
                 when (authState) {
                     is AuthState.Loading -> {
@@ -59,7 +67,10 @@ class MainActivity : ComponentActivity() {
                             firestoreSyncRepository.startRealtimeSync()
                             onDispose { firestoreSyncRepository.stopRealtimeSync() }
                         }
-                        NexTrackAppShell()
+                        Column(Modifier.fillMaxSize()) {
+                            OfflineBadge(isOffline = !isOnline)
+                            NexTrackAppShell()
+                        }
                     }
                 }
             }

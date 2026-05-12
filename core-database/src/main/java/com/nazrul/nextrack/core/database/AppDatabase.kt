@@ -19,9 +19,10 @@ import com.nazrul.nextrack.core.database.entity.*
         AnalyticsEntity::class,
         GoalEntity::class,
         NetworkEntityFts::class,
-        TransactionFts::class
+        TransactionFts::class,
+        PendingSyncActionEntity::class
     ],
-    version = 20,
+    version = 21,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -34,4 +35,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun timelineDao(): TimelineDao
     abstract fun analyticsDao(): AnalyticsDao
     abstract fun goalDao(): GoalDao
+    abstract fun pendingSyncDao(): PendingSyncDao
 }

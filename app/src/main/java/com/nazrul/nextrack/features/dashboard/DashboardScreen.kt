@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,6 +18,7 @@ import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.components.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
@@ -30,6 +33,7 @@ fun DashboardScreen(
     onProfileClick: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     var isBalanceVisible by remember { mutableStateOf(true) }
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
     var isCashFlowExpanded by remember { mutableStateOf(false) }
@@ -42,7 +46,11 @@ fun DashboardScreen(
             CircularProgressIndicator(color = colors.primary, strokeWidth = 3.dp)
         }
     } else {
-        Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { viewModel.refresh() },
+            modifier = Modifier.fillMaxSize().background(colors.background)
+        ) {
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier.fillMaxSize(),

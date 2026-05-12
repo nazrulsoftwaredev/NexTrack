@@ -30,6 +30,17 @@ class WalletViewModel @Inject constructor(
     private val _filter = MutableStateFlow(WalletFilter())
     val filter = _filter.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.asStateFlow()
+
+    fun refresh() {
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            kotlinx.coroutines.delay(300)
+            _isRefreshing.value = false
+        }
+    }
+
     init {
         viewModelScope.launch {
             walletRepository.getAllWallets().collect { wallets ->

@@ -8,12 +8,14 @@ import com.nazrul.nextrack.core.domain.model.DashboardSummary
 import com.nazrul.nextrack.core.domain.model.IncomePoint
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
+import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class TransactionRepositoryImpl @Inject constructor(
-    private val dao: TransactionDao
+    private val dao: TransactionDao,
+    private val syncTrigger: SyncTrigger
 ) : TransactionRepository {
     override fun getAllTransactions(): Flow<List<Transaction>> {
         return dao.getAllTransactions().map { list -> list.map { it.toModel() } }
@@ -109,22 +111,27 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun insertTransaction(transaction: Transaction) {
         dao.insertTransaction(transaction.toEntity())
+        syncTrigger.onDataChanged("transactions", transaction.id.toString(), transaction.toSyncMap())
     }
 
     override suspend fun insertTransactions(transactions: List<Transaction>) {
         dao.insertTransactions(transactions.map { it.toEntity() })
+        transactions.forEach { syncTrigger.onDataChanged("transactions", it.id.toString(), it.toSyncMap()) }
     }
 
     override suspend fun insertTransactionWithBalanceUpdate(transaction: Transaction) {
         dao.insertTransactionWithBalanceUpdate(transaction.toEntity())
+        syncTrigger.onDataChanged("transactions", transaction.id.toString(), transaction.toSyncMap())
     }
 
     override suspend fun updateTransaction(transaction: Transaction) {
         dao.updateTransaction(transaction.toEntity())
+        syncTrigger.onDataChanged("transactions", transaction.id.toString(), transaction.toSyncMap())
     }
 
     override suspend fun deleteTransaction(transaction: Transaction) {
         dao.deleteTransaction(transaction.toEntity())
+        syncTrigger.onDataDeleted("transactions", transaction.id.toString())
     }
 
     override suspend fun existsByTransactionId(txnId: String): Boolean {
@@ -208,4 +215,10 @@ class TransactionRepositoryImpl @Inject constructor(
             }
         }
     }
+
+    private fun Transaction.toSyncMap(): Map<String, Any?> = mapOf(
+        "id" to id, "walletId" to walletId, "networkEntityId" to networkEntityId,
+        "workLogId" to workLogId, "amount" to amount, "fee" to fee, "date" to date,
+        "category" to category, "note" to note, "type" to type, "transactionId" to transactionId
+    )
 }

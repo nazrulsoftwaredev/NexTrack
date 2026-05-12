@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import com.nazrul.nextrack.features.dashboard.formatToBDT
 import com.nazrul.nextrack.features.wallet.components.PremiumWalletCard
 import com.nazrul.nextrack.features.wallet.components.WalletTransactionItem
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WalletScreen(
     onNavigateToAddWallet: () -> Unit = {},
@@ -42,6 +44,7 @@ fun WalletScreen(
     viewModel: WalletViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     var isBalanceVisible by remember { mutableStateOf(true) }
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
 
@@ -59,7 +62,9 @@ fun WalletScreen(
     Scaffold(
         containerColor = colors.background
     ) { paddingValues ->
-        Box(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { viewModel.refresh() },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = paddingValues.calculateBottomPadding())

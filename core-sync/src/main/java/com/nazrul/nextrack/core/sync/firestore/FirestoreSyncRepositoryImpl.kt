@@ -126,6 +126,24 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             }
         }
 
+        listeners += userCollection(FirestoreConstants.NOTIFICATIONS).addSnapshotListener { snapshot, e ->
+            if (e != null || snapshot == null) return@addSnapshotListener
+            scope.launch {
+                snapshot.documents.forEach { doc ->
+                    database.notificationDao().insertNotification(doc.toNotificationEntity())
+                }
+            }
+        }
+
+        listeners += userCollection(FirestoreConstants.ANALYTICS).addSnapshotListener { snapshot, e ->
+            if (e != null || snapshot == null) return@addSnapshotListener
+            scope.launch {
+                snapshot.documents.forEach { doc ->
+                    database.analyticsDao().insertAnalytics(doc.toAnalyticsEntity())
+                }
+            }
+        }
+
         Timber.d("Real-time sync started for user $uid")
     }
 
@@ -150,6 +168,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             uploadDuePayments()
             uploadTimeline()
             uploadGoals()
+            uploadNotifications()
+            uploadAnalytics()
             updateSyncMetadata(uid)
 
             val now = System.currentTimeMillis()
@@ -179,6 +199,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             downloadDuePayments()
             downloadTimeline()
             downloadGoals()
+            downloadNotifications()
+            downloadAnalytics()
 
             val now = System.currentTimeMillis()
             _syncStatus.value = SyncStatus.Success(now)
@@ -280,6 +302,24 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         }
     }
 
+    private suspend fun uploadNotifications() {
+        val items = database.notificationDao().getAllNotifications().first()
+        val col = userCollection(FirestoreConstants.NOTIFICATIONS)
+        deleteCollection(col)
+        items.forEach { entity ->
+            col.document(entity.id.toString()).set(entity.toMap()).await()
+        }
+    }
+
+    private suspend fun uploadAnalytics() {
+        val items = database.analyticsDao().getAllAnalytics().first()
+        val col = userCollection(FirestoreConstants.ANALYTICS)
+        deleteCollection(col)
+        items.forEach { entity ->
+            col.document(entity.key).set(entity.toMap()).await()
+        }
+    }
+
     // --- Download methods ---
 
     private suspend fun downloadWallets() {
@@ -342,6 +382,20 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.GOALS).get().await()
         docs.forEach { doc ->
             database.goalDao().insertGoal(doc.toGoalEntity())
+        }
+    }
+
+    private suspend fun downloadNotifications() {
+        val docs = userCollection(FirestoreConstants.NOTIFICATIONS).get().await()
+        docs.forEach { doc ->
+            database.notificationDao().insertNotification(doc.toNotificationEntity())
+        }
+    }
+
+    private suspend fun downloadAnalytics() {
+        val docs = userCollection(FirestoreConstants.ANALYTICS).get().await()
+        docs.forEach { doc ->
+            database.analyticsDao().insertAnalytics(doc.toAnalyticsEntity())
         }
     }
 

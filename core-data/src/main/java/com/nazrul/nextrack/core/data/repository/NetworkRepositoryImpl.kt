@@ -8,12 +8,14 @@ import com.nazrul.nextrack.core.database.dao.NetworkDao
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.NetworkMemberUiModel
 import com.nazrul.nextrack.core.domain.repository.NetworkRepository
+import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class NetworkRepositoryImpl @Inject constructor(
-    private val dao: NetworkDao
+    private val dao: NetworkDao,
+    private val syncTrigger: SyncTrigger
 ) : NetworkRepository {
     override fun getAllEntities(): Flow<List<NetworkEntity>> {
         return dao.getAllEntities().map { list -> list.map { it.toModel() } }
@@ -82,13 +84,30 @@ class NetworkRepositoryImpl @Inject constructor(
 
     override suspend fun insertEntity(entity: NetworkEntity) {
         dao.insertEntity(entity.toEntity())
+        syncTrigger.onDataChanged("network_entities", entity.id.toString(), entity.toSyncMap())
     }
 
     override suspend fun updateEntity(entity: NetworkEntity) {
         dao.updateEntity(entity.toEntity())
+        syncTrigger.onDataChanged("network_entities", entity.id.toString(), entity.toSyncMap())
     }
 
     override suspend fun deleteEntity(entity: NetworkEntity) {
         dao.deleteEntity(entity.toEntity())
+        syncTrigger.onDataDeleted("network_entities", entity.id.toString())
     }
+
+    private fun NetworkEntity.toSyncMap(): Map<String, Any?> = mapOf(
+        "id" to id, "name" to name, "nickname" to nickname, "phone" to phone,
+        "whatsapp" to whatsapp, "email" to email, "photoUrl" to photoUrl,
+        "relationshipType" to relationshipType, "companyName" to companyName,
+        "jobTitle" to jobTitle, "businessType" to businessType, "serviceNeeded" to serviceNeeded,
+        "address" to address, "facebookPage" to facebookPage, "website" to website,
+        "currentProject" to currentProject, "projectType" to projectType,
+        "eventDate" to eventDate, "equipmentInstalled" to equipmentInstalled,
+        "budget" to budget, "paymentStatus" to paymentStatus,
+        "creditLimit" to creditLimit, "defaultPaymentMethod" to defaultPaymentMethod,
+        "totalBusinessValue" to totalBusinessValue, "lastInteraction" to lastInteraction,
+        "trustLevel" to trustLevel, "notes" to notes, "tags" to tags.joinToString(","), "createdAt" to createdAt
+    )
 }

@@ -49,4 +49,7 @@ dependencies {
 
     // Timber
     implementation(libs.timber)
+
+    // Gson
+    implementation(libs.gson)
 }

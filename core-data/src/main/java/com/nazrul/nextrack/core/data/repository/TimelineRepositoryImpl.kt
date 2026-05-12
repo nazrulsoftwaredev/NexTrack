@@ -9,12 +9,14 @@ import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.TimelineDao
 import com.nazrul.nextrack.core.domain.model.TimelineEntry
 import com.nazrul.nextrack.core.domain.repository.TimelineRepository
+import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class TimelineRepositoryImpl @Inject constructor(
-    private val dao: TimelineDao
+    private val dao: TimelineDao,
+    private val syncTrigger: SyncTrigger
 ) : TimelineRepository {
     override fun getAllTimelineEntries(): Flow<List<TimelineEntry>> {
         return dao.getAllTimelineEntries().map { list -> list.map { it.toModel() } }
@@ -33,10 +35,15 @@ class TimelineRepositoryImpl @Inject constructor(
 
     override suspend fun insertTimelineEntry(entry: TimelineEntry) {
         dao.insertTimelineEntry(entry.toEntity())
+        syncTrigger.onDataChanged("timeline", entry.id.toString(), mapOf(
+            "id" to entry.id, "title" to entry.title, "content" to entry.content,
+            "type" to entry.type, "timestamp" to entry.timestamp, "linkedId" to entry.linkedId
+        ))
     }
 
     override suspend fun deleteTimelineEntry(entry: TimelineEntry) {
         dao.deleteTimelineEntry(entry.toEntity())
+        syncTrigger.onDataDeleted("timeline", entry.id.toString())
     }
 
     override suspend fun deleteOldEntries(before: Long): Int {

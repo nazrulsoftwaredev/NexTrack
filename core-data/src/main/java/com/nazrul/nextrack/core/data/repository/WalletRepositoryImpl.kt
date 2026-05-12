@@ -5,12 +5,14 @@ import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.WalletDao
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
+import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class WalletRepositoryImpl @Inject constructor(
-    private val dao: WalletDao
+    private val dao: WalletDao,
+    private val syncTrigger: SyncTrigger
 ) : WalletRepository {
     override fun getAllWallets(): Flow<List<Wallet>> {
         return dao.getAllWallets().map { list -> list.map { it.toModel() } }
@@ -21,16 +23,26 @@ class WalletRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertWallet(wallet: Wallet): Long {
-        return dao.insertWallet(wallet.toEntity())
+        val id = dao.insertWallet(wallet.toEntity())
+        val saved = wallet.copy(id = id)
+        syncTrigger.onDataChanged("wallets", id.toString(), saved.toSyncMap())
+        return id
     }
 
     override suspend fun updateWallet(wallet: Wallet) {
         dao.updateWallet(wallet.toEntity())
+        syncTrigger.onDataChanged("wallets", wallet.id.toString(), wallet.toSyncMap())
     }
 
     override suspend fun deleteWallet(wallet: Wallet) {
         if (wallet.isRemovable) {
             dao.deleteWallet(wallet.toEntity())
+            syncTrigger.onDataDeleted("wallets", wallet.id.toString())
         }
     }
+
+    private fun Wallet.toSyncMap(): Map<String, Any?> = mapOf(
+        "id" to id, "name" to name, "type" to type,
+        "accountNumber" to accountNumber, "balance" to balance, "isDefault" to isDefault
+    )
 }

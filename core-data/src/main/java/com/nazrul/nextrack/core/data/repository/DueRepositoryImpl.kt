@@ -7,12 +7,14 @@ import com.nazrul.nextrack.core.domain.model.Due
 import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.domain.model.DuePayment
 import com.nazrul.nextrack.core.domain.repository.DueRepository
+import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class DueRepositoryImpl @Inject constructor(
-    private val dao: DueDao
+    private val dao: DueDao,
+    private val syncTrigger: SyncTrigger
 ) : DueRepository {
     override fun getAllDues(): Flow<List<Due>> {
         return dao.getAllDuesWithPayments().map { list -> list.map { it.toModel() } }
@@ -28,18 +30,31 @@ class DueRepositoryImpl @Inject constructor(
 
     override suspend fun insertDue(due: Due) {
         dao.insertDue(due.toEntity())
+        syncTrigger.onDataChanged("dues", due.id.toString(), mapOf(
+            "id" to due.id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
+            "totalAmount" to due.totalAmount, "dueDate" to due.dueDate, "status" to due.status, "notes" to due.notes
+        ))
     }
 
     override suspend fun updateDue(due: Due) {
         dao.updateDue(due.toEntity())
+        syncTrigger.onDataChanged("dues", due.id.toString(), mapOf(
+            "id" to due.id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
+            "totalAmount" to due.totalAmount, "dueDate" to due.dueDate, "status" to due.status, "notes" to due.notes
+        ))
     }
 
     override suspend fun deleteDue(due: Due) {
         dao.deleteDue(due.toEntity())
+        syncTrigger.onDataDeleted("dues", due.id.toString())
     }
 
     override suspend fun recordPayment(payment: DuePayment) {
         dao.insertDuePayment(payment.toEntity())
+        syncTrigger.onDataChanged("due_payments", payment.id.toString(), mapOf(
+            "id" to payment.id, "dueId" to payment.dueId, "walletId" to payment.walletId,
+            "amount" to payment.amount, "paidAt" to payment.paidAt, "note" to payment.note
+        ))
     }
 
     override fun getPaymentsForDue(dueId: Long): Flow<List<DuePayment>> {
@@ -48,14 +63,23 @@ class DueRepositoryImpl @Inject constructor(
 
     override suspend fun insertDueItem(item: DueItem) {
         dao.insertDueItem(item.toEntity())
+        syncTrigger.onDataChanged("due_items", item.id.toString(), mapOf(
+            "id" to item.id, "dueId" to item.dueId, "name" to item.name,
+            "quantity" to item.quantity, "unitPrice" to item.unitPrice, "addedAt" to item.addedAt, "isPaid" to item.isPaid
+        ))
     }
 
     override suspend fun updateDueItem(item: DueItem) {
         dao.updateDueItem(item.toEntity())
+        syncTrigger.onDataChanged("due_items", item.id.toString(), mapOf(
+            "id" to item.id, "dueId" to item.dueId, "name" to item.name,
+            "quantity" to item.quantity, "unitPrice" to item.unitPrice, "addedAt" to item.addedAt, "isPaid" to item.isPaid
+        ))
     }
 
     override suspend fun deleteDueItem(item: DueItem) {
         dao.deleteDueItem(item.toEntity())
+        syncTrigger.onDataDeleted("due_items", item.id.toString())
     }
 
     override fun getItemsForDue(dueId: Long): Flow<List<DueItem>> {

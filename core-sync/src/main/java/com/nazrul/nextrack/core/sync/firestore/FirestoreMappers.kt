@@ -193,3 +193,31 @@ fun DocumentSnapshot.toGoalEntity() = GoalEntity(
     isCompleted = getBoolean("isCompleted") ?: false,
     color = getLong("color")?.toInt() ?: 0xFF00E676.toInt()
 )
+
+// --- Notification ---
+
+fun NotificationEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "title" to title, "content" to content,
+    "type" to type, "timestamp" to timestamp, "isRead" to isRead
+)
+
+fun DocumentSnapshot.toNotificationEntity() = NotificationEntity(
+    id = getLong("id") ?: 0L,
+    title = getString("title") ?: "",
+    content = getString("content") ?: "",
+    type = getString("type") ?: "",
+    timestamp = getLong("timestamp") ?: 0L,
+    isRead = getBoolean("isRead") ?: false
+)
+
+// --- Analytics ---
+
+fun AnalyticsEntity.toMap(): Map<String, Any?> = mapOf(
+    "key" to key, "value" to value, "lastUpdated" to lastUpdated
+)
+
+fun DocumentSnapshot.toAnalyticsEntity() = AnalyticsEntity(
+    key = getString("key") ?: id,
+    value = getString("value") ?: "",
+    lastUpdated = getLong("lastUpdated") ?: 0L
+)

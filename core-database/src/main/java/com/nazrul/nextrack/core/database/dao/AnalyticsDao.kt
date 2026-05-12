@@ -9,6 +9,9 @@ interface AnalyticsDao {
     @Query("SELECT * FROM analytics_cache WHERE `key` = :key")
     fun getAnalytics(key: String): Flow<AnalyticsEntity?>
 
+    @Query("SELECT * FROM analytics_cache")
+    fun getAllAnalytics(): Flow<List<AnalyticsEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAnalytics(analytics: AnalyticsEntity)
 }

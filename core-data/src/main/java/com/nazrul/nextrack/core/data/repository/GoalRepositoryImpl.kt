@@ -9,6 +9,7 @@ import com.nazrul.nextrack.core.database.entity.TransactionEntity
 import com.nazrul.nextrack.core.domain.model.Goal
 import com.nazrul.nextrack.core.domain.repository.GoalRepository
 import com.nazrul.nextrack.core.domain.service.AutomationService
+import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -18,7 +19,8 @@ class GoalRepositoryImpl @Inject constructor(
     private val goalDao: GoalDao,
     private val transactionDao: TransactionDao,
     private val walletDao: WalletDao,
-    private val automationService: Provider<AutomationService>
+    private val automationService: Provider<AutomationService>,
+    private val syncTrigger: SyncTrigger
 ) : GoalRepository {
 
     override fun getAllGoals(): Flow<List<Goal>> {
@@ -32,15 +34,19 @@ class GoalRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertGoal(goal: Goal): Long {
-        return goalDao.insertGoal(goal.toEntity())
+        val id = goalDao.insertGoal(goal.toEntity())
+        syncTrigger.onDataChanged("goals", id.toString(), goal.copy(id = id).toSyncMap())
+        return id
     }
 
     override suspend fun updateGoal(goal: Goal) {
         goalDao.updateGoal(goal.toEntity())
+        syncTrigger.onDataChanged("goals", goal.id.toString(), goal.toSyncMap())
     }
 
     override suspend fun deleteGoal(goal: Goal) {
         goalDao.deleteGoal(goal.toEntity())
+        syncTrigger.onDataDeleted("goals", goal.id.toString())
     }
 
     override suspend fun addGoalContribution(goalId: Long, amount: Double, walletId: Long) {
@@ -49,10 +55,9 @@ class GoalRepositoryImpl @Inject constructor(
         val newAmount = currentGoal.currentAmount + amount
         val isNowCompleted = newAmount >= currentGoal.targetAmount
         
-        goalDao.updateGoal(currentGoal.copy(
-            currentAmount = newAmount,
-            isCompleted = isNowCompleted
-        ))
+        val updatedGoal = currentGoal.copy(currentAmount = newAmount, isCompleted = isNowCompleted)
+        goalDao.updateGoal(updatedGoal)
+        syncTrigger.onDataChanged("goals", goalId.toString(), updatedGoal.toExternalModel().toSyncMap())
 
         // 2. Create a transaction for history
         val transaction = TransactionEntity(
@@ -68,7 +73,12 @@ class GoalRepositoryImpl @Inject constructor(
         // 3. Update Wallet Balance
         val wallet = walletDao.getWalletById(walletId)
         wallet?.let {
-            walletDao.updateWallet(it.copy(balance = it.balance - amount))
+            val updated = it.copy(balance = it.balance - amount)
+            walletDao.updateWallet(updated)
+            syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
+                "id" to it.id, "name" to it.name, "type" to it.type,
+                "accountNumber" to it.accountNumber, "balance" to updated.balance, "isDefault" to it.isDefault
+            ))
         }
 
         // 4. Trigger Automation Event
@@ -77,4 +87,10 @@ class GoalRepositoryImpl @Inject constructor(
             else 0f
         automationService.get().onGoalProgressUpdated(currentGoal.title, progress)
     }
+
+    private fun Goal.toSyncMap(): Map<String, Any?> = mapOf(
+        "id" to id, "title" to title, "targetAmount" to targetAmount,
+        "currentAmount" to currentAmount, "deadline" to deadline,
+        "createdAt" to createdAt, "isCompleted" to isCompleted, "color" to color
+    )
 }
