@@ -67,7 +67,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.transactionDao().insertTransaction(doc.toTransactionEntity())
+                    try { database.transactionDao().insertTransaction(doc.toTransactionEntity()) }
+                    catch (_: Exception) { /* FK parent may not exist yet */ }
                 }
             }
         }
@@ -94,7 +95,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.dueDao().insertDueItem(doc.toDueItemEntity())
+                    try { database.dueDao().insertDueItem(doc.toDueItemEntity()) }
+                    catch (_: Exception) { /* FK parent may not exist yet */ }
                 }
             }
         }
@@ -103,7 +105,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.dueDao().insertDuePayment(doc.toDuePaymentEntity())
+                    try { database.dueDao().insertDuePayment(doc.toDuePaymentEntity()) }
+                    catch (_: Exception) { /* FK parent may not exist yet */ }
                 }
             }
         }
@@ -375,7 +378,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     private suspend fun downloadTransactions() {
         val docs = userCollection(FirestoreConstants.TRANSACTIONS).get().await()
         docs.forEach { doc ->
-            database.transactionDao().insertTransaction(doc.toTransactionEntity())
+            try { database.transactionDao().insertTransaction(doc.toTransactionEntity()) }
+            catch (_: Exception) { /* FK parent may not exist */ }
         }
     }
 
@@ -389,14 +393,16 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     private suspend fun downloadDueItems() {
         val docs = userCollection(FirestoreConstants.DUE_ITEMS).get().await()
         docs.forEach { doc ->
-            database.dueDao().insertDueItem(doc.toDueItemEntity())
+            try { database.dueDao().insertDueItem(doc.toDueItemEntity()) }
+            catch (_: Exception) { /* FK parent may not exist */ }
         }
     }
 
     private suspend fun downloadDuePayments() {
         val docs = userCollection(FirestoreConstants.DUE_PAYMENTS).get().await()
         docs.forEach { doc ->
-            database.dueDao().insertDuePayment(doc.toDuePaymentEntity())
+            try { database.dueDao().insertDuePayment(doc.toDuePaymentEntity()) }
+            catch (_: Exception) { /* FK parent may not exist */ }
         }
     }
 
