@@ -7,10 +7,21 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.automation.AutoWorkScheduler
+import com.nazrul.nextrack.core.domain.model.AuthState
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
+import com.nazrul.nextrack.features.auth.AuthScreen
+import com.nazrul.nextrack.features.auth.AuthViewModel
 import com.nazrul.nextrack.ui.NexTrackAppShell
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -25,7 +36,22 @@ class MainActivity : ComponentActivity() {
         requestPermissions()
         autoWorkScheduler.initializeAll()
         enableEdgeToEdge()
-        setContent { NexTrackTheme { NexTrackAppShell() } }
+        setContent {
+            NexTrackTheme {
+                val authViewModel: AuthViewModel = hiltViewModel()
+                val authState by authViewModel.authState.collectAsState()
+
+                when (authState) {
+                    is AuthState.Loading -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                    is AuthState.Unauthenticated -> AuthScreen(viewModel = authViewModel)
+                    is AuthState.Authenticated -> NexTrackAppShell()
+                }
+            }
+        }
     }
 
     private fun requestPermissions() {
