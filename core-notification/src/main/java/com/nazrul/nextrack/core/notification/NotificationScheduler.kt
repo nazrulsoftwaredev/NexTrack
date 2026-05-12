@@ -2,6 +2,7 @@ package com.nazrul.nextrack.core.notification
 
 import android.content.Context
 import androidx.work.*
+import com.nazrul.nextrack.core.notification.worker.DataArchivalWorker
 import com.nazrul.nextrack.core.notification.worker.SmartNotificationWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Calendar
@@ -15,17 +16,12 @@ class NotificationScheduler @Inject constructor(
 ) {
     private val workManager = WorkManager.getInstance(context)
 
-    /**
-     * Schedule all smart notifications:
-     * - Daily summary at 9 PM
-     * - Overdue/approaching due checks twice daily
-     */
     fun scheduleAll() {
         scheduleDailySmartCheck()
+        scheduleDataArchival()
     }
 
     private fun scheduleDailySmartCheck() {
-        // Calculate delay to next 9 PM
         val now = Calendar.getInstance()
         val target = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 21)
@@ -41,12 +37,30 @@ class NotificationScheduler @Inject constructor(
             .setConstraints(
                 Constraints.Builder()
                     .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                    .setRequiresBatteryNotLow(true)
                     .build()
             ).build()
 
         workManager.enqueueUniquePeriodicWork(
             "smart_notifications",
             ExistingPeriodicWorkPolicy.UPDATE,
+            workRequest
+        )
+    }
+
+    private fun scheduleDataArchival() {
+        val workRequest = PeriodicWorkRequestBuilder<DataArchivalWorker>(
+            7, TimeUnit.DAYS
+        ).setConstraints(
+            Constraints.Builder()
+                .setRequiresBatteryNotLow(true)
+                .setRequiresStorageNotLow(true)
+                .build()
+        ).build()
+
+        workManager.enqueueUniquePeriodicWork(
+            "data_archival",
+            ExistingPeriodicWorkPolicy.KEEP,
             workRequest
         )
     }

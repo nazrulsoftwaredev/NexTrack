@@ -7,12 +7,55 @@ import javax.inject.Singleton
 class BankSmsParser @Inject constructor(
     private val config: BankSmsConfig
 ) {
+    companion object {
+        private val AMOUNT_PATTERNS = listOf(
+            Regex("(?i)(?:BDT|Tk)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"),
+            Regex("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:BDT|Tk)")
+        )
+        private val TXN_ID_PATTERNS = listOf(
+            Regex("(?i)\\bTrxID[:\\s]*([A-Za-z0-9-]+)"),
+            Regex("(?i)\\bTxnId[:\\s]*([A-Za-z0-9-]+)")
+        )
+        private val ACCOUNT_PATTERNS = listOf(
+            Regex("(?i)\\bA/C(?:\\s*#|\\s*No\\.?|\\s*number)?\\s*[:#]?\\s*([0-9*]{4,})"),
+            Regex("(?i)\\b(?:account(?:\\s*no\\.?|\\s*number)?|a/c)\\s*(?:is|:)?\\s*([0-9*]{4,})"),
+            Regex("(?i)\\bwallet\\s*[:#]?\\s*([0-9*]{4,})"),
+            Regex("(?i)\\bbkash wallet\\s*[:#]?\\s*([0-9*]{4,})"),
+            Regex("(?i)\\bto\\s+(?:your\\s+)?(?:bbl\\s+)?A/C:\\s*([0-9*]{4,})"),
+            Regex("(?i)\\bfrom\\s+(?:your\\s+)?(?:bbl\\s+)?A/C:\\s*([0-9*]{4,})")
+        )
+        private val CARD_PATTERN = Regex("(?i)card#\\*{0,3}(\\d{4})")
+        private val WHITESPACE_REGEX = Regex("\\s+")
+        private val SENDER_NORMALIZE_REGEX = Regex("[^A-Za-z0-9]")
+
+        // OTP/verification patterns
+        private val OTP_KEYWORDS = listOf(
+            "verification code", "otp", "security code", "pin reset code",
+            "re-activation code", "binding", "do not share", "never share",
+            "will expire in", "expiry:"
+        )
+        // Promo/spam patterns (Bengali + English)
+        private val PROMO_KEYWORDS = listOf(
+            "ছাড়", "ডিসকাউন্ট", "ক্যাশব্যাক", "ফ্রি", "ইন্সট্যান্ট লোন",
+            "ব্যালেন্স কম", "ব্যালেন্স রাখুন", "tinyurl.com", "bit.ly",
+            "eid mubarak", "will be unavailable", "password will expire",
+            "password has been changed", "has been registered", "has been closed",
+            "service request", "ticket no", "চেকবই"
+        )
+        // Non-transaction informational patterns
+        private val INFO_KEYWORDS = listOf(
+            "will be deducted", "will be automatically deducted",
+            "if already repaid", "please ignore",
+            "welcome to", "your account no is"
+        )
+
+        private val BKASH_SENDERS = setOf("BKASH", "16247")
+    }
     fun hasAllowedSenders(): Boolean = config.hasAllowedSenders()
 
     fun parse(message: SmsMessage): ParsedBankTransaction? {
-        if (!isBankSms(message)) {
-            return null
-        }
+        if (!isBankSms(message)) return null
+        if (isOtpOrPromo(message.body)) return null
 
         val amount = parseAmount(message.body) ?: return null
         val type = parseType(message.body) ?: return null
@@ -26,8 +69,24 @@ class BankSmsParser @Inject constructor(
             category = com.nazrul.nextrack.core.automation.AutomationManager.autoCategorize(message.body),
             note = buildNote(message),
             transactionId = transactionId,
-            accountNumbers = accountNumbers
+            accountNumbers = accountNumbers,
+            sender = message.address
         )
+    }
+
+    fun isOtpOrPromo(body: String): Boolean {
+        val lower = body.lowercase()
+        if (OTP_KEYWORDS.any { lower.contains(it) }) return true
+        if (PROMO_KEYWORDS.any { lower.contains(it) }) return true
+        if (INFO_KEYWORDS.any { lower.contains(it) }) return true
+        // Pure Bengali text with no transaction signals
+        if (!hasTransactionSignals(lower) && body.any { it.code in 0x0980..0x09FF }) return true
+        return false
+    }
+
+    fun isBkashSender(sender: String): Boolean {
+        val normalized = normalizeSender(sender)
+        return BKASH_SENDERS.any { normalized.contains(it) }
     }
 
     fun isBankSms(message: SmsMessage): Boolean {
@@ -46,18 +105,13 @@ class BankSmsParser @Inject constructor(
     }
 
     private fun buildNote(message: SmsMessage): String {
-        val trimmedBody = message.body.replace(Regex("\\s+"), " ").trim()
+        val trimmedBody = message.body.replace(WHITESPACE_REGEX, " ").trim()
         val snippet = if (trimmedBody.length > 140) trimmedBody.substring(0, 140) else trimmedBody
         return "From ${message.address}: $snippet"
     }
 
     private fun parseAmount(text: String): Double? {
-        val patterns = listOf(
-            Regex("(?i)(?:BDT|Tk)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"),
-            Regex("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:BDT|Tk)")
-        )
-
-        for (pattern in patterns) {
+        for (pattern in AMOUNT_PATTERNS) {
             val match = pattern.find(text) ?: continue
             val raw = match.groupValues[1]
             val normalized = raw.replace(",", "")
@@ -94,34 +148,25 @@ class BankSmsParser @Inject constructor(
     }
 
     private fun parseTransactionId(text: String): String? {
-        val patterns = listOf(
-            Regex("(?i)\\bTrxID[:\\s]*([A-Za-z0-9-]+)"),
-            Regex("(?i)\\bTxnId[:\\s]*([A-Za-z0-9-]+)")
-        )
-
-        return patterns.asSequence()
+        return TXN_ID_PATTERNS.asSequence()
             .mapNotNull { pattern -> pattern.find(text)?.groupValues?.getOrNull(1)?.trim() }
             .firstOrNull { it.isNotBlank() }
     }
 
     private fun parseAccountNumbers(text: String): Set<String> {
-        val patterns = listOf(
-            Regex("(?i)\\bA/C(?:\\s*#|\\s*No\\.?|\\s*number)?\\s*[:#]?\\s*([0-9*]{4,})"),
-            Regex("(?i)\\b(?:account(?:\\s*no\\.?|\\s*number)?|a/c)\\s*(?:is|:)?\\s*([0-9*]{4,})"),
-            Regex("(?i)\\bwallet\\s*[:#]?\\s*([0-9*]{4,})"),
-            Regex("(?i)\\bbkash wallet\\s*[:#]?\\s*([0-9*]{4,})"),
-            Regex("(?i)\\bto\\s+(?:your\\s+)?(?:bbl\\s+)?A/C:\\s*([0-9*]{4,})"),
-            Regex("(?i)\\bfrom\\s+(?:your\\s+)?(?:bbl\\s+)?A/C:\\s*([0-9*]{4,})")
-        )
-
         val matches = linkedSetOf<String>()
-        for (pattern in patterns) {
+        for (pattern in ACCOUNT_PATTERNS) {
             pattern.findAll(text).forEach { match ->
                 val candidate = match.groupValues.getOrNull(1)?.trim().orEmpty()
                 if (candidate.isNotBlank()) {
                     matches.add(candidate)
                 }
             }
+        }
+        // Also extract card last 4 digits (e.g., card#***3390)
+        CARD_PATTERN.findAll(text).forEach { match ->
+            val cardLast4 = match.groupValues.getOrNull(1)?.trim().orEmpty()
+            if (cardLast4.isNotBlank()) matches.add(cardLast4)
         }
         return matches
     }
@@ -136,7 +181,7 @@ class BankSmsParser @Inject constructor(
     }
 
     private fun normalizeSender(value: String): String {
-        return value.replace(Regex("[^A-Za-z0-9]"), "").uppercase()
+        return value.replace(SENDER_NORMALIZE_REGEX, "").uppercase()
     }
 }
 
@@ -147,6 +192,7 @@ data class ParsedBankTransaction(
     val category: String,
     val note: String,
     val transactionId: String? = null,
-    val accountNumbers: Set<String> = emptySet()
+    val accountNumbers: Set<String> = emptySet(),
+    val sender: String = ""
 )
 

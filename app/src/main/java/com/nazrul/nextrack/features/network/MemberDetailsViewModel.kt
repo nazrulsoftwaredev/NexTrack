@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.Due
 import com.nazrul.nextrack.core.domain.model.DueType
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
-import com.nazrul.nextrack.core.domain.usecase.due.GetDuesUseCase
+import com.nazrul.nextrack.core.domain.repository.DueRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntityByIdUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -28,7 +28,7 @@ sealed interface MemberDetailsUiState {
 class MemberDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase,
-    private val getDuesUseCase: GetDuesUseCase
+    private val dueRepository: DueRepository
 ) : ViewModel() {
 
     private val memberId: Long = checkNotNull(savedStateHandle["memberId"])
@@ -44,12 +44,11 @@ class MemberDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 flow { emit(getNetworkEntityByIdUseCase(memberId)) },
-                getDuesUseCase()
-            ) { entity, allDues ->
+                dueRepository.getDuesByClient(memberId)
+            ) { entity, memberDues ->
                 if (entity == null) {
                     MemberDetailsUiState.Error("Member not found")
                 } else {
-                    val memberDues = allDues.filter { it.networkEntityId == entity.id }
                     val totalReceivable = memberDues
                         .filter { it.type == DueType.Receivable }
                         .sumOf { it.remainingAmount }

@@ -24,6 +24,7 @@ fun DashboardScreen(
     onNavigateToGoals: () -> Unit = {},
     onNavigateToGoalDetails: (Long) -> Unit = {},
     onNavigateToAddTransaction: (String) -> Unit = {},
+    onNavigateToTransfer: () -> Unit = {},
     onNavigateToAddDue: () -> Unit = {},
     onNavigateToAddWallet: () -> Unit = {},
     onProfileClick: () -> Unit = {},
@@ -86,7 +87,7 @@ fun DashboardScreen(
                                 "expense" -> onNavigateToAddTransaction("Expense")
                                 "work" -> onNavigateToAddWork(System.currentTimeMillis())
                                 "due" -> onNavigateToAddDue()
-                                "transfer" -> onNavigateToAddTransaction("Transfer")
+                                "transfer" -> onNavigateToTransfer()
                                 "wallet" -> onNavigateToAddWallet()
                                 "goal" -> onNavigateToGoals()
                             }

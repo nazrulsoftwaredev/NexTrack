@@ -1,8 +1,11 @@
 package com.nazrul.nextrack.core.data.repository
 
+import androidx.paging.PagingSource
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.TransactionDao
+import com.nazrul.nextrack.core.domain.model.DashboardSummary
+import com.nazrul.nextrack.core.domain.model.IncomePoint
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import kotlinx.coroutines.flow.Flow
@@ -16,12 +19,104 @@ class TransactionRepositoryImpl @Inject constructor(
         return dao.getAllTransactions().map { list -> list.map { it.toModel() } }
     }
 
-    override fun getTransactionsByWallet(walletId: Long): Flow<List<Transaction>> {
-        return dao.getTransactionsByWallet(walletId).map { list -> list.map { it.toModel() } }
+    override fun getAllTransactionsPaged(): PagingSource<Int, Transaction> {
+        return object : PagingSource<Int, Transaction>() {
+            private val delegate = dao.getAllTransactionsPaged()
+
+            override fun getRefreshKey(state: androidx.paging.PagingState<Int, Transaction>): Int? =
+                null
+
+            override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Transaction> {
+                return try {
+                    when (val result = delegate.load(params)) {
+                        is LoadResult.Page -> LoadResult.Page(
+                            data = result.data.map { it.toModel() },
+                            prevKey = result.prevKey,
+                            nextKey = result.nextKey
+                        )
+
+                        is LoadResult.Error -> LoadResult.Error(result.throwable)
+                        is LoadResult.Invalid -> LoadResult.Invalid()
+                    }
+                } catch (e: Exception) {
+                    LoadResult.Error(e)
+                }
+            }
+        }
+    }
+
+    override fun getRecentTransactions(limit: Int): Flow<List<Transaction>> {
+        return dao.getRecentTransactions(limit).map { list -> list.map { it.toModel() } }
+    }
+
+    override fun getTransactionsByWallet(walletId: Long, limit: Int?): Flow<List<Transaction>> {
+        val source = if (limit != null) {
+            dao.getRecentTransactionsByWallet(walletId, limit)
+        } else {
+            // Need a non-limited version or use a very large limit if we want to keep it simple
+            dao.getRecentTransactionsByWallet(walletId, Int.MAX_VALUE)
+        }
+        return source.map { list -> list.map { it.toModel() } }
+    }
+
+    override fun getTransactionsFilteredPaged(
+        query: String?,
+        categories: List<String>?,
+        types: List<String>?,
+        walletIds: List<Long>?,
+        startDate: Long?,
+        endDate: Long?,
+        minAmount: Double?,
+        maxAmount: Double?,
+        sortBy: String,
+        sortOrder: String
+    ): PagingSource<Int, Transaction> {
+        return object : PagingSource<Int, Transaction>() {
+            private val delegate = dao.getTransactionsFilteredPaged(
+                query = query,
+                categories = categories,
+                types = types,
+                walletIds = walletIds,
+                startDate = startDate,
+                endDate = endDate,
+                minAmount = minAmount,
+                maxAmount = maxAmount,
+                sortBy = sortBy,
+                sortOrder = sortOrder
+            )
+
+            override fun getRefreshKey(state: androidx.paging.PagingState<Int, Transaction>): Int? =
+                null
+
+            override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Transaction> {
+                return try {
+                    when (val result = delegate.load(params)) {
+                        is LoadResult.Page -> LoadResult.Page(
+                            data = result.data.map { it.toModel() },
+                            prevKey = result.prevKey,
+                            nextKey = result.nextKey
+                        )
+
+                        is LoadResult.Error -> LoadResult.Error(result.throwable)
+                        is LoadResult.Invalid -> LoadResult.Invalid()
+                    }
+                } catch (e: Exception) {
+                    LoadResult.Error(e)
+                }
+            }
+        }
     }
 
     override suspend fun insertTransaction(transaction: Transaction) {
         dao.insertTransaction(transaction.toEntity())
+    }
+
+    override suspend fun insertTransactions(transactions: List<Transaction>) {
+        dao.insertTransactions(transactions.map { it.toEntity() })
+    }
+
+    override suspend fun insertTransactionWithBalanceUpdate(transaction: Transaction) {
+        dao.insertTransactionWithBalanceUpdate(transaction.toEntity())
     }
 
     override suspend fun updateTransaction(transaction: Transaction) {
@@ -36,7 +131,81 @@ class TransactionRepositoryImpl @Inject constructor(
         return dao.existsByTransactionId(txnId)
     }
 
-    override suspend fun existsByFingerprint(walletId: Long, amount: Double, dateStart: Long, dateEnd: Long, type: String): Boolean {
+    override suspend fun existsByFingerprint(
+        walletId: Long,
+        amount: Double,
+        dateStart: Long,
+        dateEnd: Long,
+        type: String
+    ): Boolean {
         return dao.existsByFingerprint(walletId, amount, dateStart, dateEnd, type)
+    }
+
+    override suspend fun executeTransfer(
+        fromWalletId: Long, toWalletId: Long, amount: Double, fee: Double, note: String, date: Long
+    ) {
+        dao.executeTransfer(fromWalletId, toWalletId, amount, fee, note, date)
+    }
+
+    override fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummary> {
+        return dao.getDashboardSummary(start, end).map {
+            DashboardSummary(income = it.income, expense = it.expense)
+        }
+    }
+
+    override fun getIncomeTrendByDay(start: Long, end: Long): Flow<List<IncomePoint>> {
+        return dao.getIncomeTrendByDay(start, end).map { list ->
+            list.map { IncomePoint(label = it.label, amount = it.amount, date = it.date) }
+        }
+    }
+
+    override fun getMonthlySummaries(walletId: Long): Flow<List<com.nazrul.nextrack.core.domain.model.MonthlySummary>> {
+        return dao.getMonthlySummaries(walletId).map { list ->
+            list.map {
+                com.nazrul.nextrack.core.domain.model.MonthlySummary(
+                    monthYear = it.monthYear, count = it.count, netAmount = it.netAmount
+                )
+            }
+        }
+    }
+
+    override fun getWalletAnalytics(
+        walletId: Long,
+        startDate: Long?,
+        endDate: Long?
+    ): Flow<com.nazrul.nextrack.core.domain.model.WalletAnalytics> {
+        return dao.getWalletAnalytics(walletId, startDate, endDate).map { result ->
+            com.nazrul.nextrack.core.domain.model.WalletAnalytics(
+                totalIncome = result.totalIncome ?: 0.0,
+                totalExpense = result.totalExpense ?: 0.0,
+                netFlow = (result.totalIncome ?: 0.0) - (result.totalExpense ?: 0.0),
+                transactionCount = result.transactionCount,
+                highestExpense = result.highestExpense ?: 0.0,
+                avgDailySpending = if (startDate != null && endDate != null) {
+                    val days = ((endDate - startDate) / (1000 * 60 * 60 * 24)).coerceAtLeast(1)
+                    (result.totalExpense ?: 0.0) / days
+                } else 0.0
+            )
+        }
+    }
+
+    override fun getDailyTrend(start: Long, end: Long): Flow<List<com.nazrul.nextrack.core.domain.model.TrendPoint>> {
+        return dao.getDailyTrend(start, end).map { list ->
+            list.map { com.nazrul.nextrack.core.domain.model.TrendPoint(label = it.label, income = it.income, expense = it.expense, date = it.date) }
+        }
+    }
+
+    override fun getCategoryAnalytics(start: Long, end: Long): Flow<List<com.nazrul.nextrack.core.domain.model.CategoryAnalytics>> {
+        return dao.getCategoryAnalytics(start, end).map { results ->
+            val totalAll = results.sumOf { it.total }
+            results.map {
+                com.nazrul.nextrack.core.domain.model.CategoryAnalytics(
+                    category = it.category,
+                    count = it.count,
+                    total = it.total,
+                    percentage = if (totalAll > 0) (it.total / totalAll).toFloat() else 0f
+                )
+            }
+        }
     }
 }

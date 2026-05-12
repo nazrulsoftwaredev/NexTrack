@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import timber.log.Timber
@@ -30,16 +30,14 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
 
             Timber.d("SmsBroadcastReceiver: Financial SMS detected from $sender")
 
-            // Enqueue immediate one-time import work
-            val workRequest = OneTimeWorkRequestBuilder<SmsImportWorker>()
-                .setInputData(
-                    Data.Builder()
-                        .putString("trigger", "broadcast")
-                        .build()
-                )
-                .build()
+            // Enqueue immediate one-time import work (coalesced)
+            val workRequest = OneTimeWorkRequestBuilder<SmsImportWorker>().build()
 
-            WorkManager.getInstance(context).enqueue(workRequest)
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "sms_broadcast_import",
+                ExistingWorkPolicy.KEEP,
+                workRequest
+            )
             // Only need to trigger once per batch
             break
         }

@@ -1,16 +1,20 @@
 package com.nazrul.nextrack.core.domain.usecase.transaction
 
+import com.nazrul.nextrack.core.common.result.NexResult
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
+import com.nazrul.nextrack.core.domain.service.AutomationService
 import com.nazrul.nextrack.core.domain.usecase.timeline.AddTimelineEntryUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import javax.inject.Provider
 
 class AddTransactionUseCaseTest {
 
@@ -18,81 +22,52 @@ class AddTransactionUseCaseTest {
     private val transactionRepository: TransactionRepository = mockk()
     private val walletRepository: WalletRepository = mockk()
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase = mockk()
+    private val automationService: AutomationService = mockk()
+    private val automationServiceProvider: Provider<AutomationService> = mockk()
 
     @Before
     fun setUp() {
-        useCase = AddTransactionUseCase(transactionRepository, walletRepository, addTimelineEntryUseCase)
+        coEvery { automationServiceProvider.get() } returns automationService
+        coEvery { automationService.onTransactionCreated(any(), any()) } returns Unit
+        useCase = AddTransactionUseCase(
+            transactionRepository,
+            walletRepository,
+            addTimelineEntryUseCase,
+            automationServiceProvider
+        )
     }
 
     @Test
-    fun `invoke should insert transaction, update wallet and add timeline entry for income`() = runTest {
+    fun `invoke should use atomic repository method and return success`() = runTest {
         // Given
         val walletId = 1L
-        val initialBalance = 1000.0
-        val incomeAmount = 500.0
-        val wallet = Wallet(id = walletId, name = "Cash", type = "Cash", balance = initialBalance)
+        val wallet = Wallet(id = walletId, name = "Cash", type = "Cash", balance = 1000.0)
         val transaction = Transaction(
             id = 0,
             walletId = walletId,
-            amount = incomeAmount,
+            amount = 500.0,
             type = "Income",
             category = "Freelance",
             date = 123456789L
         )
 
-        coEvery { transactionRepository.insertTransaction(any()) } returns Unit
+        coEvery { transactionRepository.insertTransactionWithBalanceUpdate(any()) } returns Unit
         coEvery { walletRepository.getWalletById(walletId) } returns wallet
-        coEvery { walletRepository.updateWallet(any()) } returns Unit
         coEvery { addTimelineEntryUseCase(any(), any(), any(), any()) } returns Unit
 
         // When
-        useCase(transaction)
+        val result = useCase(transaction)
 
         // Then
-        coVerify { transactionRepository.insertTransaction(transaction) }
-        coVerify { walletRepository.updateWallet(wallet.copy(balance = initialBalance + incomeAmount)) }
+        assertTrue(result is NexResult.Success)
+        coVerify { transactionRepository.insertTransactionWithBalanceUpdate(transaction) }
         coVerify { 
             addTimelineEntryUseCase(
                 title = "Income: Freelance",
-                content = "Amount: ৳500.0",
+                content = "৳500.0",
                 type = "TRANSACTION"
             ) 
         }
-    }
-
-    @Test
-    fun `invoke should insert transaction, update wallet and add timeline entry for expense`() = runTest {
-        // Given
-        val walletId = 1L
-        val initialBalance = 1000.0
-        val expenseAmount = 200.0
-        val wallet = Wallet(id = walletId, name = "Cash", type = "Cash", balance = initialBalance)
-        val transaction = Transaction(
-            id = 0,
-            walletId = walletId,
-            amount = expenseAmount,
-            type = "Expense",
-            category = "Food",
-            date = 123456789L
-        )
-
-        coEvery { transactionRepository.insertTransaction(any()) } returns Unit
-        coEvery { walletRepository.getWalletById(walletId) } returns wallet
-        coEvery { walletRepository.updateWallet(any()) } returns Unit
-        coEvery { addTimelineEntryUseCase(any(), any(), any(), any()) } returns Unit
-
-        // When
-        useCase(transaction)
-
-        // Then
-        coVerify { transactionRepository.insertTransaction(transaction) }
-        coVerify { walletRepository.updateWallet(wallet.copy(balance = initialBalance - expenseAmount)) }
-        coVerify { 
-            addTimelineEntryUseCase(
-                title = "Expense: Food",
-                content = "Amount: ৳200.0",
-                type = "TRANSACTION"
-            ) 
-        }
+        coVerify { automationService.onTransactionCreated(500.0, "Income") }
     }
 }

@@ -13,7 +13,7 @@ import javax.inject.Singleton
 class SmsInboxReader @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    fun readInboxSince(lastDate: Long, lastId: Long): List<SmsMessage> {
+    fun readInboxSince(lastDate: Long, lastId: Long, limit: Int = 200): List<SmsMessage> {
         if (!hasReadPermission()) {
             return emptyList()
         }
@@ -27,7 +27,7 @@ class SmsInboxReader @Inject constructor(
 
         val selection = "${Telephony.Sms.DATE} >= ?"
         val selectionArgs = arrayOf(lastDate.toString())
-        val sortOrder = "${Telephony.Sms.DATE} ASC, ${Telephony.Sms._ID} ASC"
+        val sortOrder = "${Telephony.Sms.DATE} ASC, ${Telephony.Sms._ID} ASC LIMIT $limit"
         val messages = mutableListOf<SmsMessage>()
 
         context.contentResolver.query(

@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.paging.compose.collectAsLazyPagingItems
 import com.nazrul.nextrack.core.domain.model.TimelineEntry
 import com.nazrul.nextrack.core.ui.components.SkeletonLoader
 import com.nazrul.nextrack.core.ui.theme.*
@@ -39,18 +39,13 @@ fun TimelineScreen(
     onOpenDue: (Long) -> Unit = {},
     viewModel: TimelineViewModel = hiltViewModel()
 ) {
-    val entries by viewModel.filteredEntries.collectAsState()
+    val pagedEntries = viewModel.pagedEntries.collectAsLazyPagingItems()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
     val selectedDateRange by viewModel.selectedDateRange.collectAsState()
     val customDateMillis by viewModel.customDateMillis.collectAsState()
     val daysWithData by viewModel.daysWithData.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
 
     var showDatePicker by remember { mutableStateOf(false) }
-
-    val groupedEntries = remember(entries) {
-        entries.groupBy { it.timestamp.toDateGroup() }
-    }
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -79,23 +74,31 @@ fun TimelineScreen(
             )
         }
 
-        if (isLoading) {
+        if (pagedEntries.itemCount == 0 && pagedEntries.loadState.refresh is androidx.paging.LoadState.Loading) {
             TimelineSkeleton()
-        } else if (entries.isEmpty()) {
+        } else if (pagedEntries.itemCount == 0) {
             EmptyTimelineState()
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 100.dp)
             ) {
-                groupedEntries.forEach { (dateGroup, entriesInGroup) ->
-                    item(key = dateGroup) {
-                        DateGroupHeader(dateGroup)
+                var lastDateGroup: String? = null
+                for (index in 0 until pagedEntries.itemCount) {
+                    val entry = pagedEntries[index] ?: continue
+                    val dateGroup = entry.timestamp.toDateGroup()
+                    if (dateGroup != lastDateGroup) {
+                        lastDateGroup = dateGroup
+                        item(key = "header_$dateGroup") {
+                            DateGroupHeader(dateGroup)
+                        }
                     }
-                    itemsIndexed(entriesInGroup, key = { _, entry -> entry.id }) { index, entry ->
+                    item(key = "entry_${entry.id}") {
+                        val nextEntry = if (index + 1 < pagedEntries.itemCount) pagedEntries.peek(index + 1) else null
+                        val isLastInGroup = nextEntry == null || nextEntry.timestamp.toDateGroup() != dateGroup
                         ActivityRow(
                             entry = entry,
-                            isLastInGroup = index == entriesInGroup.size - 1,
+                            isLastInGroup = isLastInGroup,
                             onClick = {
                                 when (entry.type) {
                                     "WORK" -> entry.linkedId?.let { onOpenWorkLog(it) }
@@ -457,7 +460,7 @@ fun ActivityRow(
         }
         "WORK" -> Icons.Rounded.WorkOutline to Primary500
         "DUE" -> Icons.Rounded.AccessTime to Warning400
-        "TRANSFER_IN", "TRANSFER_OUT" -> Icons.Rounded.SwapHoriz to Primary500
+        "TRANSFER" -> Icons.Rounded.SwapHoriz to Primary500
         else -> Icons.Rounded.Circle to Neutral100.copy(alpha = 0.4f)
     }
 

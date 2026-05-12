@@ -28,6 +28,8 @@ class SmsImportScheduler @Inject constructor(
         ).setConstraints(
             Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                .setRequiresBatteryNotLow(true)
+                .setRequiresStorageNotLow(true)
                 .build()
         ).build()
 

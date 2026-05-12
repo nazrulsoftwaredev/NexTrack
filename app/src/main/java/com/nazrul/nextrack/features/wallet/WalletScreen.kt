@@ -1,197 +1,255 @@
 package com.nazrul.nextrack.features.wallet
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.TrendingDown
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Transaction
-import com.nazrul.nextrack.core.domain.model.Wallet
-import com.nazrul.nextrack.core.ui.components.*
+import com.nazrul.nextrack.core.ui.components.BalanceHeroCard
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.components.SectionHeader
-import com.nazrul.nextrack.features.dashboard.components.TransactionItem
 import com.nazrul.nextrack.features.dashboard.formatToBDT
-import kotlin.math.absoluteValue
+import com.nazrul.nextrack.features.wallet.components.PremiumWalletCard
+import com.nazrul.nextrack.features.wallet.components.WalletTransactionItem
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WalletScreen(onNavigateToAddWallet: () -> Unit = {}, viewModel: WalletViewModel = hiltViewModel()) {
-    val wallets by viewModel.wallets.collectAsState()
-    val recentTransactions by viewModel.recentTransactions.collectAsState()
-    val walletStats by viewModel.walletStats.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
+fun WalletScreen(
+    onNavigateToAddWallet: () -> Unit = {},
+    onNavigateToWalletDetail: (Long) -> Unit = {},
+    onNavigateToAllActivity: () -> Unit = {},
+    viewModel: WalletViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    var isBalanceVisible by remember { mutableStateOf(true) }
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
-    var walletToDelete by remember { mutableStateOf<Wallet?>(null) }
 
-    if (isLoading) {
-        WalletSkeleton(PaddingValues())
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+
+    // Breathing Ambient Background Light
+    val infiniteTransition = rememberInfiniteTransition(label = "ambient")
+    val ambientAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.04f, targetValue = 0.08f, animationSpec = infiniteRepeatable(
+            animation = tween(4000, easing = LinearEasing), repeatMode = RepeatMode.Reverse
+        ), label = "ambient_alpha"
+    )
+
+    Scaffold(
+        containerColor = colors.background
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = paddingValues.calculateBottomPadding())
+                .background(colors.background)
         ) {
-            item {
-                WalletPagerSection(wallets, { viewModel.selectWallet(it) }, { walletToDelete = it }, onNavigateToAddWallet)
+            // Ambient glow
+            Box(
+                modifier = Modifier.fillMaxSize().alpha(ambientAlpha).graphicsLayer {
+                    translationX = -300f; translationY = -200f
+                }
+            ) {
+                Spacer(modifier = Modifier.size(600.dp).graphicsLayer { alpha = 0.4f }.drawWithContent {
+                    drawContent()
+                    drawRect(brush = Brush.radialGradient(listOf(colors.primary, Color.Transparent)))
+                })
             }
-            if (wallets.isNotEmpty()) {
-                item { WalletStatsSection(walletStats) }
-                item { SectionHeader("Recent Transactions") }
-                if (recentTransactions.isEmpty()) {
-                    item { EmptyTransactionsState() }
-                } else {
-                    items(recentTransactions, key = { it.id }) { tx ->
-                        TransactionItem(tx) { selectedTransaction = tx }
+
+            if (uiState.isLoading) {
+                Box(Modifier.fillMaxSize()) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = colors.primary
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = spacing.massive),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
+                ) {
+                    item {
+                        // Top Analytics Card
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.xxl)
+                                .padding(top = spacing.screenPadding),
+                            shape = RoundedCornerShape(NexTheme.radius.xl),
+                            color = colors.background.copy(alpha = 0.42f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                        ) {
+                            Box(modifier = Modifier.background(Brush.radialGradient(
+                                colors = listOf(colors.primary.copy(alpha = 0.15f), Color.Transparent), radius = 800f
+                            ))) {
+                                BalanceHeroCard(
+                                    balance = uiState.totalBalance.formatToBDT(),
+                                    trend = "Net Portfolio Balance",
+                                    greeting = "Total Balance",
+                                    isVisible = isBalanceVisible,
+                                    onToggleVisibility = { isBalanceVisible = !isBalanceVisible },
+                                    contentPadding = PaddingValues(spacing.xxl)
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                            SectionHeader(title = "Your Wallets")
+
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = spacing.screenPadding),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.md)
+                            ) {
+                                items(uiState.wallets, key = { it.id }) { wallet ->
+                                    PremiumWalletCard(
+                                        wallet = wallet,
+                                        modifier = Modifier
+                                            .width(280.dp)
+                                            .clickable { onNavigateToWalletDetail(wallet.id) }
+                                    )
+                                }
+
+                                item {
+                                    AddWalletCard(
+                                        modifier = Modifier
+                                            .width(180.dp)
+                                            .height(170.dp)
+                                            .clickable { onNavigateToAddWallet() }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (uiState.recentTransactions.isNotEmpty()) {
+                        item {
+                            SectionHeader(
+                                title = "Recent Activities",
+                                action = "See All",
+                                onAction = onNavigateToAllActivity
+                            )
+                        }
+
+                        items(uiState.recentTransactions) { transaction ->
+                            WalletTransactionItem(
+                                transaction = transaction,
+                                onClick = { selectedTransaction = transaction }
+                            )
+                        }
+                    } else if (uiState.wallets.isEmpty()) {
+                        item {
+                            EmptyWalletsState(onAddClick = onNavigateToAddWallet)
+                        }
                     }
                 }
             }
         }
     }
 
-    selectedTransaction?.let { TransactionDetailModal(it) { selectedTransaction = null } }
-    walletToDelete?.let { w -> DeleteWalletDialog(w.name, { viewModel.deleteWallet(w); walletToDelete = null }, { walletToDelete = null }) }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun WalletPagerSection(
-    wallets: List<Wallet>,
-    onWalletSelected: (Wallet) -> Unit,
-    onDeleteRequested: (Wallet) -> Unit,
-    onAddWallet: () -> Unit
-) {
-    val pagerState = rememberPagerState(pageCount = { wallets.size + 1 })
-    val haptic = LocalHapticFeedback.current
-
-    LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage < wallets.size) onWalletSelected(wallets[pagerState.currentPage])
-    }
-
-    Column {
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(horizontal = 40.dp),
-            pageSpacing = 14.dp
-        ) { page ->
-            val mod = Modifier.graphicsLayer {
-                val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
-                alpha = lerp(0.7f, 1f, 1f - offset.coerceIn(0f, 1f))
-                scaleY = lerp(0.92f, 1f, 1f - offset.coerceIn(0f, 1f))
-                scaleX = lerp(0.95f, 1f, 1f - offset.coerceIn(0f, 1f))
-            }
-            
-            if (page < wallets.size) {
-                val wallet = wallets[page]
-                val brandColor = remember(wallet.name) { detectWalletBrand(wallet.name)?.color ?: Primary500 }
-                
-                WalletCard(
-                    name = wallet.name,
-                    type = wallet.type,
-                    balance = wallet.balance.formatToBDT(),
-                    brandColor = brandColor,
-                    accountNumber = wallet.accountNumber,
-                    isLarge = true,
-                    modifier = mod.combinedClickable(
-                        onClick = { /* Already handled by pager selection */ },
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onDeleteRequested(wallet)
-                        }
-                    )
-                )
-            } else {
-                AddWalletCard(mod, onAddWallet)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            repeat(wallets.size + 1) { i ->
-                val sel = pagerState.currentPage == i
-                val w by animateDpAsState(if (sel) 20.dp else 6.dp, label = "ind")
-                Box(Modifier.padding(horizontal = 3.dp).clip(CircleShape).background(if (sel) Primary500 else Neutral700).size(w, 5.dp))
-            }
-        }
+    selectedTransaction?.let { transaction ->
+        TransactionDetailModal(
+            transaction = transaction,
+            onDismiss = { selectedTransaction = null }
+        )
     }
 }
 
 @Composable
-fun AddWalletCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth().height(180.dp),
+fun AddWalletCard(modifier: Modifier = Modifier) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    
+    Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        colors = CardDefaults.cardColors(containerColor = Neutral850),
-        border = BorderStroke(1.dp, Primary500.copy(alpha = 0.3f)),
-        onClick = onClick
+        color = colors.surface.copy(alpha = 0.2f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.AddCircleOutline, null, tint = Primary400, modifier = Modifier.size(40.dp))
-                Spacer(Modifier.height(8.dp))
-                Text("Add Wallet", style = MaterialTheme.typography.titleSmall, color = Primary400, fontWeight = FontWeight.SemiBold)
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(24.dp)
+                )
             }
+            Spacer(modifier = Modifier.height(spacing.md))
+            Text(
+                text = "New Wallet",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.textPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
 
 @Composable
-fun WalletStatsSection(stats: WalletStats) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        AppStatCard(label = "Income", value = stats.totalIncome.formatToBDT(), modifier = Modifier.weight(1f), icon = Icons.AutoMirrored.Outlined.TrendingUp, valueColor = Success400)
-        AppStatCard(label = "Expense", value = stats.totalExpense.formatToBDT(), modifier = Modifier.weight(1f), icon = Icons.AutoMirrored.Outlined.TrendingDown, valueColor = Error400)
-    }
-}
-
-@Composable
-fun EmptyTransactionsState() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text("No transactions for this wallet", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
-    }
-}
-
-@Composable
-fun WalletSkeleton(padding: PaddingValues) {
-    Column(Modifier.padding(padding).padding(top = 16.dp)) {
-        SkeletonLoader(Modifier.fillMaxWidth().height(180.dp).padding(horizontal = 40.dp).clip(RoundedCornerShape(NexTheme.radius.xl)))
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.padding(horizontal = 20.dp)) {
-            SkeletonLoader(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(NexTheme.radius.md)))
-            Spacer(Modifier.width(12.dp))
-            SkeletonLoader(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(NexTheme.radius.md)))
+fun EmptyWalletsState(onAddClick: () -> Unit) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(spacing.huge),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing.lg)
+    ) {
+        Text(
+            text = "No wallets yet",
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textSecondary,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Create a wallet to start tracking your finances",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(spacing.sm))
+        Button(
+            onClick = onAddClick,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+            shape = RoundedCornerShape(NexTheme.radius.full)
+        ) {
+            Text("Create First Wallet", color = Color.White, fontWeight = FontWeight.Bold)
         }
     }
-}
-
-@Composable
-fun DeleteWalletDialog(walletName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Neutral850,
-        title = { Text("Delete Wallet", color = Neutral100) },
-        text = { Text("Delete '$walletName' and all its transactions? This cannot be undone.", color = Neutral300) },
-        confirmButton = { Button(onClick = onConfirm, colors = ButtonDefaults.buttonColors(containerColor = Error500)) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
 }

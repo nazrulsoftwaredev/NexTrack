@@ -32,7 +32,7 @@ class NotificationHelper @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    private val recentNotifications = mutableMapOf<String, Long>()
+    private val recentNotifications = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     companion object {
         const val CHANNEL_TRANSACTIONS = "nextrack_transactions"
@@ -167,7 +167,7 @@ class NotificationHelper @Inject constructor(
         if (lastTime != null && (now - lastTime) < DEDUP_WINDOW_MS) return true
         recentNotifications[key] = now
         // Cleanup old entries
-        recentNotifications.entries.removeAll { (now - it.value) > 60_000L }
+        recentNotifications.keys.removeAll { k -> (now - (recentNotifications[k] ?: 0L)) > 60_000L }
         return false
     }
 

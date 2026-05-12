@@ -2,6 +2,8 @@ package com.nazrul.nextrack.features.transfer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nazrul.nextrack.core.common.result.NexException
+import com.nazrul.nextrack.core.common.result.NexResult
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransferUseCase
 import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
@@ -38,14 +40,17 @@ class TransferViewModel @Inject constructor(
     fun transfer(fromId: Long, toId: Long, amount: Double, fee: Double, note: String) {
         viewModelScope.launch {
             when (val result = addTransferUseCase(fromId, toId, amount, fee, note)) {
-                is AddTransferUseCase.TransferResult.Success -> _events.emit(TransferUiEvent.Success)
-                is AddTransferUseCase.TransferResult.InsufficientFunds -> {
-                    _events.emit(
-                        TransferUiEvent.Error(
-                            "Insufficient balance. Available ৳${"%.2f".format(result.available)}, required ৳${"%.2f".format(result.required)}"
-                        )
-                    )
+                is NexResult.Success -> _events.emit(TransferUiEvent.Success)
+                is NexResult.Error -> {
+                    val message = when (val e = result.exception) {
+                        is NexException.InsufficientFundsException -> {
+                            "Insufficient balance. Available ৳${"%.2f".format(e.available)}, required ৳${"%.2f".format(e.required)}"
+                        }
+                        else -> e.message ?: "Transfer failed"
+                    }
+                    _events.emit(TransferUiEvent.Error(message))
                 }
+                is NexResult.Loading -> { /* Handle loading if needed */ }
             }
         }
     }

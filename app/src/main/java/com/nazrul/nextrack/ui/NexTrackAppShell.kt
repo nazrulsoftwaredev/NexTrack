@@ -45,6 +45,7 @@ import com.nazrul.nextrack.features.transaction.AddTransactionScreen
 import com.nazrul.nextrack.features.transfer.TransferScreen
 import com.nazrul.nextrack.features.wallet.AddWalletScreen
 import com.nazrul.nextrack.features.wallet.WalletScreen
+import com.nazrul.nextrack.features.wallet.detail.WalletDetailScreen
 import com.nazrul.nextrack.features.work.AddWorkScreen
 import com.nazrul.nextrack.features.work.WorkScreen
 import com.nazrul.nextrack.navigation.*
@@ -139,6 +140,7 @@ fun NexTrackAppShell() {
                             onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) },
                             onNavigateToGoalDetails = { id -> navController.navigate(Screen.GoalDetails.createRoute(id)) },
                             onNavigateToAddTransaction = { type -> navController.navigate(Screen.AddTransaction.createRoute(type)) },
+                            onNavigateToTransfer = { navController.navigate(Screen.Transfer.route) },
                             onNavigateToAddDue = { navController.navigate(Screen.AddDue.route) },
                             onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
                             onProfileClick = { activeModal = AppModal.ProfileHub }
@@ -171,7 +173,11 @@ fun NexTrackAppShell() {
                 composable(Screen.Wallets.route) {
                     Column(Modifier.fillMaxSize()) {
                         AppTopBar(title = "Wallets", subtitle = "Manage accounts", onProfileClick = { activeModal = AppModal.ProfileHub })
-                        WalletScreen(onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) })
+                        WalletScreen(
+                            onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
+                            onNavigateToWalletDetail = { id -> navController.navigate(Screen.WalletDetail.createRoute(id)) },
+                            onNavigateToAllActivity = { navController.navigate(Screen.Timeline.route) }
+                        )
                     }
                 }
                 composable(Screen.Work.route) {
@@ -199,18 +205,6 @@ fun NexTrackAppShell() {
                             onNavigateToAddNetworkEntity = { navController.navigate(Screen.AddNetworkEntity.route) },
                             onNavigateToMemberDetails = { id -> navController.navigate(Screen.MemberDetails.createRoute(id)) }
                         )
-                    }
-                }
-                composable(Screen.Settings.route) {
-                    Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Settings", onProfileClick = { activeModal = AppModal.ProfileHub })
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Icon(Icons.Default.Settings, null, tint = Neutral600, modifier = Modifier.size(48.dp))
-                                Text("Settings", style = MaterialTheme.typography.titleMedium, color = Neutral400)
-                                Text("Coming soon", style = MaterialTheme.typography.bodySmall, color = Neutral500)
-                            }
-                        }
                     }
                 }
                 composable(Screen.Backup.route) {
@@ -290,6 +284,17 @@ fun NexTrackAppShell() {
                     popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
                     popExitTransition = { slideOutHorizontally(tween(300)) { it } }
                 ) { TransferScreen(onBack = { navController.popBackStack() }) }
+
+                composable(
+                    Screen.WalletDetail.route,
+                    arguments = listOf(navArgument("walletId") { type = NavType.LongType }),
+                    enterTransition = { slideInHorizontally(tween(300)) { it } },
+                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
+                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
+                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                ) {
+                    WalletDetailScreen(onBackClick = { navController.popBackStack() })
+                }
 
                 // Add Screens
                 composable(

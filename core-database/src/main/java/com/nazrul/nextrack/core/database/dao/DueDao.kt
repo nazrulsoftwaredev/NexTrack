@@ -24,6 +24,29 @@ interface DueDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDue(due: DueEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDues(dues: List<DueEntity>)
+
+    @Query("""
+        SELECT d.id, d.networkEntityId, d.type, d.totalAmount, d.dueDate, d.status, d.notes,
+               COALESCE(SUM(p.amount), 0.0) as paidAmount
+        FROM dues d
+        LEFT JOIN due_payments p ON d.id = p.dueId
+        WHERE d.status != 'Paid'
+        GROUP BY d.id
+        ORDER BY d.dueDate ASC
+    """)
+    fun getUnpaidDueSummaries(): Flow<List<DueSummaryResult>>
+
+    @Query("SELECT COUNT(*) FROM dues WHERE status != 'Paid' AND dueDate < :now")
+    suspend fun getOverdueDueCount(now: Long): Int
+
+    @Query("SELECT SUM(totalAmount - COALESCE((SELECT SUM(amount) FROM due_payments WHERE dueId = dues.id), 0)) FROM dues WHERE status != 'Paid' AND dueDate < :now")
+    suspend fun getOverdueTotalRemaining(now: Long): Double?
+
+    @Query("SELECT COUNT(*) FROM dues WHERE status != 'Paid' AND dueDate BETWEEN :start AND :end")
+    suspend fun getApproachingDueCount(start: Long, end: Long): Int
+
     @Update
     suspend fun updateDue(due: DueEntity)
 
@@ -49,3 +72,14 @@ interface DueDao {
     @Query("SELECT * FROM due_items WHERE dueId = :dueId ORDER BY addedAt DESC")
     fun getItemsForDue(dueId: Long): Flow<List<DueItemEntity>>
 }
+
+data class DueSummaryResult(
+    val id: Long,
+    val networkEntityId: Long,
+    val type: String,
+    val totalAmount: Double,
+    val dueDate: Long,
+    val status: String,
+    val notes: String,
+    val paidAmount: Double
+)

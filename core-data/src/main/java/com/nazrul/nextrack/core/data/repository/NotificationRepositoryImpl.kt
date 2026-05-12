@@ -31,4 +31,8 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun deleteNotification(notification: AppNotification) {
         dao.deleteNotification(notification.toEntity())
     }
+
+    override suspend fun deleteOldReadNotifications(before: Long): Int {
+        return dao.deleteOldReadNotifications(before)
+    }
 }

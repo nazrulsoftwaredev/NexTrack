@@ -1,9 +1,12 @@
 package com.nazrul.nextrack.core.data.repository
 
+import androidx.paging.PagingSource
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
+import com.nazrul.nextrack.core.data.mapper.toUiModel
 import com.nazrul.nextrack.core.database.dao.NetworkDao
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
+import com.nazrul.nextrack.core.domain.model.NetworkMemberUiModel
 import com.nazrul.nextrack.core.domain.repository.NetworkRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -14,6 +17,63 @@ class NetworkRepositoryImpl @Inject constructor(
 ) : NetworkRepository {
     override fun getAllEntities(): Flow<List<NetworkEntity>> {
         return dao.getAllEntities().map { list -> list.map { it.toModel() } }
+    }
+
+    override fun getEntitiesWithSummariesPaged(query: String?): PagingSource<Int, NetworkMemberUiModel> {
+        return object : PagingSource<Int, NetworkMemberUiModel>() {
+            private val delegate = dao.getEntitiesWithSummariesPaged(query)
+
+            override fun getRefreshKey(state: androidx.paging.PagingState<Int, NetworkMemberUiModel>): Int? = null
+
+            override suspend fun load(params: LoadParams<Int>): LoadResult<Int, NetworkMemberUiModel> {
+                return try {
+                    val result = delegate.load(params)
+                    when (result) {
+                        is LoadResult.Page -> LoadResult.Page(
+                            data = result.data.map { it.toUiModel() },
+                            prevKey = result.prevKey,
+                            nextKey = result.nextKey
+                        )
+                        is LoadResult.Error -> LoadResult.Error(result.throwable)
+                        is LoadResult.Invalid -> LoadResult.Invalid()
+                    }
+                } catch (e: Exception) {
+                    LoadResult.Error(e)
+                }
+            }
+        }
+    }
+
+    override fun getRecentEntitiesWithSummaries(): Flow<List<NetworkMemberUiModel>> {
+        return dao.getRecentEntitiesWithSummaries().map { list -> list.map { it.toUiModel() } }
+    }
+
+    override fun getActiveEntitiesWithSummaries(): Flow<List<NetworkMemberUiModel>> {
+        return dao.getActiveEntitiesWithSummaries().map { list -> list.map { it.toUiModel() } }
+    }
+
+    override fun getTopEntitiesWithSummaries(): Flow<List<NetworkMemberUiModel>> {
+        return dao.getTopEntitiesWithSummaries().map { list -> list.map { it.toUiModel() } }
+    }
+
+    override fun getTotalNetworkBalance(): Flow<Double> {
+        return dao.getTotalNetworkBalance().map { value: Double? -> value ?: 0.0 }
+    }
+
+    override fun getTotalReceivable(): Flow<Double> {
+        return dao.getTotalReceivable().map { value: Double? -> value ?: 0.0 }
+    }
+
+    override fun getTotalPayable(): Flow<Double> {
+        return dao.getTotalPayable().map { value: Double? -> value ?: 0.0 }
+    }
+
+    override fun getTotalContactCount(): Flow<Int> {
+        return dao.getTotalContactCount()
+    }
+
+    override fun getActiveDueCount(): Flow<Int> {
+        return dao.getActiveDueCount()
     }
 
     override suspend fun getEntityById(id: Long): NetworkEntity? {

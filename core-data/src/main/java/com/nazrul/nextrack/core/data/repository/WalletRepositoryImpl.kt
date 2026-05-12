@@ -20,8 +20,8 @@ class WalletRepositoryImpl @Inject constructor(
         return dao.getWalletById(id)?.toModel()
     }
 
-    override suspend fun insertWallet(wallet: Wallet) {
-        dao.insertWallet(wallet.toEntity())
+    override suspend fun insertWallet(wallet: Wallet): Long {
+        return dao.insertWallet(wallet.toEntity())
     }
 
     override suspend fun updateWallet(wallet: Wallet) {
@@ -29,6 +29,8 @@ class WalletRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteWallet(wallet: Wallet) {
-        dao.deleteWallet(wallet.toEntity())
+        if (wallet.isRemovable) {
+            dao.deleteWallet(wallet.toEntity())
+        }
     }
 }

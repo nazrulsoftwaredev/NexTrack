@@ -5,6 +5,8 @@ data class Wallet(
     val name: String,
     val type: String,
     val accountNumber: String? = null,
+    val initialBalance: Double = 0.0,
     val balance: Double = 0.0,
-    val isDefault: Boolean = false
+    val isDefault: Boolean = false,
+    val isRemovable: Boolean = true
 )

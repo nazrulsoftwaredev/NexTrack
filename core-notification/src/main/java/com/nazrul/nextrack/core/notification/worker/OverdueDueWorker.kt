@@ -8,7 +8,6 @@ import com.nazrul.nextrack.core.domain.repository.DueRepository
 import com.nazrul.nextrack.core.notification.NotificationHelper
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.flow.first
 
 @HiltWorker
 class OverdueDueWorker @AssistedInject constructor(
@@ -20,16 +19,12 @@ class OverdueDueWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val currentTime = System.currentTimeMillis()
-        val allDues = dueRepository.getAllDues().first()
-        
-        val overdueDues = allDues.filter { 
-            it.status != "Paid" && it.dueDate < currentTime 
-        }
+        val overdueCount = dueRepository.getOverdueDueCount(currentTime)
 
-        if (overdueDues.isNotEmpty()) {
+        if (overdueCount > 0) {
             notificationHelper.showNotification(
                 title = "Overdue Dues",
-                content = "You have ${overdueDues.size} overdue payments pending."
+                content = "You have $overdueCount overdue payments pending."
             )
         }
 

@@ -2,7 +2,6 @@ package com.nazrul.nextrack.features.transaction
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material3.*
@@ -12,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.nazrul.nextrack.core.ui.components.AppCard
 import com.nazrul.nextrack.core.ui.components.AppListItem
 import com.nazrul.nextrack.core.ui.components.SkeletonLoader
@@ -22,10 +24,10 @@ import com.nazrul.nextrack.core.ui.theme.Error
 fun TransactionScreen(
     viewModel: TransactionViewModel = hiltViewModel()
 ) {
-    val transactions by viewModel.transactions.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
+    val transactions = viewModel.transactions.collectAsLazyPagingItems()
+    val isLoading = transactions.loadState.refresh is LoadState.Loading
 
-    if (isLoading) {
+    if (isLoading && transactions.itemCount == 0) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             repeat(6) {
                 SkeletonLoader(
@@ -37,7 +39,7 @@ fun TransactionScreen(
             }
         }
     } else {
-        if (transactions.isEmpty()) {
+        if (transactions.itemCount == 0) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No transactions found.", style = MaterialTheme.typography.bodyLarge, color = Color.Gray)
             }
@@ -48,9 +50,10 @@ fun TransactionScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(
-                    items = transactions,
-                    key = { it.id }
-                ) { transaction ->
+                    count = transactions.itemCount,
+                    key = transactions.itemKey { it.id }
+                ) { index ->
+                    val transaction = transactions[index] ?: return@items
                     val color = if (transaction.type == "Income") Success else Error
                     val prefix = if (transaction.type == "Income") "+" else "-"
                     
@@ -81,6 +84,19 @@ fun TransactionScreen(
                                 )
                             }
                         )
+                    }
+                }
+
+                if (transactions.loadState.append is LoadState.Loading) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
                     }
                 }
             }

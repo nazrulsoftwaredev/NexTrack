@@ -20,12 +20,9 @@ class AnalyticsRepositoryImpl @Inject constructor(
 ) : AnalyticsRepository {
 
     override fun getFinancialStats(start: Long, end: Long): Flow<FinancialStats> {
-        return combine(
-            transactionDao.getTotalIncome(start, end),
-            transactionDao.getTotalExpense(start, end)
-        ) { income, expense ->
-            val totalIncome = income ?: 0.0
-            val totalExpense = expense ?: 0.0
+        return transactionDao.getDashboardSummary(start, end).map { summary ->
+            val totalIncome = summary.income
+            val totalExpense = summary.expense
             val netProfit = totalIncome - totalExpense
             val savingsRate = if (totalIncome > 0) (netProfit / totalIncome).toFloat() else 0f
             FinancialStats(totalIncome = totalIncome, totalExpense = totalExpense, netProfit = netProfit, savingsRate = savingsRate)
@@ -33,22 +30,8 @@ class AnalyticsRepositoryImpl @Inject constructor(
     }
 
     override fun getIncomeTrend(start: Long, end: Long): Flow<List<IncomePoint>> {
-        return transactionDao.getAllTransactions().map { all ->
-            all.filter { it.type == "Income" && it.date in start..end }
-                .groupBy { txn ->
-                    val cal = java.util.Calendar.getInstance().apply { timeInMillis = txn.date }
-                    cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
-                    cal.set(java.util.Calendar.MINUTE, 0)
-                    cal.set(java.util.Calendar.SECOND, 0)
-                    cal.set(java.util.Calendar.MILLISECOND, 0)
-                    cal.timeInMillis
-                }
-                .map { (dayMillis, items) ->
-                    val cal = java.util.Calendar.getInstance().apply { timeInMillis = dayMillis }
-                    val label = "${cal.get(java.util.Calendar.DAY_OF_MONTH)}/${cal.get(java.util.Calendar.MONTH) + 1}"
-                    IncomePoint(label, items.sumOf { it.amount }, dayMillis)
-                }
-                .sortedBy { it.date }
+        return transactionDao.getIncomeTrendByDay(start, end).map { list ->
+            list.map { IncomePoint(label = it.label, amount = it.amount, date = it.date) }
         }
     }
 

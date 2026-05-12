@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.domain.repository.DueRepository
-import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntitiesUseCase
+import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntityByIdUseCase
 import com.nazrul.nextrack.core.domain.usecase.timeline.AddTimelineEntryUseCase
 import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
 import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
@@ -18,7 +18,7 @@ import javax.inject.Inject
 class DueDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val dueRepository: DueRepository,
-    private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
+    private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase,
     private val getWalletsUseCase: GetWalletsUseCase,
     private val addTransactionUseCase: AddTransactionUseCase,
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase
@@ -32,9 +32,7 @@ class DueDetailsViewModel @Inject constructor(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val person: StateFlow<NetworkEntity?> = due.filterNotNull()
         .flatMapLatest { d ->
-            getNetworkEntitiesUseCase().map { entities ->
-                entities.find { it.id == d.networkEntityId }
-            }
+            flow { emit(getNetworkEntityByIdUseCase(d.networkEntityId)) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

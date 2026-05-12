@@ -50,7 +50,6 @@ class EditNetworkEntityViewModel @Inject constructor(
         viewModelScope.launch {
             networkRepository.updateEntity(entity)
             onSuccess()
-            onSuccess()
         }
     }
 

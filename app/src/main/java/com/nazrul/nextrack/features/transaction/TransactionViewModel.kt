@@ -2,14 +2,19 @@ package com.nazrul.nextrack.features.transaction
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntitiesUseCase
 import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
-import com.nazrul.nextrack.core.domain.usecase.transaction.GetTransactionsUseCase
 import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,14 +23,16 @@ import javax.inject.Inject
 
 @HiltViewModel
 class TransactionViewModel @Inject constructor(
-    private val getTransactionsUseCase: GetTransactionsUseCase,
+    private val transactionRepository: TransactionRepository,
     private val addTransactionUseCase: AddTransactionUseCase,
     private val getWalletsUseCase: GetWalletsUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase
 ) : ViewModel() {
 
-    private val _transactions = MutableStateFlow<List<Transaction>>(emptyList())
-    val transactions: StateFlow<List<Transaction>> = _transactions.asStateFlow()
+    val transactions: Flow<PagingData<Transaction>> = Pager(
+        config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+        pagingSourceFactory = { transactionRepository.getAllTransactionsPaged() }
+    ).flow.cachedIn(viewModelScope)
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -41,13 +48,7 @@ class TransactionViewModel @Inject constructor(
     }
 
     private fun loadData() {
-        _isLoading.value = true
-        viewModelScope.launch {
-            getTransactionsUseCase().collect {
-                _transactions.value = it.sortedByDescending { tx -> tx.date }
-                _isLoading.value = false
-            }
-        }
+        _isLoading.value = false // Paging handles its own loading state
         viewModelScope.launch {
             getWalletsUseCase().collect {
                 _wallets.value = it

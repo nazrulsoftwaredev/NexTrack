@@ -25,6 +25,7 @@ android {
 dependencies {
     implementation(project(":core-domain"))
     implementation(project(":core-notification"))
+    implementation(project(":core-database"))
     
     // Hilt
     implementation(libs.hilt.android)

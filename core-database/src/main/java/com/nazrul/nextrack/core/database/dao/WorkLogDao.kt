@@ -30,6 +30,20 @@ interface WorkLogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkLog(workLog: WorkLogEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWorkLogs(workLogs: List<WorkLogEntity>)
+
+    @Query("""
+        SELECT w.networkEntityId, n.name as clientName, COUNT(*) as totalWorkCount, SUM(w.income) as totalIncome
+        FROM work_logs w
+        LEFT JOIN network_entities n ON w.networkEntityId = n.id
+        WHERE w.networkEntityId IS NOT NULL
+        GROUP BY w.networkEntityId
+        ORDER BY totalIncome DESC
+        LIMIT :limit
+    """)
+    fun getTopClients(limit: Int = 10): Flow<List<TopClientResult>>
+
     @Update
     suspend fun updateWorkLog(workLog: WorkLogEntity)
 
@@ -41,5 +55,12 @@ data class WorkLogCategoryResult(
     val category: String,
     val count: Int,
     val total: Double
+)
+
+data class TopClientResult(
+    val networkEntityId: Long,
+    val clientName: String?,
+    val totalWorkCount: Int,
+    val totalIncome: Double
 )
 

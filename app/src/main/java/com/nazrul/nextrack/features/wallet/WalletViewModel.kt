@@ -2,94 +2,85 @@ package com.nazrul.nextrack.features.wallet
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nazrul.nextrack.core.domain.model.Transaction
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.cachedIn
+import com.nazrul.nextrack.core.automation.sms.WalletSmsImporter
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
-import com.nazrul.nextrack.core.domain.usecase.transaction.GetTransactionsUseCase
-import com.nazrul.nextrack.core.domain.usecase.wallet.AddWalletUseCase
-import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
+import com.nazrul.nextrack.features.wallet.data.WalletFilter
+import com.nazrul.nextrack.features.wallet.data.WalletUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class WalletStats(
-    val totalIncome: Double = 0.0,
-    val totalExpense: Double = 0.0,
-    val balance: Double = 0.0
-)
-
 @HiltViewModel
 class WalletViewModel @Inject constructor(
-    private val getWalletsUseCase: GetWalletsUseCase,
-    private val addWalletUseCase: AddWalletUseCase,
-    private val getTransactionsUseCase: GetTransactionsUseCase,
+    private val walletRepository: WalletRepository,
     private val transactionRepository: TransactionRepository,
-    private val walletRepository: WalletRepository
+    private val walletSmsImporter: WalletSmsImporter
 ) : ViewModel() {
 
-    private val _wallets = MutableStateFlow<List<Wallet>>(emptyList())
-    val wallets: StateFlow<List<Wallet>> = _wallets.asStateFlow()
+    private val _uiState = MutableStateFlow(WalletUiState(isLoading = true))
+    val uiState = _uiState.asStateFlow()
 
-    private val _selectedWallet = MutableStateFlow<Wallet?>(null)
-    val selectedWallet: StateFlow<Wallet?> = _selectedWallet.asStateFlow()
-
-    private val _recentTransactions = MutableStateFlow<List<Transaction>>(emptyList())
-    val recentTransactions: StateFlow<List<Transaction>> = _recentTransactions.asStateFlow()
-
-    private val _walletStats = MutableStateFlow(WalletStats())
-    val walletStats: StateFlow<WalletStats> = _walletStats.asStateFlow()
-
-    private val _isLoading = MutableStateFlow(true)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    private val _filter = MutableStateFlow(WalletFilter())
+    val filter = _filter.asStateFlow()
 
     init {
-        loadWallets()
-    }
-
-    private fun loadWallets() {
-        _isLoading.value = true
         viewModelScope.launch {
-            getWalletsUseCase().collect {
-                _wallets.value = it
-                if (_selectedWallet.value == null && it.isNotEmpty()) {
-                    selectWallet(it.first())
-                } else if (it.isEmpty()) {
-                    _selectedWallet.value = null
-                    _recentTransactions.value = emptyList()
-                    _walletStats.value = WalletStats()
-                }
-                _isLoading.value = false
+            walletRepository.getAllWallets().collect { wallets ->
+                _uiState.update { it.copy(
+                    wallets = wallets,
+                    totalBalance = wallets.sumOf { w -> w.balance },
+                    isLoading = false
+                ) }
+            }
+        }
+
+        viewModelScope.launch {
+            transactionRepository.getRecentTransactions(5).collect { transactions ->
+                _uiState.update { it.copy(recentTransactions = transactions) }
             }
         }
     }
 
-    fun selectWallet(wallet: Wallet) {
-        _selectedWallet.value = wallet
-        loadDataForWallet(wallet.id)
-    }
-
-    private fun loadDataForWallet(walletId: Long) {
-        viewModelScope.launch {
-            transactionRepository.getTransactionsByWallet(walletId).collect { transactions ->
-                _recentTransactions.value = transactions.take(10)
-                
-                val income = transactions.filter { it.type == "Income" }.sumOf { it.amount }
-                val expense = transactions.filter { it.type == "Expense" }.sumOf { it.amount }
-                
-                _walletStats.value = WalletStats(
-                    totalIncome = income,
-                    totalExpense = expense,
-                    balance = _selectedWallet.value?.balance ?: 0.0
+    @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
+    val transactions = _filter
+        .debounce(300)
+        .flatMapLatest { filter ->
+        Pager(
+            config = PagingConfig(pageSize = 20, prefetchDistance = 10),
+            pagingSourceFactory = {
+                transactionRepository.getTransactionsFilteredPaged(
+                    query = filter.query.takeIf { it.isNotBlank() },
+                    categories = filter.categories.toList().takeIf { it.isNotEmpty() },
+                    walletIds = filter.walletIds.toList().takeIf { it.isNotEmpty() },
+                    startDate = filter.dateRange?.start,
+                    endDate = filter.dateRange?.end,
+                    minAmount = filter.minAmount,
+                    maxAmount = filter.maxAmount
                 )
             }
+        ).flow
+    }.cachedIn(viewModelScope)
+
+    fun updateSearchQuery(query: String) {
+        _filter.update { it.copy(query = query) }
+    }
+
+    fun deleteWallet(wallet: Wallet) {
+        viewModelScope.launch {
+            walletRepository.deleteWallet(wallet)
         }
     }
 
     fun addWallet(name: String, type: String, accountNumber: String?, initialBalance: Double) {
         viewModelScope.launch {
-            addWalletUseCase(
+            val id = walletRepository.insertWallet(
                 Wallet(
                     name = name,
                     type = type,
@@ -97,15 +88,9 @@ class WalletViewModel @Inject constructor(
                     balance = initialBalance
                 )
             )
-        }
-    }
-
-    fun deleteWallet(wallet: Wallet) {
-        viewModelScope.launch {
-            walletRepository.deleteWallet(wallet)
-            if (_selectedWallet.value?.id == wallet.id) {
-                _selectedWallet.value = null
-            }
+            // Scan all SMS and import matching transactions for the new wallet
+            val wallet = walletRepository.getWalletById(id) ?: return@launch
+            walletSmsImporter.importForWallet(wallet)
         }
     }
 }

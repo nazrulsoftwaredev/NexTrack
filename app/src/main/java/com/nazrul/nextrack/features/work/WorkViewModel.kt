@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.automation.AutomationManager
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntitiesUseCase
 import com.nazrul.nextrack.core.domain.usecase.work.AddWorkLogUseCase
-import com.nazrul.nextrack.core.domain.usecase.work.GetWorkLogsUseCase
 import com.nazrul.nextrack.core.domain.usecase.work.UpdateWorkLogUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -24,7 +24,7 @@ data class WorkStats(
 
 @HiltViewModel
 class WorkViewModel @Inject constructor(
-    private val getWorkLogsUseCase: GetWorkLogsUseCase,
+    private val workLogRepository: WorkLogRepository,
     private val addWorkLogUseCase: AddWorkLogUseCase,
     private val updateWorkLogUseCase: UpdateWorkLogUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
@@ -80,8 +80,15 @@ class WorkViewModel @Inject constructor(
 
     private fun loadData() {
         _isLoading.value = true
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+        val startOfMonth = cal.timeInMillis
+        cal.add(Calendar.MONTH, 1)
+        val endOfMonth = cal.timeInMillis
+
         viewModelScope.launch {
-            getWorkLogsUseCase().collect { logs ->
+            workLogRepository.getWorkLogsByDateRange(startOfMonth, endOfMonth).collect { logs ->
                 _workLogs.value = logs
                 updateSuggestions(logs, _clients.value)
                 _isLoading.value = false

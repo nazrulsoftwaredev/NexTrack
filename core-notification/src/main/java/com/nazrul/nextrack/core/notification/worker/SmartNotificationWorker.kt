@@ -35,11 +35,9 @@ class SmartNotificationWorker @AssistedInject constructor(
         val startOfDay = today.timeInMillis
         val endOfDay = startOfDay + 86_400_000L
 
-        val transactions = transactionRepository.getAllTransactions().first()
-        val todayTxns = transactions.filter { it.date in startOfDay until endOfDay }
-
-        val income = todayTxns.filter { it.type == "Income" }.sumOf { it.amount }
-        val expense = todayTxns.filter { it.type == "Expense" }.sumOf { it.amount }
+        val summary = transactionRepository.getDashboardSummary(startOfDay, endOfDay).first()
+        val income = summary.income
+        val expense = summary.expense
 
         if (income > 0 || expense > 0) {
             notificationHelper.notifyDailySummary(income, expense, income - expense)
@@ -47,8 +45,8 @@ class SmartNotificationWorker @AssistedInject constructor(
 
         // Spending alert: compare today's expense to 30-day average
         val thirtyDaysAgo = startOfDay - (30L * 86_400_000L)
-        val recentExpenses = transactions.filter { it.type == "Expense" && it.date >= thirtyDaysAgo }
-        val avgDaily = if (recentExpenses.isNotEmpty()) recentExpenses.sumOf { it.amount } / 30.0 else 0.0
+        val monthSummary = transactionRepository.getDashboardSummary(thirtyDaysAgo, startOfDay).first()
+        val avgDaily = if (monthSummary.expense > 0) monthSummary.expense / 30.0 else 0.0
 
         if (avgDaily > 0 && expense > avgDaily * 1.5) {
             notificationHelper.notifySpendingAlert(expense, avgDaily)
@@ -57,25 +55,21 @@ class SmartNotificationWorker @AssistedInject constructor(
 
     private suspend fun checkOverdueDues() {
         val now = System.currentTimeMillis()
-        val dues = dueRepository.getAllDues().first()
-        val overdue = dues.filter { it.status != "Paid" && it.dueDate < now }
+        val overdueCount = dueRepository.getOverdueDueCount(now)
 
-        if (overdue.isNotEmpty()) {
-            val total = overdue.sumOf { it.remainingAmount }
-            notificationHelper.notifyOverdueDues(overdue.size, total)
+        if (overdueCount > 0) {
+            val total = dueRepository.getOverdueTotalRemaining(now)
+            notificationHelper.notifyOverdueDues(overdueCount, total)
         }
     }
 
     private suspend fun checkApproachingDues() {
         val now = System.currentTimeMillis()
         val threeDaysFromNow = now + (3L * 86_400_000L)
-        val dues = dueRepository.getAllDues().first()
+        val count = dueRepository.getApproachingDueCount(now, threeDaysFromNow)
 
-        dues.filter { it.status != "Paid" && it.dueDate in now..threeDaysFromNow }
-            .take(3)
-            .forEach { due ->
-                val daysLeft = ((due.dueDate - now) / 86_400_000L).toInt().coerceAtLeast(1)
-                notificationHelper.notifyDueApproaching("Contact", due.remainingAmount, daysLeft)
-            }
+        if (count > 0) {
+            notificationHelper.notifyDueApproaching("Contact", 0.0, count)
+        }
     }
 }

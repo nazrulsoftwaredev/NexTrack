@@ -3,6 +3,7 @@ package com.nazrul.nextrack.core.data.repository
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.WorkLogDao
+import com.nazrul.nextrack.core.domain.model.ClientInsight
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,16 @@ class WorkLogRepositoryImpl @Inject constructor(
 
     override fun getWorkLogsByClient(networkEntityId: Long): Flow<List<WorkLog>> {
         return dao.getWorkLogsByClient(networkEntityId).map { list -> list.map { it.toModel() } }
+    }
+
+    override fun getTopClients(limit: Int): Flow<List<ClientInsight>> {
+        return dao.getTopClients(limit).map { list ->
+            list.map { ClientInsight(clientName = it.clientName ?: "Unknown", totalWorkCount = it.totalWorkCount, totalIncome = it.totalIncome) }
+        }
+    }
+
+    override fun getWorkLogsByDateRange(start: Long, end: Long): Flow<List<WorkLog>> {
+        return dao.getWorkLogsByDateRange(start, end).map { list -> list.map { it.toModel() } }
     }
 
     override suspend fun insertWorkLog(workLog: WorkLog): Long {

@@ -37,6 +37,14 @@ data class NetworkEntity(
     val totalBusinessValue: Double = 0.0,
     val lastInteraction: Long = System.currentTimeMillis(),
     val trustLevel: Int = 0,
+
+    // Relationship Intelligence
+    val interactionCount: Int = 0,
+    val trustScore: Float = 0f,
+    val responseRate: Float = 0f,
+    val paymentSpeedScore: Float = 0f,
+    val lastContactDate: Long? = null,
+    val relationshipStrength: Float = 0f,
     
     // Others
     val notes: String = "",

@@ -9,8 +9,10 @@ fun Entity.toModel(): Model {
         name = name,
         type = type,
         accountNumber = accountNumber,
+        initialBalance = initialBalance,
         balance = balance,
-        isDefault = isDefault
+        isDefault = isDefault,
+        isRemovable = isRemovable
     )
 }
 
@@ -20,7 +22,9 @@ fun Model.toEntity(): Entity {
         name = name,
         type = type,
         accountNumber = accountNumber,
+        initialBalance = initialBalance,
         balance = balance,
-        isDefault = isDefault
+        isDefault = isDefault,
+        isRemovable = isRemovable
     )
 }

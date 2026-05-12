@@ -1,5 +1,7 @@
 package com.nazrul.nextrack.core.domain.usecase.transaction
 
+import com.nazrul.nextrack.core.common.result.NexException
+import com.nazrul.nextrack.core.common.result.NexResult
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
@@ -14,19 +16,13 @@ class AddTransactionUseCase @Inject constructor(
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase,
     private val automationService: Provider<AutomationService>
 ) {
-    suspend operator fun invoke(transaction: Transaction) {
-        transactionRepository.insertTransaction(transaction)
+    suspend operator fun invoke(transaction: Transaction): NexResult<Unit> = try {
+        // Atomic insert and balance update
+        transactionRepository.insertTransactionWithBalanceUpdate(transaction)
 
-        // Auto-update wallet balance
+        // Get updated wallet for timeline (it should exist if insertTransactionWithBalanceUpdate succeeded)
         val wallet = walletRepository.getWalletById(transaction.walletId)
         if (wallet != null) {
-            val newBalance = when (transaction.type) {
-                "Income" -> wallet.balance + transaction.amount - transaction.fee
-                "Expense" -> wallet.balance - transaction.amount - transaction.fee
-                else -> wallet.balance
-            }
-            walletRepository.updateWallet(wallet.copy(balance = newBalance))
-
             // Auto-add to timeline
             addTimelineEntryUseCase(
                 title = "${transaction.type}: ${transaction.category}",
@@ -41,5 +37,9 @@ class AddTransactionUseCase @Inject constructor(
 
         // Trigger automation (auto-goal contribution, low balance check)
         automationService.get().onTransactionCreated(transaction.amount, transaction.type)
+        
+        NexResult.Success(Unit)
+    } catch (e: Exception) {
+        NexResult.Error(NexException.DatabaseException("Failed to add transaction", e))
     }
 }

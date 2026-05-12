@@ -51,7 +51,10 @@ dependencies {
     implementation(project(":core-automation"))
     implementation(project(":core-notification"))
     implementation(project(":core-analytics"))
+    implementation(project(":core-common"))
 
+    implementation(libs.androidx.paging.runtime)
+    implementation(libs.androidx.paging.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

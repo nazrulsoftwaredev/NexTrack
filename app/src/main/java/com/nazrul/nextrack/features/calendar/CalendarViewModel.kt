@@ -4,13 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntitiesUseCase
 import com.nazrul.nextrack.core.domain.usecase.work.AddWorkLogUseCase
-import com.nazrul.nextrack.core.domain.usecase.work.GetWorkLogsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.*
 import javax.inject.Inject
@@ -26,7 +25,7 @@ data class CalendarUiState(
     val workLogsByDate: Map<String, List<WorkLog>> = emptyMap(),
     val selectedDate: Calendar = Calendar.getInstance(),
     val networkEntities: List<NetworkEntity> = emptyList(),
-    val isMonthExpanded: Boolean = true, // Default to true
+    val isMonthExpanded: Boolean = true,
     val isLoading: Boolean = false,
     val dailyStats: SummaryStats = SummaryStats(),
     val monthlyStats: SummaryStats = SummaryStats(),
@@ -36,7 +35,7 @@ data class CalendarUiState(
 
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
-    private val getWorkLogsUseCase: GetWorkLogsUseCase,
+    private val workLogRepository: WorkLogRepository,
     private val addWorkLogUseCase: AddWorkLogUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase
 ) : ViewModel() {
@@ -44,14 +43,20 @@ class CalendarViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CalendarUiState())
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
 
+    private val _visibleMonth = MutableStateFlow(Calendar.getInstance())
+
     init {
-        loadData()
+        loadNetworkEntities()
+        observeWorkLogs()
     }
 
-    private fun loadData() {
-        _uiState.value = _uiState.value.copy(isLoading = true)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeWorkLogs() {
         viewModelScope.launch {
-            getWorkLogsUseCase().collect { logs ->
+            _visibleMonth.flatMapLatest { month ->
+                val (start, end) = getMonthRange(month)
+                workLogRepository.getWorkLogsByDateRange(start, end)
+            }.collect { logs ->
                 val grouped = logs.groupBy { log ->
                     val cal = Calendar.getInstance().apply { timeInMillis = log.date }
                     "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.MONTH)}-${cal.get(Calendar.DAY_OF_MONTH)}"
@@ -60,6 +65,9 @@ class CalendarViewModel @Inject constructor(
                 updateStats(_uiState.value.selectedDate)
             }
         }
+    }
+
+    private fun loadNetworkEntities() {
         viewModelScope.launch {
             getNetworkEntitiesUseCase().collect { entities ->
                 _uiState.value = _uiState.value.copy(networkEntities = entities)
@@ -69,13 +77,21 @@ class CalendarViewModel @Inject constructor(
 
     fun onDateSelected(date: Calendar) {
         _uiState.value = _uiState.value.copy(selectedDate = date)
+        updateVisibleMonth(date)
         updateStats(date)
+    }
+
+    private fun updateVisibleMonth(date: Calendar) {
+        val current = _visibleMonth.value
+        if (current.get(Calendar.YEAR) != date.get(Calendar.YEAR) || current.get(Calendar.MONTH) != date.get(Calendar.MONTH)) {
+            _visibleMonth.value = (date.clone() as Calendar)
+        }
     }
 
     private fun updateStats(date: Calendar) {
         val selectedKey = "${date.get(Calendar.YEAR)}-${date.get(Calendar.MONTH)}-${date.get(Calendar.DAY_OF_MONTH)}"
         val dailyLogs = _uiState.value.workLogsByDate[selectedKey] ?: emptyList()
-        
+
         val dailyStats = SummaryStats(
             totalEarnings = dailyLogs.filter { it.status == "Completed" }.sumOf { it.income },
             completedTasks = dailyLogs.count { it.status == "Completed" },
@@ -83,36 +99,15 @@ class CalendarViewModel @Inject constructor(
             focusScore = if (dailyLogs.isNotEmpty()) (dailyLogs.count { it.status == "Completed" } * 100 / dailyLogs.size) else 0
         )
 
-        val monthCalendar = (date.clone() as Calendar).apply {
-            set(Calendar.DAY_OF_MONTH, 1)
-        }
-        val daysInMonth = monthCalendar.getActualMaximum(Calendar.DAY_OF_MONTH)
-        
-        var monthlyEarnings = 0.0
-        var monthlyCompleted = 0
-        var monthlyTotal = 0
-        
-        val tempCal = monthCalendar.clone() as Calendar
-        for (i in 1..daysInMonth) {
-            val key = "${tempCal.get(Calendar.YEAR)}-${tempCal.get(Calendar.MONTH)}-${tempCal.get(Calendar.DAY_OF_MONTH)}"
-            val logs = _uiState.value.workLogsByDate[key] ?: emptyList()
-            monthlyEarnings += logs.filter { it.status == "Completed" }.sumOf { it.income }
-            monthlyCompleted += logs.count { it.status == "Completed" }
-            monthlyTotal += logs.size
-            tempCal.add(Calendar.DAY_OF_YEAR, 1)
-        }
-        
+        val allLogs = _uiState.value.workLogsByDate.values.flatten()
         val monthlyStats = SummaryStats(
-            totalEarnings = monthlyEarnings,
-            completedTasks = monthlyCompleted,
-            totalTasks = monthlyTotal,
-            focusScore = if (monthlyTotal > 0) (monthlyCompleted * 100 / monthlyTotal) else 0
+            totalEarnings = allLogs.filter { it.status == "Completed" }.sumOf { it.income },
+            completedTasks = allLogs.count { it.status == "Completed" },
+            totalTasks = allLogs.size,
+            focusScore = if (allLogs.isNotEmpty()) (allLogs.count { it.status == "Completed" } * 100 / allLogs.size) else 0
         )
-        
-        _uiState.value = _uiState.value.copy(
-            dailyStats = dailyStats,
-            monthlyStats = monthlyStats
-        )
+
+        _uiState.value = _uiState.value.copy(dailyStats = dailyStats, monthlyStats = monthlyStats)
     }
 
     fun toggleMonthExpansion() {
@@ -120,16 +115,12 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun navigateWeek(delta: Int) {
-        val newDate = (_uiState.value.selectedDate.clone() as Calendar).apply {
-            add(Calendar.WEEK_OF_YEAR, delta)
-        }
+        val newDate = (_uiState.value.selectedDate.clone() as Calendar).apply { add(Calendar.WEEK_OF_YEAR, delta) }
         onDateSelected(newDate)
     }
 
     fun navigateMonth(delta: Int) {
-        val newDate = (_uiState.value.selectedDate.clone() as Calendar).apply {
-            add(Calendar.MONTH, delta)
-        }
+        val newDate = (_uiState.value.selectedDate.clone() as Calendar).apply { add(Calendar.MONTH, delta) }
         onDateSelected(newDate)
     }
 
@@ -137,27 +128,21 @@ class CalendarViewModel @Inject constructor(
         onDateSelected(Calendar.getInstance())
     }
 
-    fun addWorkLog(
-        networkEntityId: Long,
-        title: String,
-        category: String,
-        description: String,
-        status: String,
-        date: Long,
-        location: String
-    ) {
+    fun addWorkLog(networkEntityId: Long, title: String, category: String, description: String, status: String, date: Long, location: String) {
         viewModelScope.launch {
-            addWorkLogUseCase(
-                WorkLog(
-                    networkEntityId = networkEntityId,
-                    title = title,
-                    category = category,
-                    description = description,
-                    date = date,
-                    status = status,
-                    location = location
-                )
-            )
+            addWorkLogUseCase(WorkLog(networkEntityId = networkEntityId, title = title, category = category, description = description, date = date, status = status, location = location))
         }
+    }
+
+    private fun getMonthRange(month: Calendar): Pair<Long, Long> {
+        val start = (month.clone() as Calendar).apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val end = (month.clone() as Calendar).apply {
+            set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
+            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+        return start to end
     }
 }

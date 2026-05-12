@@ -22,12 +22,12 @@ class BackupRepositoryImpl @Inject constructor(
             val dueDao = database.dueDao()
             val timelineDao = database.timelineDao()
 
-            backupData.networkEntities.forEach { networkDao.insertEntity(it.toEntity()) }
-            backupData.wallets.forEach { walletDao.insertWallet(it.toEntity()) }
-            backupData.workLogs.forEach { workLogDao.insertWorkLog(it.toEntity()) }
-            backupData.transactions.forEach { transactionDao.insertTransaction(it.toEntity()) }
-            backupData.dues.forEach { dueDao.insertDue(it.toEntity()) }
-            backupData.timelineEntries.forEach { timelineDao.insertTimelineEntry(it.toEntity()) }
+            backupData.networkEntities.map { it.toEntity() }.let { networkDao.insertEntities(it) }
+            backupData.wallets.map { it.toEntity() }.let { walletDao.insertWallets(it) }
+            backupData.workLogs.map { it.toEntity() }.let { workLogDao.insertWorkLogs(it) }
+            backupData.transactions.map { it.toEntity() }.let { transactionDao.insertTransactions(it) }
+            backupData.dues.map { it.toEntity() }.let { dueDao.insertDues(it) }
+            backupData.timelineEntries.map { it.toEntity() }.let { timelineDao.insertTimelineEntries(it) }
         }
     }
 

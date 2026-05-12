@@ -25,6 +25,7 @@ android {
 dependencies {
     implementation(project(":core-domain"))
     implementation(project(":core-database"))
+    implementation(libs.androidx.paging.common)
 
     // Room
     implementation(libs.room.runtime)

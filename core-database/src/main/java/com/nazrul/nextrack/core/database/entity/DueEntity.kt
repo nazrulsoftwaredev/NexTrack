@@ -15,7 +15,11 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("networkEntityId")]
+    indices = [
+        Index("networkEntityId"),
+        Index("dueDate"),
+        Index("type")
+    ]
 )
 data class DueEntity(
     @PrimaryKey(autoGenerate = true)

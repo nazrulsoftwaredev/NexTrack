@@ -21,6 +21,10 @@ android {
 }
 
 dependencies {
+    implementation(project(":core-common"))
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.paging.runtime)
     // Coroutines for UseCases
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.javax.inject)

@@ -1826,11 +1826,9 @@ fun provideAppDatabase(
 |----------|------|-----------|--------------|
 | P1 | On-device finance insight engine | Medium | Analytics data |
 | P1 | Premium feature gating system | Medium | None |
-| P1 | In-app purchase integration (Google Play Billing) | High | None |
 | P2 | TFLite spending prediction model | High | Training data |
 | P2 | Budget recommendation engine | Medium | Insight engine |
 | P2 | Export to PDF/CSV (premium) | Medium | None |
-| P3 | Multi-currency support | High | Exchange rate API |
 
 **Testing Requirements**: Insight accuracy validation, billing flow tests, feature gate tests.
 

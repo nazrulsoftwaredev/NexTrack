@@ -20,4 +20,9 @@ interface DueRepository {
     suspend fun updateDueItem(item: DueItem)
     suspend fun deleteDueItem(item: DueItem)
     fun getItemsForDue(dueId: Long): Flow<List<DueItem>>
+
+    // Summary queries for workers
+    suspend fun getOverdueDueCount(now: Long): Int
+    suspend fun getOverdueTotalRemaining(now: Long): Double
+    suspend fun getApproachingDueCount(start: Long, end: Long): Int
 }

@@ -61,4 +61,8 @@ class DueRepositoryImpl @Inject constructor(
     override fun getItemsForDue(dueId: Long): Flow<List<DueItem>> {
         return dao.getItemsForDue(dueId).map { list -> list.map { it.toModel() } }
     }
+
+    override suspend fun getOverdueDueCount(now: Long): Int = dao.getOverdueDueCount(now)
+    override suspend fun getOverdueTotalRemaining(now: Long): Double = dao.getOverdueTotalRemaining(now) ?: 0.0
+    override suspend fun getApproachingDueCount(start: Long, end: Long): Int = dao.getApproachingDueCount(start, end)
 }

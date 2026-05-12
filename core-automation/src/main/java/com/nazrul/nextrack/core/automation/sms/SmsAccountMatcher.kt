@@ -4,6 +4,26 @@ import com.nazrul.nextrack.core.domain.model.Wallet
 
 @Suppress("unused")
 object SmsAccountMatcher {
+
+    val BKASH_WALLET_TYPES = setOf("bkash", "mobile banking", "mobile wallet", "bkash personal", "bkash merchant")
+
+    /**
+     * Selects the best wallet for a parsed transaction.
+     * - For bKash SMS (no account number, identified by sender): matches wallets with bKash-type
+     * - For bank SMS (has account number): matches by last digits
+     */
+    fun resolveWallet(wallets: List<Wallet>, parsed: ParsedBankTransaction, parser: BankSmsParser): Wallet? {
+        // bKash: sender-based matching (no account number in SMS)
+        if (parser.isBkashSender(parsed.sender) && parsed.accountNumbers.isEmpty()) {
+            return wallets.firstOrNull { it.type.lowercase() in BKASH_WALLET_TYPES }
+        }
+        // Bank: account-number-based matching
+        if (parsed.accountNumbers.isNotEmpty()) {
+            return selectBestWallet(wallets, parsed.accountNumbers)
+        }
+        return null
+    }
+
     fun selectBestWallet(wallets: List<Wallet>, accountNumbers: Set<String>): Wallet? {
         if (wallets.isEmpty() || accountNumbers.isEmpty()) {
             return null

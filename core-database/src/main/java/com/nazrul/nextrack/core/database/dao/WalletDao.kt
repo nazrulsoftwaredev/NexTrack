@@ -13,11 +13,32 @@ interface WalletDao {
     suspend fun getWalletById(id: Long): WalletEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertWallet(wallet: WalletEntity)
+    suspend fun insertWallet(wallet: WalletEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWallets(wallets: List<WalletEntity>)
 
     @Update
     suspend fun updateWallet(wallet: WalletEntity)
 
     @Delete
     suspend fun deleteWallet(wallet: WalletEntity)
+
+    @Query("""
+        SELECT w.id, w.name,
+            COALESCE(
+                (SELECT SUM(CASE WHEN t.type = 'Income' THEN t.amount - t.fee 
+                                  WHEN t.type = 'Expense' THEN -(t.amount + t.fee) 
+                                  ELSE 0 END)
+                 FROM transactions t WHERE t.walletId = w.id), 0
+            ) + w.initialBalance as computedBalance
+        FROM wallets w
+    """)
+    fun getComputedBalances(): Flow<List<WalletBalanceResult>>
 }
+
+data class WalletBalanceResult(
+    val id: Long,
+    val name: String,
+    val computedBalance: Double
+)

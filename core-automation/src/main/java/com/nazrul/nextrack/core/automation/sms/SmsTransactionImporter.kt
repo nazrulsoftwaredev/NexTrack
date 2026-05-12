@@ -3,7 +3,6 @@ package com.nazrul.nextrack.core.automation.sms
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
-import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import javax.inject.Inject
@@ -13,7 +12,6 @@ import javax.inject.Singleton
 class SmsTransactionImporter @Inject constructor(
     private val inboxReader: SmsInboxReader,
     private val parser: BankSmsParser,
-    private val addTransactionUseCase: AddTransactionUseCase,
     private val walletRepository: WalletRepository,
     private val transactionRepository: TransactionRepository,
     private val stateStore: SmsImportStateStore
@@ -23,32 +21,36 @@ class SmsTransactionImporter @Inject constructor(
             return ImportResult(0, skipped = true)
         }
 
-        val state = stateStore.getLastState()
-        val messages = inboxReader.readInboxSince(state.lastDate, state.lastId)
-        if (messages.isEmpty()) return ImportResult(0)
-
         val wallets = walletRepository.getAllWallets().first()
         val defaultWalletId = wallets.firstOrNull { it.isDefault }?.id
             ?: wallets.firstOrNull()?.id
             ?: return ImportResult(0)
 
-        var importedCount = 0
-        val importedTransactions = mutableListOf<ImportedTransaction>()
+        var totalImported = 0
+        val allImportedSummary = mutableListOf<ImportedTransaction>()
 
-        for (message in messages) {
-            val parsed = parser.parse(message) ?: continue
-            val walletId = resolveWalletId(wallets, parsed.accountNumbers)
-                ?: if (parsed.accountNumbers.isEmpty()) defaultWalletId else null
-            if (walletId == null) continue
+        // Process in batches of 100 to avoid OOM
+        var hasMore = true
+        while (hasMore) {
+            val state = stateStore.getLastState()
+            val messages = inboxReader.readInboxSince(state.lastDate, state.lastId, limit = 100)
+            if (messages.isEmpty()) break
+            hasMore = messages.size == 100
 
-            // ─── Deduplication ──────────────────────────────────────────
-            if (isDuplicate(parsed, walletId)) {
-                Timber.d("SMS skipped (duplicate): txnId=${parsed.transactionId}, amount=${parsed.amount}")
-                continue
-            }
+            val transactionsToImport = mutableListOf<Transaction>()
 
-            addTransactionUseCase(
-                Transaction(
+            for (message in messages) {
+                val parsed = parser.parse(message) ?: continue
+                val walletId = SmsAccountMatcher.resolveWallet(wallets, parsed, parser)?.id
+                    ?: defaultWalletId
+                if (walletId == null) continue
+
+                if (isDuplicate(parsed, walletId)) {
+                    Timber.d("SMS skipped (duplicate): txnId=${parsed.transactionId}, amount=${parsed.amount}")
+                    continue
+                }
+
+                val transaction = Transaction(
                     walletId = walletId,
                     amount = parsed.amount,
                     type = parsed.type,
@@ -57,34 +59,32 @@ class SmsTransactionImporter @Inject constructor(
                     date = parsed.date,
                     transactionId = parsed.transactionId
                 )
+                transactionsToImport.add(transaction)
+                allImportedSummary.add(
+                    ImportedTransaction(parsed.amount, parsed.type, wallets.find { it.id == walletId }?.name ?: "Unknown")
+                )
+            }
+
+            if (transactionsToImport.isNotEmpty()) {
+                transactionRepository.insertTransactions(transactionsToImport)
+            }
+
+            val lastMessage = messages.last()
+            stateStore.updateLastState(
+                SmsImportStateStore.ImportState(lastDate = lastMessage.date, lastId = lastMessage.id)
             )
-            importedCount++
-            importedTransactions.add(
-                ImportedTransaction(parsed.amount, parsed.type, wallets.find { it.id == walletId }?.name ?: "Unknown")
-            )
+            totalImported += transactionsToImport.size
         }
 
-        val lastMessage = messages.last()
-        stateStore.updateLastState(
-            SmsImportStateStore.ImportState(lastDate = lastMessage.date, lastId = lastMessage.id)
-        )
-
-        return ImportResult(importedCount, transactions = importedTransactions)
+        return ImportResult(totalImported, transactions = allImportedSummary)
     }
 
-    /**
-     * Deduplication logic:
-     * 1. If SMS has a transactionId, check exact match
-     * 2. Otherwise, check fingerprint: same wallet + amount + type within 2-minute window
-     */
     private suspend fun isDuplicate(parsed: ParsedBankTransaction, walletId: Long): Boolean {
-        // Check by transaction ID first (most reliable)
         val txnId = parsed.transactionId
         if (!txnId.isNullOrBlank()) {
             return transactionRepository.existsByTransactionId(txnId)
         }
 
-        // Fingerprint check: same wallet, amount, type within ±2 minutes
         val windowMs = 2 * 60 * 1000L
         return transactionRepository.existsByFingerprint(
             walletId = walletId,

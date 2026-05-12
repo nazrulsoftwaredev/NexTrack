@@ -2,11 +2,13 @@ package com.nazrul.nextrack.features.timeline
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.nazrul.nextrack.core.domain.model.TimelineEntry
-import com.nazrul.nextrack.core.domain.usecase.timeline.GetTimelineEntriesUseCase
+import com.nazrul.nextrack.core.domain.repository.TimelineRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.launch
 import java.util.Calendar
 import javax.inject.Inject
 
@@ -20,10 +22,8 @@ enum class DateRange {
 
 @HiltViewModel
 class TimelineViewModel @Inject constructor(
-    private val getTimelineEntriesUseCase: GetTimelineEntriesUseCase
+    private val timelineRepository: TimelineRepository
 ) : ViewModel() {
-
-    private val _entries = MutableStateFlow<List<TimelineEntry>>(emptyList())
 
     private val _selectedFilter = MutableStateFlow(TimelineFilter.ALL)
     val selectedFilter: StateFlow<TimelineFilter> = _selectedFilter.asStateFlow()
@@ -34,54 +34,33 @@ class TimelineViewModel @Inject constructor(
     private val _customDateMillis = MutableStateFlow<Long?>(null)
     val customDateMillis: StateFlow<Long?> = _customDateMillis.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(true)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    val daysWithData: StateFlow<Set<Int>> = _entries
-        .map { entries ->
-            entries.asSequence()
-                .map { it.timestamp.toDayKey() }
-                .toSet()
-        }
+    val daysWithData: StateFlow<Set<Int>> = timelineRepository.getDaysWithData()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
-    val filteredEntries = combine(
-        _entries,
+    private data class FilterParams(val type: String?, val startTime: Long?, val endTime: Long?)
+
+    private val filterParams: Flow<FilterParams> = combine(
         _selectedFilter,
         _selectedDateRange,
         _customDateMillis
-    ) { entries, filter, dateRange, customDateMillis ->
-        val (startTime, endTime) = getRangeTimestamps(dateRange, customDateMillis)
-
-        entries.filter { entry ->
-            val inDateRange = when (dateRange) {
-                DateRange.ALL -> true
-                else -> entry.timestamp in startTime..endTime
-            }
-            val inTypeFilter = when (filter) {
-                TimelineFilter.ALL -> true
-                TimelineFilter.TRANSACTIONS -> entry.type == "TRANSACTION"
-                TimelineFilter.WORK -> entry.type == "WORK"
-                TimelineFilter.DUES -> entry.type == "DUE"
-                TimelineFilter.TRANSFERS -> entry.type == "TRANSFER_IN" || entry.type == "TRANSFER_OUT"
-            }
-            inDateRange && inTypeFilter
+    ) { filter, dateRange, customDate ->
+        val type = when (filter) {
+            TimelineFilter.ALL -> null
+            TimelineFilter.TRANSACTIONS -> "TRANSACTION"
+            TimelineFilter.WORK -> "WORK"
+            TimelineFilter.DUES -> "DUE"
+            TimelineFilter.TRANSFERS -> "TRANSFER"
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    init {
-        loadEntries()
+        val (start, end) = getRangeTimestamps(dateRange, customDate)
+        FilterParams(type, if (dateRange == DateRange.ALL) null else start, if (dateRange == DateRange.ALL) null else end)
     }
 
-    private fun loadEntries() {
-        _isLoading.value = true
-        viewModelScope.launch {
-            getTimelineEntriesUseCase().collect {
-                _entries.value = it
-                _isLoading.value = false
-            }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val pagedEntries: Flow<PagingData<TimelineEntry>> = filterParams
+        .flatMapLatest { params ->
+            timelineRepository.getTimelineEntriesPaged(params.type, params.startTime, params.endTime)
         }
-    }
+        .cachedIn(viewModelScope)
 
     fun setFilter(filter: TimelineFilter) {
         _selectedFilter.value = filter
@@ -114,21 +93,11 @@ class TimelineViewModel @Inject constructor(
     }
 }
 
-private fun Long.toDayKey(): Int {
-    val cal = Calendar.getInstance().apply { timeInMillis = this@toDayKey }
-    val y = cal.get(Calendar.YEAR)
-    val m = cal.get(Calendar.MONTH) + 1
-    val d = cal.get(Calendar.DAY_OF_MONTH)
-    return (y * 10000) + (m * 100) + d
-}
-
 private fun getStartEndOfDay(baseMillis: Long): Pair<Long, Long> {
     val start = Calendar.getInstance().apply {
         timeInMillis = baseMillis
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
     val end = Calendar.getInstance().apply {
         timeInMillis = start

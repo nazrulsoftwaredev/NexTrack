@@ -17,10 +17,13 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object Work : Screen("work", "Projects", Icons.Default.BusinessCenter)
     object Goals : Screen("goals", "Goals", Icons.Default.Star)
     object Dues : Screen("dues", "Dues", Icons.Default.Flag)
-    object Settings : Screen("settings", "Settings", Icons.Default.Settings)
     object Backup : Screen("backup", "Backup", Icons.Default.Backup)
 
     // Details
+    object WalletDetail : Screen("wallet_detail/{walletId}", "Wallet Details", Icons.Default.AccountBalanceWallet) {
+        fun createRoute(walletId: Long) = "wallet_detail/$walletId"
+    }
+
     object DueDetails : Screen("due_details/{dueId}", "Due Details", Icons.Default.Flag) {
         fun createRoute(dueId: Long) = "due_details/$dueId"
     }
@@ -57,17 +60,16 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
 
 val bottomNavItems = listOf(
     Screen.Dashboard,
-    Screen.Analytics,
+    Screen.Wallets,
     Screen.Calendar,
     Screen.Network
 )
 
 val profileHubItems = listOf(
     Screen.Timeline,
-    Screen.Wallets,
+    Screen.Analytics,
     Screen.Work,
     Screen.Goals,
     Screen.Dues,
-    Screen.Settings,
     Screen.Backup
 )
