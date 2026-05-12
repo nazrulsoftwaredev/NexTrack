@@ -17,6 +17,8 @@ import javax.inject.Inject
 data class AddWorkUiState(
     val date: Long = System.currentTimeMillis(),
     val networkEntities: List<NetworkEntity> = emptyList(),
+    val startTime: Long? = null,
+    val endTime: Long? = null,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val savedSuccessfully: Boolean = false
@@ -50,6 +52,14 @@ class AddWorkViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(date = date)
     }
 
+    fun setStartTime(time: Long?) {
+        _uiState.value = _uiState.value.copy(startTime = time)
+    }
+
+    fun setEndTime(time: Long?) {
+        _uiState.value = _uiState.value.copy(endTime = time)
+    }
+
     fun saveWork(
         networkEntityId: Long,
         title: String,
@@ -58,8 +68,6 @@ class AddWorkViewModel @Inject constructor(
         status: String,
         location: String,
         priority: String,
-        startTime: Long?,
-        endTime: Long?,
         income: Double,
         advancePaid: Double,
         workerCost: Double,
@@ -80,8 +88,8 @@ class AddWorkViewModel @Inject constructor(
                     status = status,
                     location = location,
                     priority = priority,
-                    startTime = startTime,
-                    endTime = endTime,
+                    startTime = _uiState.value.startTime,
+                    endTime = _uiState.value.endTime,
                     income = income,
                     advancePaid = advancePaid,
                     workerCost = workerCost,

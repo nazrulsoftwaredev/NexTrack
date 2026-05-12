@@ -41,6 +41,14 @@ fun DashboardScreen(
     val spacing = NexTheme.spacing
     val colors = NexTheme.colors
 
+    // derivedStateOf — only recompute when uiState changes
+    val netMonthly by remember { derivedStateOf { uiState.monthlyIncome - uiState.monthlyExpense } }
+    val savingsRate by remember { derivedStateOf {
+        if (uiState.monthlyIncome > 0) (netMonthly / uiState.monthlyIncome).coerceIn(0.0, 1.0).toFloat() else 0f
+    } }
+    val totalDue by remember { derivedStateOf { uiState.pendingPayables + uiState.pendingReceivables } }
+    val recentTransactions by remember { derivedStateOf { uiState.recentTransactions.take(5) } }
+
     if (uiState.isLoading) {
         Box(modifier = Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = colors.primary, strokeWidth = 3.dp)
@@ -65,8 +73,8 @@ fun DashboardScreen(
                 item {
                     HeroBalanceCard(
                         totalBalance = uiState.totalBalance,
-                        netMonthly = netIncome(uiState),
-                        savingsRate = savingsRate(uiState),
+                        netMonthly = netMonthly,
+                        savingsRate = savingsRate,
                         isVisible = isBalanceVisible,
                         onToggleVisibility = { isBalanceVisible = !isBalanceVisible })
                 }
@@ -77,7 +85,6 @@ fun DashboardScreen(
 
                 item {
                     // Alert chip (only when meaningful)
-                    val totalDue = uiState.pendingPayables + uiState.pendingReceivables
                     if (totalDue > 0) {
                         DueWarningChip(totalDue = totalDue, onClick = onNavigateToAddDue)
                     }
@@ -135,7 +142,7 @@ fun DashboardScreen(
                 }
 
 
-                if (uiState.recentTransactions.isNotEmpty()) {
+                if (recentTransactions.isNotEmpty()) {
                     item { Spacer(Modifier.height(spacing.sectionGap)) }
                     item {
                         SectionHeader(
@@ -154,7 +161,7 @@ fun DashboardScreen(
                             containerColor = colors.surface.copy(alpha = 0.55f)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                                uiState.recentTransactions.take(5).forEach { transaction ->
+                                uiState.recentTransactions.forEach { transaction ->
                                     TransactionItem(
                                         transaction = transaction,
                                         onClick = { selectedTransaction = transaction }
@@ -175,7 +182,3 @@ fun DashboardScreen(
     }
 }
 
-private fun netIncome(state: DashboardUiState): Double = state.monthlyIncome - state.monthlyExpense
-private fun savingsRate(state: DashboardUiState): Float =
-    if (state.monthlyIncome > 0) (netIncome(state) / state.monthlyIncome).coerceIn(0.0, 1.0)
-        .toFloat() else 0f

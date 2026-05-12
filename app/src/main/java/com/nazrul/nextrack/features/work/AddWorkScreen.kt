@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.features.work
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,25 +10,33 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
-import com.nazrul.nextrack.core.ui.components.AppButton
-import com.nazrul.nextrack.core.ui.components.AppDropdown
-import com.nazrul.nextrack.core.ui.components.AppTextField
-import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
+import java.util.Calendar
+
+// Category colors and data
+val categoryColors = mapOf(
+    "Event" to Color(0xFFFF6B6B),
+    "CCTV" to Color(0xFF4ECDC4),
+    "Repair" to Color(0xFFFFA500),
+    "Lighting" to Color(0xFFFFD700),
+    "Installation" to Color(0xFF6C5CE7),
+    "Other" to Color(0xFF95A5A6)
+)
+
+val workCategories = listOf("Event", "CCTV", "Repair", "Lighting", "Installation", "Other")
+val workPriorities = listOf("Low", "Medium", "High", "Emergency")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +46,8 @@ fun AddWorkScreen(
     viewModel: AddWorkViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
 
     LaunchedEffect(date) {
         viewModel.setDate(date)
@@ -49,29 +60,47 @@ fun AddWorkScreen(
     }
     
     var title by remember { mutableStateOf("") }
+    var clientSearch by remember { mutableStateOf("") }
     var selectedEntity by remember { mutableStateOf<NetworkEntity?>(null) }
-    var category by remember { mutableStateOf("Installation") }
+    var categorySearch by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Installation") }
     var priority by remember { mutableStateOf("Medium") }
     var location by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Scheduled") }
-    var description by remember { mutableStateOf("") }
-    
+
     // Financials
     var budget by remember { mutableStateOf("") }
     var advance by remember { mutableStateOf("") }
-    var workerCost by remember { mutableStateOf("") }
-    var equipmentCost by remember { mutableStateOf("") }
-    var transportCost by remember { mutableStateOf("") }
-    
-    // Progress
-    var progress by remember { mutableFloatStateOf(0f) }
 
-    // Date Picker State
+    // Date/Time Picker State
     var showDatePicker by remember { mutableStateOf(false) }
+    var showStartTimePicker by remember { mutableStateOf(false) }
+    var showEndTimePicker by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
-    val dateFormat = remember { SimpleDateFormat("EEEE, MMM dd, yyyy", Locale.getDefault()) }
+    val dateFormat = remember { SimpleDateFormat("EEE, MMM dd", Locale.getDefault()) }
+    val timeFormat = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
 
+    val filteredClients = remember(clientSearch) {
+        if (clientSearch.isBlank()) {
+            uiState.networkEntities.take(5)
+        } else {
+            uiState.networkEntities.filter {
+                it.name.contains(clientSearch, ignoreCase = true)
+            }.take(6)
+        }
+    }
+
+    val filteredCategories = remember(categorySearch) {
+        if (categorySearch.isBlank()) {
+            workCategories.take(5)
+        } else {
+            workCategories.filter {
+                it.contains(categorySearch, ignoreCase = true)
+            }
+        }
+    }
+
+    // Date Picker Dialog
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = uiState.date)
         DatePickerDialog(
@@ -90,17 +119,110 @@ fun AddWorkScreen(
         }
     }
 
+    // Start Time Picker Dialog
+    if (showStartTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = if (uiState.startTime != null) {
+                Calendar.getInstance().apply { timeInMillis = uiState.startTime!! }.get(Calendar.HOUR_OF_DAY)
+            } else 9,
+            initialMinute = if (uiState.startTime != null) {
+                Calendar.getInstance().apply { timeInMillis = uiState.startTime!! }.get(Calendar.MINUTE)
+            } else 0
+        )
+        TimePickerModal(
+            onDismiss = { showStartTimePicker = false },
+            onConfirm = {
+                val cal = Calendar.getInstance().apply { timeInMillis = uiState.date }
+                cal.set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                cal.set(Calendar.MINUTE, timePickerState.minute)
+                viewModel.setStartTime(cal.timeInMillis)
+                showStartTimePicker = false
+            },
+            timePickerState = timePickerState
+        )
+    }
+
+    // End Time Picker Dialog
+    if (showEndTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = if (uiState.endTime != null) {
+                Calendar.getInstance().apply { timeInMillis = uiState.endTime!! }.get(Calendar.HOUR_OF_DAY)
+            } else 17,
+            initialMinute = if (uiState.endTime != null) {
+                Calendar.getInstance().apply { timeInMillis = uiState.endTime!! }.get(Calendar.MINUTE)
+            } else 0
+        )
+        TimePickerModal(
+            onDismiss = { showEndTimePicker = false },
+            onConfirm = {
+                val cal = Calendar.getInstance().apply { timeInMillis = uiState.date }
+                cal.set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                cal.set(Calendar.MINUTE, timePickerState.minute)
+                viewModel.setEndTime(cal.timeInMillis)
+                showEndTimePicker = false
+            },
+            timePickerState = timePickerState
+        )
+    }
+
     Scaffold(
-        containerColor = Neutral900,
+        containerColor = colors.background,
         topBar = {
             AppTopBar(
                 title = "Create New Project",
+                subtitle = "Fast and secure setup",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Neutral100)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
                     }
                 }
             )
+        },
+        bottomBar = {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.background.copy(alpha = 0.95f),
+                tonalElevation = 8.dp
+            ) {
+                Box(Modifier.padding(spacing.screenPadding).padding(bottom = spacing.md)) {
+                    Button(
+                        onClick = {
+                            selectedEntity?.let {
+                                viewModel.saveWork(
+                                    networkEntityId = it.id,
+                                    title = title,
+                                    category = selectedCategory,
+                                    description = "",
+                                    status = "Scheduled",
+                                    location = location,
+                                    priority = priority,
+                                    income = budget.toDoubleOrNull() ?: 0.0,
+                                    advancePaid = advance.toDoubleOrNull() ?: 0.0,
+                                    workerCost = 0.0,
+                                    equipmentCost = 0.0,
+                                    transportCost = 0.0,
+                                    progress = 0,
+                                    notes = ""
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(58.dp),
+                        enabled = title.isNotBlank() && selectedEntity != null && !uiState.isSaving,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NexTheme.colors.primary,
+                            contentColor = Color.White,
+                            disabledContainerColor = NexTheme.colors.primary.copy(alpha = 0.2f)
+                        ),
+                        shape = RoundedCornerShape(22.dp)
+                    ) {
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
+                        } else {
+                            Text("Launch Project", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
     ) { padding ->
         Column(
@@ -108,236 +230,277 @@ fun AddWorkScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(scrollState)
-                .padding(bottom = 40.dp)
+                .padding(horizontal = spacing.screenPadding, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Section 1: Project Identity
-            FormSection(title = "Project Identity", icon = Icons.Default.Info) {
-                AppTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = "Project Title",
-                    placeholder = "e.g., Basundhara Wedding Lighting",
-                    modifier = Modifier.fillMaxWidth()
-                )
-                
-                Spacer(Modifier.height(16.dp))
-                
-                AppDropdown(
-                    label = "Client / Customer",
-                    options = uiState.networkEntities,
-                    selectedOption = selectedEntity,
-                    onOptionSelected = { selectedEntity = it },
-                    optionToString = { it.name },
-                    placeholder = "Select client from network",
-                    modifier = Modifier.fillMaxWidth()
-                )
-                
-                Spacer(Modifier.height(16.dp))
-                
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        AppDropdown(
-                            label = "Category",
-                            options = listOf("Event", "CCTV", "Repair", "Lighting", "Installation", "Other"),
-                            selectedOption = category,
-                            onOptionSelected = { category = it },
-                            optionToString = { it },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    Box(Modifier.weight(1f)) {
-                        AppDropdown(
-                            label = "Priority",
-                            options = listOf("Low", "Medium", "High", "Emergency"),
-                            selectedOption = priority,
-                            onOptionSelected = { priority = it },
-                            optionToString = { it },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
+            // Project Title
+            PremiumTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = "Project Title",
+                placeholder = "e.g., Wedding Lighting Setup",
+                modifier = Modifier.fillMaxWidth()
+            )
 
-            // Section 2: Schedule
-            FormSection(title = "Schedule", icon = Icons.Default.CalendarToday) {
-                Surface(
-                    color = Neutral850,
-                    shape = RoundedCornerShape(NexTheme.radius.md),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showDatePicker = true },
-                    border = BorderStroke(1.dp, Neutral800)
+            // Client Search with Suggestions
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PremiumSearchInput(
+                    value = clientSearch,
+                    onValueChange = { clientSearch = it },
+                    placeholder = "Search client...",
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                AnimatedVisibility(
+                    visible = filteredClients.isNotEmpty() && clientSearch.isNotEmpty() || (clientSearch.isEmpty() && selectedEntity == null),
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
                 ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Event, null, tint = Primary400, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = colors.surface.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                    ) {
                         Column {
-                            Text("Scheduled Date", style = MaterialTheme.typography.labelSmall, color = Neutral400)
-                            Text(dateFormat.format(Date(uiState.date)), style = MaterialTheme.typography.bodyMedium, color = Neutral100, fontWeight = FontWeight.Bold)
+                            filteredClients.forEach { client ->
+                                SuggestionItem(
+                                    suggestion = SuggestionItemData(
+                                        id = client.id.toString(),
+                                        title = client.name,
+                                        subtitle = "Client",
+                                        color = NexTheme.colors.primary
+                                    ),
+                                    onClick = {
+                                        selectedEntity = client
+                                        clientSearch = ""
+                                    }
+                                )
+                            }
                         }
                     }
                 }
-                
-                Spacer(Modifier.height(12.dp))
-                
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TimeInputCard(label = "Start Time", time = "09:00 AM", modifier = Modifier.weight(1f))
-                    TimeInputCard(label = "End Time", time = "05:00 PM", modifier = Modifier.weight(1f))
-                }
-            }
 
-            // Section 3: Location
-            FormSection(title = "Location Details", icon = Icons.Default.LocationOn) {
-                AppTextField(
-                    value = location,
-                    onValueChange = { location = it },
-                    label = "Venue / Address",
-                    placeholder = "Enter full address or venue name",
-                    leadingIcon = { Icon(Icons.Default.Map, null, tint = Neutral500) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Section 4: Financial Overview
-            FormSection(title = "Financial Overview", icon = Icons.Default.Payments) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppTextField(
-                        value = budget,
-                        onValueChange = { budget = it },
-                        label = "Total Budget (৳)",
-                        placeholder = "0.00",
-                        modifier = Modifier.weight(1f)
-                    )
-                    AppTextField(
-                        value = advance,
-                        onValueChange = { advance = it },
-                        label = "Advance Paid (৳)",
-                        placeholder = "0.00",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppTextField(
-                        value = workerCost,
-                        onValueChange = { workerCost = it },
-                        label = "Worker Cost (৳)",
-                        placeholder = "0.00",
-                        modifier = Modifier.weight(1f)
-                    )
-                    AppTextField(
-                        value = equipmentCost,
-                        onValueChange = { equipmentCost = it },
-                        label = "Equipment (৳)",
-                        placeholder = "0.00",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                AppTextField(
-                    value = transportCost,
-                    onValueChange = { transportCost = it },
-                    label = "Transport Cost (৳)",
-                    placeholder = "0.00",
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Section 5: Status & Progress
-            FormSection(title = "Additional Details", icon = Icons.Default.Notes) {
-                Text("Initial Progress (${progress.toInt()}%)", style = MaterialTheme.typography.labelSmall, color = Neutral400)
-                Slider(
-                    value = progress,
-                    onValueChange = { progress = it },
-                    valueRange = 0f..100f,
-                    steps = 3,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Primary500,
-                        activeTrackColor = Primary500,
-                        inactiveTrackColor = Neutral800
-                    )
-                )
-                
-                Spacer(Modifier.height(12.dp))
-                
-                AppTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = "Internal Notes",
-                    placeholder = "Specific instructions, materials list, etc.",
-                    singleLine = false,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Spacer(Modifier.height(32.dp))
-
-            AppButton(
-                onClick = {
-                    selectedEntity?.let {
-                        viewModel.saveWork(
-                            networkEntityId = it.id,
-                            title = title,
-                            category = category,
-                            description = description,
-                            status = "Scheduled", // Default status
-                            location = location,
-                            priority = priority,
-                            startTime = null,
-                            endTime = null,
-                            income = budget.toDoubleOrNull() ?: 0.0,
-                            advancePaid = advance.toDoubleOrNull() ?: 0.0,
-                            workerCost = workerCost.toDoubleOrNull() ?: 0.0,
-                            equipmentCost = equipmentCost.toDoubleOrNull() ?: 0.0,
-                            transportCost = transportCost.toDoubleOrNull() ?: 0.0,
-                            progress = progress.toInt(),
-                            notes = ""
-                        )
+                if (selectedEntity != null) {
+                    Surface(
+                        shape = RoundedCornerShape(NexTheme.radius.full),
+                        color = NexTheme.colors.primary.copy(alpha = 0.1f),
+                        border = BorderStroke(1.dp, NexTheme.colors.primary.copy(alpha = 0.2f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                selectedEntity!!.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NexTheme.colors.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Remove",
+                                modifier = Modifier.size(16.dp).clickable { selectedEntity = null },
+                                tint = NexTheme.colors.primary
+                            )
+                        }
                     }
-                },
-                enabled = title.isNotBlank() && selectedEntity != null && !uiState.isSaving,
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .fillMaxWidth()
-            ) {
-                if (uiState.isSaving) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.Black)
-                } else {
-                    Text("Launch Project", style = MaterialTheme.typography.labelLarge, color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             }
+
+            // Category Search with Suggestions
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PremiumSearchInput(
+                    value = categorySearch,
+                    onValueChange = { categorySearch = it },
+                    placeholder = "Search category...",
+                    brandColor = categoryColors[selectedCategory] ?: NexTheme.colors.primary,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                AnimatedVisibility(
+                    visible = filteredCategories.isNotEmpty(),
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = colors.surface.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                    ) {
+                        Column {
+                            filteredCategories.forEach { cat ->
+                                SuggestionItem(
+                                    suggestion = SuggestionItemData(
+                                        id = cat,
+                                        title = cat,
+                                        subtitle = "Category",
+                                        color = categoryColors[cat] ?: NexTheme.colors.primary
+                                    ),
+                                    onClick = {
+                                        selectedCategory = cat
+                                        categorySearch = ""
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(NexTheme.radius.full),
+                    color = (categoryColors[selectedCategory] ?: NexTheme.colors.primary).copy(alpha = 0.1f),
+                    border = BorderStroke(1.dp, (categoryColors[selectedCategory] ?: NexTheme.colors.primary).copy(alpha = 0.2f))
+                ) {
+                    Text(
+                        selectedCategory,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = categoryColors[selectedCategory] ?: NexTheme.colors.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Priority
+            PremiumSearchInput(
+                value = priority,
+                onValueChange = { },
+                placeholder = priority,
+                modifier = Modifier.fillMaxWidth().clickable {
+                    val options = workPriorities
+                    priority = options[(options.indexOf(priority) + 1) % options.size]
+                }
+            )
+
+            // Date and Time
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true },
+                shape = RoundedCornerShape(22.dp),
+                color = colors.surface.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Default.Event, null, tint = NexTheme.colors.primary, modifier = Modifier.size(20.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Scheduled Date", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        Text(dateFormat.format(Date(uiState.date)), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // Start and End Time
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                TimePickerCard(
+                    label = "Start Time",
+                    time = if (uiState.startTime != null) timeFormat.format(Date(uiState.startTime!!)) else "09:00 AM",
+                    onClick = { showStartTimePicker = true },
+                    modifier = Modifier.weight(1f)
+                )
+                TimePickerCard(
+                    label = "End Time",
+                    time = if (uiState.endTime != null) timeFormat.format(Date(uiState.endTime!!)) else "05:00 PM",
+                    onClick = { showEndTimePicker = true },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Location
+            PremiumTextField(
+                value = location,
+                onValueChange = { location = it },
+                label = "Location / Venue",
+                placeholder = "Enter address or venue name",
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Budget and Advance
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                PremiumTextField(
+                    value = budget,
+                    onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) budget = it },
+                    label = "Total Budget (৳)",
+                    placeholder = "0.00",
+                    modifier = Modifier.weight(1f)
+                )
+                PremiumTextField(
+                    value = advance,
+                    onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) advance = it },
+                    label = "Advance Paid (৳)",
+                    placeholder = "0.00",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(Modifier.height(100.dp))
         }
     }
 }
 
 @Composable
-fun FormSection(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Neutral500, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Neutral500, letterSpacing = 1.sp)
-        }
-        Spacer(Modifier.height(16.dp))
-        content()
-    }
-}
-
-@Composable
-fun TimeInputCard(label: String, time: String, modifier: Modifier = Modifier) {
+fun TimePickerCard(
+    label: String,
+    time: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Surface(
-        color = Neutral850,
-        shape = RoundedCornerShape(NexTheme.radius.md),
-        modifier = modifier.clickable { },
-        border = BorderStroke(1.dp, Neutral800)
+        shape = RoundedCornerShape(22.dp),
+        color = NexTheme.colors.surface.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)),
+        modifier = modifier.clickable(onClick = onClick).height(58.dp)
     ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Neutral500)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AccessTime, null, tint = Neutral300, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(time, style = MaterialTheme.typography.bodyMedium, color = Neutral100, fontWeight = FontWeight.Medium)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Default.AccessTime, null, tint = NexTheme.colors.textMuted, modifier = Modifier.size(14.dp))
+                Text(time, style = MaterialTheme.typography.bodyMedium, color = NexTheme.colors.textPrimary, fontWeight = FontWeight.Medium)
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimePickerModal(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    timePickerState: TimePickerState
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+        title = {
+            Text("Select Time", style = MaterialTheme.typography.headlineSmall)
+        },
+        text = {
+            TimePicker(state = timePickerState)
+        }
+    )
 }

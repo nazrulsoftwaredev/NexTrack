@@ -1,7 +1,6 @@
 package com.nazrul.nextrack.ui
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -135,10 +134,10 @@ fun NexTrackAppShell(
                 navController = navController,
                 startDestination = Screen.Dashboard.route,
                 modifier = Modifier.fillMaxSize(),
-                enterTransition = { fadeIn(tween(300)) },
-                exitTransition = { fadeOut(tween(300)) },
-                popEnterTransition = { fadeIn(tween(300)) },
-                popExitTransition = { fadeOut(tween(300)) }
+                enterTransition = { Animations.fadeEnter },
+                exitTransition = { Animations.fadeExit },
+                popEnterTransition = { Animations.fadeEnter },
+                popExitTransition = { Animations.fadeExit }
             ) {
                 // Bottom Nav
                 composable(Screen.Dashboard.route) {
@@ -228,10 +227,10 @@ fun NexTrackAppShell(
                 composable(
                     Screen.DueDetails.route,
                     arguments = listOf(navArgument("dueId") { type = NavType.LongType }),
-                    enterTransition = { slideInHorizontally(tween(300)) { it } },
-                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
-                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
-                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
                 ) {
                     DueDetailsScreen(
                         onBack = { navController.popBackStack() },
@@ -241,30 +240,30 @@ fun NexTrackAppShell(
                 composable(
                     Screen.DueItemsHistory.route,
                     arguments = listOf(navArgument("dueId") { type = NavType.LongType }),
-                    enterTransition = { slideInHorizontally(tween(300)) { it } },
-                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
-                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
-                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
                 ) {
                     DueItemsHistoryScreen(onBack = { navController.popBackStack() })
                 }
                 composable(
                     Screen.GoalDetails.route,
                     arguments = listOf(navArgument("goalId") { type = NavType.LongType }),
-                    enterTransition = { slideInHorizontally(tween(300)) { it } },
-                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
-                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
-                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
                 ) {
                     GoalDetailsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(
                     Screen.MemberDetails.route,
                     arguments = listOf(navArgument("memberId") { type = NavType.LongType }),
-                    enterTransition = { slideInHorizontally(tween(300)) { it } },
-                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
-                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
-                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
                 ) {
                     MemberDetailsScreen(
                         onBack = { navController.popBackStack() },
@@ -275,10 +274,10 @@ fun NexTrackAppShell(
                 composable(
                     Screen.EditNetworkEntity.route,
                     arguments = listOf(navArgument("memberId") { type = NavType.LongType }),
-                    enterTransition = { slideInHorizontally(tween(300)) { it } },
-                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
-                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
-                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
                 ) {
                     EditNetworkEntityScreen(
                         onBack = { navController.popBackStack() },
@@ -289,19 +288,19 @@ fun NexTrackAppShell(
                 }
                 composable(
                     Screen.Transfer.route,
-                    enterTransition = { slideInHorizontally(tween(300)) { it } },
-                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
-                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
-                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
                 ) { TransferScreen(onBack = { navController.popBackStack() }) }
 
                 composable(
                     Screen.WalletDetail.route,
                     arguments = listOf(navArgument("walletId") { type = NavType.LongType }),
-                    enterTransition = { slideInHorizontally(tween(300)) { it } },
-                    exitTransition = { slideOutHorizontally(tween(300)) { it } },
-                    popEnterTransition = { slideInHorizontally(tween(300)) { -it } },
-                    popExitTransition = { slideOutHorizontally(tween(300)) { it } }
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
                 ) {
                     WalletDetailScreen(onBackClick = { navController.popBackStack() })
                 }
@@ -310,43 +309,43 @@ fun NexTrackAppShell(
                 composable(
                     Screen.AddTransaction.route,
                     arguments = listOf(navArgument("type") { type = NavType.StringType }),
-                    enterTransition = { slideInVertically(tween(300)) { it } },
-                    exitTransition = { slideOutVertically(tween(300)) { it } },
-                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
-                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                    enterTransition = { Animations.slideUpEnter },
+                    exitTransition = { Animations.slideUpExit },
+                    popEnterTransition = { Animations.fadeEnter },
+                    popExitTransition = { Animations.slideUpExit }
                 ) { entry ->
                     AddTransactionScreen(type = entry.arguments?.getString("type") ?: "expense", onBack = { navController.popBackStack() })
                 }
                 composable(
                     Screen.AddWork.route,
                     arguments = listOf(navArgument("date") { type = NavType.LongType }),
-                    enterTransition = { slideInVertically(tween(300)) { it } },
-                    exitTransition = { slideOutVertically(tween(300)) { it } },
-                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
-                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                    enterTransition = { Animations.slideUpEnter },
+                    exitTransition = { Animations.slideUpExit },
+                    popEnterTransition = { Animations.fadeEnter },
+                    popExitTransition = { Animations.slideUpExit }
                 ) { entry ->
                     AddWorkScreen(date = entry.arguments?.getLong("date") ?: System.currentTimeMillis(), onBack = { navController.popBackStack() })
                 }
                 composable(
                     Screen.AddWallet.route,
-                    enterTransition = { slideInVertically(tween(300)) { it } },
-                    exitTransition = { slideOutVertically(tween(300)) { it } },
-                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
-                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                    enterTransition = { Animations.slideUpEnter },
+                    exitTransition = { Animations.slideUpExit },
+                    popEnterTransition = { Animations.fadeEnter },
+                    popExitTransition = { Animations.slideUpExit }
                 ) { AddWalletScreen(onBack = { navController.popBackStack() }) }
                 composable(
                     Screen.AddDue.route,
-                    enterTransition = { slideInVertically(tween(300)) { it } },
-                    exitTransition = { slideOutVertically(tween(300)) { it } },
-                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
-                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                    enterTransition = { Animations.slideUpEnter },
+                    exitTransition = { Animations.slideUpExit },
+                    popEnterTransition = { Animations.fadeEnter },
+                    popExitTransition = { Animations.slideUpExit }
                 ) { DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) }) }
                 composable(
                     Screen.AddNetworkEntity.route,
-                    enterTransition = { slideInVertically(tween(300)) { it } },
-                    exitTransition = { slideOutVertically(tween(300)) { it } },
-                    popEnterTransition = { slideInVertically(tween(300)) { -it } },
-                    popExitTransition = { slideOutVertically(tween(300)) { it } }
+                    enterTransition = { Animations.slideUpEnter },
+                    exitTransition = { Animations.slideUpExit },
+                    popEnterTransition = { Animations.fadeEnter },
+                    popExitTransition = { Animations.slideUpExit }
                 ) { AddNetworkEntityScreen(onBack = { navController.popBackStack() }) }
             }
         }
