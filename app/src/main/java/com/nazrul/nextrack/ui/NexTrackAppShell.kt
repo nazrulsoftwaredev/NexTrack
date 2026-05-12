@@ -51,17 +51,25 @@ import com.nazrul.nextrack.features.work.WorkScreen
 import com.nazrul.nextrack.navigation.*
 
 @Composable
-fun NexTrackAppShell() {
+fun NexTrackAppShell(
+    userName: String = "User",
+    userEmail: String = "",
+    onLogout: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var activeModal by remember { mutableStateOf<AppModal>(AppModal.None) }
+    val userInitials = userName.split(" ").take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
 
     val topLevelRoutes = remember { bottomNavItems.map { it.route } + profileHubItems.map { it.route } }
     val showBottomBar = currentRoute in topLevelRoutes
 
     when (activeModal) {
         AppModal.ProfileHub -> ProfileHubSheet(
+            userName = userName,
+            userEmail = userEmail,
+            userInitials = userInitials,
             onDismiss = { activeModal = AppModal.None },
             onItemClick = { screen ->
                 activeModal = AppModal.None
@@ -69,7 +77,8 @@ fun NexTrackAppShell() {
                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true; restoreState = true
                 }
-            }
+            },
+            onLogout = { activeModal = AppModal.None; onLogout() }
         )
         AppModal.QuickActions -> QuickActionsSheet(
             onDismiss = { activeModal = AppModal.None },
@@ -133,7 +142,7 @@ fun NexTrackAppShell() {
                 // Bottom Nav
                 composable(Screen.Dashboard.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Dashboard", subtitle = "Overview", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Dashboard", subtitle = "Overview", userInitials = userInitials, onProfileClick = { activeModal = AppModal.ProfileHub })
                         DashboardScreen(
                             onNavigateToGoals = { navController.navigate(Screen.Goals.route) },
                             onNavigateToWork = { navController.navigate(Screen.Work.route) },
@@ -149,19 +158,19 @@ fun NexTrackAppShell() {
                 }
                 composable(Screen.Analytics.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Analytics", subtitle = "Financial insights", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Analytics", subtitle = "Financial insights", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         AnalyticsScreen()
                     }
                 }
                 composable(Screen.Timeline.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Timeline", subtitle = "Activity history", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Timeline", subtitle = "Activity history", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         TimelineScreen()
                     }
                 }
                 composable(Screen.Calendar.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Calendar", subtitle = "Schedule view", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Calendar", subtitle = "Schedule view", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         CalendarScreen(
                             onAddWorkLog = { date -> navController.navigate(Screen.AddWork.createRoute(date)) },
                             onOpenLog = { /* navigate to details if implemented */ }
@@ -172,7 +181,7 @@ fun NexTrackAppShell() {
                 // Profile Hub
                 composable(Screen.Wallets.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Wallets", subtitle = "Manage accounts", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Wallets", subtitle = "Manage accounts", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         WalletScreen(
                             onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
                             onNavigateToWalletDetail = { id -> navController.navigate(Screen.WalletDetail.createRoute(id)) },
@@ -182,25 +191,25 @@ fun NexTrackAppShell() {
                 }
                 composable(Screen.Work.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Projects", subtitle = "Track operations", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Projects", subtitle = "Track operations", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         WorkScreen(onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) })
                     }
                 }
                 composable(Screen.Goals.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Goals", subtitle = "Savings targets", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Goals", subtitle = "Savings targets", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         GoalsScreen()
                     }
                 }
                 composable(Screen.Dues.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Dues", subtitle = "Receivables & payables", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Dues", subtitle = "Receivables & payables", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) })
                     }
                 }
                 composable(Screen.Network.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Network", subtitle = "Contacts & clients", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Network", subtitle = "Contacts & clients", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         NetworkScreen(
                             onNavigateToAddNetworkEntity = { navController.navigate(Screen.AddNetworkEntity.route) },
                             onNavigateToMemberDetails = { id -> navController.navigate(Screen.MemberDetails.createRoute(id)) }
@@ -209,7 +218,7 @@ fun NexTrackAppShell() {
                 }
                 composable(Screen.Backup.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Backup", subtitle = "Data management", onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Backup", subtitle = "Data management", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
                         BackupScreen()
                     }
                 }
@@ -390,17 +399,24 @@ private fun QuickActionCard(title: String, icon: ImageVector, color: Color, modi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileHubSheet(onDismiss: () -> Unit, onItemClick: (Screen) -> Unit) {
+fun ProfileHubSheet(
+    userName: String,
+    userEmail: String,
+    userInitials: String,
+    onDismiss: () -> Unit,
+    onItemClick: (Screen) -> Unit,
+    onLogout: () -> Unit
+) {
     AppBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(Primary500.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                    Text("NI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Primary500)
+                    Text(userInitials, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Primary500)
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text("Nazrul Islam", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100)
-                    Text("Premium Member", style = MaterialTheme.typography.bodySmall, color = Neutral400)
+                    Text(userName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100)
+                    Text(userEmail, style = MaterialTheme.typography.bodySmall, color = Neutral400)
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -412,6 +428,19 @@ fun ProfileHubSheet(onDismiss: () -> Unit, onItemClick: (Screen) -> Unit) {
                     else Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            Surface(
+                onClick = onLogout,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(NexTheme.radius.sm),
+                color = Color(0xFFE53935).copy(alpha = 0.1f)
+            ) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Icon(Icons.Default.Logout, null, tint = Color(0xFFE53935), modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Logout", style = MaterialTheme.typography.titleSmall, color = Color(0xFFE53935), fontWeight = FontWeight.Medium)
+                }
             }
             Spacer(Modifier.height(16.dp))
         }

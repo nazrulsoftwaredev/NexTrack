@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                         AuthScreen(viewModel = authViewModel)
                     }
                     is AuthState.Authenticated -> {
+                        val user = (authState as AuthState.Authenticated).user
                         DisposableEffect(Unit) {
                             firestoreSyncRepository.startRealtimeSync()
                             onDispose { firestoreSyncRepository.stopRealtimeSync() }
@@ -72,7 +73,11 @@ class MainActivity : ComponentActivity() {
                         }
                         Column(Modifier.fillMaxSize()) {
                             OfflineBadge(isOffline = !isOnline)
-                            NexTrackAppShell()
+                            NexTrackAppShell(
+                                userName = user.displayName ?: "User",
+                                userEmail = user.email ?: "",
+                                onLogout = { authViewModel.signOut() }
+                            )
                         }
                     }
                 }

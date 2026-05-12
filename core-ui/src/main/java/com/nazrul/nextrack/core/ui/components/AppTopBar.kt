@@ -27,6 +27,7 @@ fun AppTopBar(
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit) = {},
     onProfileClick: () -> Unit = {},
+    userInitials: String = "U",
     containerColor: Color = Color.Transparent,
     contentColor: Color = Neutral100,
     modifier: Modifier = Modifier
@@ -73,7 +74,7 @@ fun AppTopBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 actions()
                 if (navigationIcon == null) {
-                    ProfileAvatar(onClick = onProfileClick)
+                    ProfileAvatar(initials = userInitials, onClick = onProfileClick)
                 }
             }
         }
@@ -81,17 +82,17 @@ fun AppTopBar(
 }
 
 @Composable
-fun ProfileAvatar(onClick: () -> Unit) {
+fun ProfileAvatar(initials: String = "U", onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = Color.White.copy(alpha = 0.03f),
-        modifier = Modifier.size(48.dp) // Match SmartHeader size
+        modifier = Modifier.size(48.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
-                "NI",
-                style = MaterialTheme.typography.titleMedium, // Match SmartHeader
+                initials,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Neutral500
             )
