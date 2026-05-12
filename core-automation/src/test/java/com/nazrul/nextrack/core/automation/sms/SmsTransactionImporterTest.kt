@@ -1,8 +1,8 @@
 package com.nazrul.nextrack.core.automation.sms
 
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
-import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -19,7 +19,7 @@ class SmsTransactionImporterTest {
     private val inboxReader: SmsInboxReader = mockk()
     private val config: BankSmsConfig = mockk(relaxed = true)
     private val parser = BankSmsParser(config)
-    private val addTransactionUseCase: AddTransactionUseCase = mockk()
+    private val transactionRepository: TransactionRepository = mockk()
     private val walletRepository: WalletRepository = mockk()
     private val stateStore: SmsImportStateStore = mockk()
 
@@ -30,8 +30,8 @@ class SmsTransactionImporterTest {
         importer = SmsTransactionImporter(
             inboxReader = inboxReader,
             parser = parser,
-            addTransactionUseCase = addTransactionUseCase,
             walletRepository = walletRepository,
+            transactionRepository = transactionRepository,
             stateStore = stateStore
         )
     }
@@ -60,7 +60,7 @@ class SmsTransactionImporterTest {
 
         every { walletRepository.getAllWallets() } returns flowOf(listOf(defaultWallet, matchingWallet))
         every { stateStore.getLastState() } returns SmsImportStateStore.ImportState(0L, 0L)
-        every { inboxReader.readInboxSince(any(), any()) } returns listOf(
+        every { inboxReader.readInboxSince(any(), any(), any()) } returns listOf(
             SmsMessage(
                 id = 10,
                 address = "BRAC-BANK",
@@ -68,19 +68,21 @@ class SmsTransactionImporterTest {
                 date = 1734552000000L
             )
         )
-        coEvery { addTransactionUseCase(any()) } returns Unit
+        coEvery { transactionRepository.getRecentTransactionIds(any()) } returns emptyList()
+        coEvery { transactionRepository.insertTransactions(any()) } returns Unit
+        coEvery { transactionRepository.existsByFingerprint(any(), any(), any(), any(), any()) } returns false
         every { stateStore.updateLastState(any()) } returns Unit
 
         val result = importer.importNewMessages()
 
         assertEquals(1, result.importedCount)
         coVerify {
-            addTransactionUseCase(
-                match {
-                    it.walletId == matchingWallet.id &&
-                        it.amount == 4350.0 &&
-                        it.type == "Expense" &&
-                        it.transactionId == null
+            transactionRepository.insertTransactions(
+                match { list ->
+                    list.size == 1 &&
+                        list[0].walletId == matchingWallet.id &&
+                        list[0].amount == 4350.0 &&
+                        list[0].type == "Expense"
                 }
             )
         }
@@ -107,7 +109,7 @@ class SmsTransactionImporterTest {
 
         every { walletRepository.getAllWallets() } returns flowOf(listOf(defaultWallet))
         every { stateStore.getLastState() } returns SmsImportStateStore.ImportState(0L, 0L)
-        every { inboxReader.readInboxSince(any(), any()) } returns listOf(
+        every { inboxReader.readInboxSince(any(), any(), any()) } returns listOf(
             SmsMessage(
                 id = 20,
                 address = "16216",
@@ -115,25 +117,24 @@ class SmsTransactionImporterTest {
                 date = 1744176852000L
             )
         )
-        coEvery { addTransactionUseCase(any()) } returns Unit
+        coEvery { transactionRepository.getRecentTransactionIds(any()) } returns emptyList()
+        coEvery { transactionRepository.insertTransactions(any()) } returns Unit
+        coEvery { transactionRepository.existsByTransactionId(any()) } returns false
         every { stateStore.updateLastState(any()) } returns Unit
 
         val result = importer.importNewMessages()
 
         assertEquals(1, result.importedCount)
         coVerify {
-            addTransactionUseCase(
-                match {
-                    it.walletId == defaultWallet.id &&
-                        it.amount == 1.0 &&
-                        it.type == "Expense" &&
-                        it.transactionId == "6377071962"
+            transactionRepository.insertTransactions(
+                match { list ->
+                    list.size == 1 &&
+                        list[0].walletId == defaultWallet.id &&
+                        list[0].amount == 1.0 &&
+                        list[0].type == "Expense" &&
+                        list[0].transactionId == "6377071962"
                 }
             )
         }
     }
 }
-
-
-
-

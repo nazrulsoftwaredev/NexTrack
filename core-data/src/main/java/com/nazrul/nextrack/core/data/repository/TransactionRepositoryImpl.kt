@@ -150,6 +150,10 @@ class TransactionRepositoryImpl @Inject constructor(
         return dao.existsByFingerprint(walletId, amount, dateStart, dateEnd, type)
     }
 
+    override suspend fun getRecentTransactionIds(limit: Int): List<String> {
+        return dao.getRecentTransactionIds(limit)
+    }
+
     override suspend fun executeTransfer(
         fromWalletId: Long, toWalletId: Long, amount: Double, fee: Double, note: String, date: Long
     ) {

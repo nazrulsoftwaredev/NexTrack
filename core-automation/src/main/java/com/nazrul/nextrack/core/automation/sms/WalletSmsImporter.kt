@@ -22,6 +22,10 @@ class WalletSmsImporter @Inject constructor(
         var lastDate = 0L
         var lastId = 0L
 
+        // Fix 5: Batch dedup — load known txn IDs once
+        val knownTxnIds = transactionRepository.getRecentTransactionIds(1000).toHashSet()
+        val seenFingerprints = HashSet<String>(256)
+
         while (true) {
             val messages = inboxReader.readInboxSince(lastDate, lastId, limit = 200)
             if (messages.isEmpty()) break
@@ -31,19 +35,36 @@ class WalletSmsImporter @Inject constructor(
             for (message in messages) {
                 val parsed = parser.parse(message) ?: continue
                 if (!matchesWallet(wallet, parsed)) continue
-                if (isDuplicate(parsed, wallet.id)) continue
+
+                // Fix 5: In-memory dedup
+                val txnId = parsed.transactionId
+                if (!txnId.isNullOrBlank() && txnId in knownTxnIds) continue
+
+                val fp = parsed.fingerprint
+                if (fp in seenFingerprints) continue
+
+                // Fallback DB check only for messages without txnId
+                if (txnId.isNullOrBlank()) {
+                    val windowMs = 2 * 60 * 1000L
+                    if (transactionRepository.existsByFingerprint(wallet.id, parsed.amount, parsed.date - windowMs, parsed.date + windowMs, parsed.typeString)) {
+                        seenFingerprints.add(fp)
+                        continue
+                    }
+                }
 
                 toImport.add(Transaction(
                     walletId = wallet.id,
                     amount = parsed.amount,
                     fee = parsed.fee,
                     balanceAfter = parsed.balanceAfter,
-                    type = parsed.type,
-                    category = parsed.category,
+                    type = parsed.typeString,
+                    category = parsed.categoryString,
                     note = parsed.note,
                     date = parsed.date,
-                    transactionId = parsed.transactionId
+                    transactionId = txnId
                 ))
+                txnId?.let { knownTxnIds.add(it) }
+                seenFingerprints.add(fp)
             }
 
             if (toImport.isNotEmpty()) {
@@ -63,22 +84,12 @@ class WalletSmsImporter @Inject constructor(
     }
 
     private fun matchesWallet(wallet: Wallet, parsed: ParsedBankTransaction): Boolean {
-        // bKash wallet: match by sender
         val walletType = wallet.type.lowercase()
         if (walletType in SmsAccountMatcher.BKASH_WALLET_TYPES) {
             return parser.isBkashSender(parsed.sender)
         }
-        // Bank wallet: match by account number last digits
         val accountNumber = wallet.accountNumber
         if (accountNumber.isNullOrBlank() || parsed.accountNumbers.isEmpty()) return false
         return SmsAccountMatcher.matches(accountNumber, parsed.accountNumbers)
-    }
-
-    private suspend fun isDuplicate(parsed: ParsedBankTransaction, walletId: Long): Boolean {
-        if (!parsed.transactionId.isNullOrBlank()) {
-            return transactionRepository.existsByTransactionId(parsed.transactionId)
-        }
-        val windowMs = 2 * 60 * 1000L
-        return transactionRepository.existsByFingerprint(walletId, parsed.amount, parsed.date - windowMs, parsed.date + windowMs, parsed.type)
     }
 }

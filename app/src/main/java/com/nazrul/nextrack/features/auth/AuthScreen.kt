@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.features.auth
 
+import android.app.Activity
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,12 +14,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.nazrul.nextrack.core.ui.theme.*
 import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.util.UUID
 
 @Composable
 fun AuthScreen(
@@ -65,23 +70,37 @@ fun AuthScreen(
                     try {
                         val webClientId = getWebClientId(context)
                         if (webClientId.isEmpty()) {
-                            Toast.makeText(context, "Google Sign-In not configured. Add Web client ID to Firebase.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "Google Sign-In not configured.", Toast.LENGTH_LONG).show()
                             isLoading = false
                             return@launch
                         }
+                        val activity = context as Activity
                         val credentialManager = CredentialManager.create(context)
+
                         val googleIdOption = GetGoogleIdOption.Builder()
                             .setFilterByAuthorizedAccounts(false)
                             .setServerClientId(webClientId)
+                            .setAutoSelectEnabled(false)
+                            .setNonce(UUID.randomUUID().toString())
                             .build()
+
                         val request = GetCredentialRequest.Builder()
                             .addCredentialOption(googleIdOption)
                             .build()
-                        val result = credentialManager.getCredential(context, request)
+
+                        val result = credentialManager.getCredential(activity, request)
                         val googleIdToken = GoogleIdTokenCredential.createFrom(result.credential.data)
                         viewModel.signInWithGoogle(googleIdToken.idToken)
+                    } catch (e: GetCredentialCancellationException) {
+                        Timber.d("Sign-in cancelled by user")
+                    } catch (e: NoCredentialException) {
+                        Toast.makeText(context, "No Google account found on device.", Toast.LENGTH_LONG).show()
                     } catch (e: GetCredentialException) {
-                        Toast.makeText(context, "Sign-in cancelled", Toast.LENGTH_SHORT).show()
+                        Timber.e(e, "Sign-in error: type=${e.type}")
+                        Toast.makeText(context, "Sign-in error: ${e.message}", Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Timber.e(e, "Unexpected sign-in error")
+                        Toast.makeText(context, "Sign-in failed: ${e.message}", Toast.LENGTH_SHORT).show()
                     } finally {
                         isLoading = false
                     }

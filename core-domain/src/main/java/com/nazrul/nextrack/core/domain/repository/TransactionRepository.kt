@@ -34,6 +34,7 @@ interface TransactionRepository {
     suspend fun deleteTransaction(transaction: Transaction)
     suspend fun existsByTransactionId(txnId: String): Boolean
     suspend fun existsByFingerprint(walletId: Long, amount: Double, dateStart: Long, dateEnd: Long, type: String): Boolean
+    suspend fun getRecentTransactionIds(limit: Int): List<String>
     suspend fun executeTransfer(
         fromWalletId: Long,
         toWalletId: Long,

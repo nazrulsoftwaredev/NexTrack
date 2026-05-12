@@ -26,7 +26,7 @@ class BankSmsParserTest {
         val parsed = parser.parse(message)
 
         assertEquals(250.0, parsed?.amount)
-        assertEquals("Expense", parsed?.type)
+        assertEquals("Expense", parsed?.typeString)
         assertEquals("DEA42FUKHK", parsed?.transactionId)
         assertTrue(parsed?.accountNumbers?.isEmpty() == true)
     }
@@ -46,7 +46,7 @@ class BankSmsParserTest {
         val parsed = parser.parse(message)
 
         assertEquals(1.0, parsed?.amount)
-        assertEquals("Expense", parsed?.type)
+        assertEquals("Expense", parsed?.typeString)
         assertEquals("6377071962", parsed?.transactionId)
     }
 
@@ -65,7 +65,7 @@ class BankSmsParserTest {
         val parsed = parser.parse(message)
 
         assertEquals(4350.0, parsed?.amount)
-        assertEquals("Expense", parsed?.type)
+        assertEquals("Expense", parsed?.typeString)
         assertTrue(parsed?.accountNumbers?.contains("1**0001") == true)
         assertTrue(parsed?.accountNumbers?.contains("01759681631") == true)
     }

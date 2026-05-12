@@ -47,18 +47,6 @@ interface DueDao {
     @Query("SELECT COUNT(*) FROM dues WHERE status != 'Paid' AND dueDate BETWEEN :start AND :end")
     suspend fun getApproachingDueCount(start: Long, end: Long): Int
 
-    @Query("""
-        SELECT d.id, n.name as personName, 
-               (d.totalAmount - COALESCE((SELECT SUM(amount) FROM due_payments WHERE dueId = d.id), 0)) as remainingAmount,
-               d.dueDate
-        FROM dues d
-        INNER JOIN network_entities n ON d.networkEntityId = n.id
-        WHERE d.status != 'Paid' AND d.dueDate BETWEEN :start AND :end
-        ORDER BY d.dueDate ASC
-        LIMIT 5
-    """)
-    suspend fun getApproachingDueDetails(start: Long, end: Long): List<ApproachingDueResult>
-
     @Query("SELECT COALESCE(SUM(totalAmount - COALESCE((SELECT SUM(amount) FROM due_payments WHERE dueId = dues.id), 0)), 0) FROM dues WHERE type = 'Receivable' AND status != 'Paid'")
     fun getPendingReceivableTotal(): Flow<Double>
 
@@ -100,11 +88,4 @@ data class DueSummaryResult(
     val status: String,
     val notes: String,
     val paidAmount: Double
-)
-
-data class ApproachingDueResult(
-    val id: Long,
-    val personName: String,
-    val remainingAmount: Double,
-    val dueDate: Long
 )
