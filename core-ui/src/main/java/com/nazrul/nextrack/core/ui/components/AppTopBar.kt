@@ -8,18 +8,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.nazrul.nextrack.core.ui.theme.Neutral100
 import com.nazrul.nextrack.core.ui.theme.Neutral500
 
-/**
- * Unified top bar for all screens.
- * - Dashboard: greeting + subtitle + avatar
- * - Other screens: title + optional subtitle + avatar
- * - Consistent 20dp horizontal padding on all screens
- */
 @Composable
 fun AppTopBar(
     title: String,
@@ -28,6 +25,7 @@ fun AppTopBar(
     actions: @Composable (RowScope.() -> Unit) = {},
     onProfileClick: () -> Unit = {},
     userInitials: String = "U",
+    userPhotoUrl: String? = null,
     containerColor: Color = Color.Transparent,
     contentColor: Color = Neutral100,
     modifier: Modifier = Modifier
@@ -40,8 +38,8 @@ fun AppTopBar(
         Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(top = 16.dp) // Match SmartHeader pacing
-                .padding(horizontal = 24.dp, vertical = 8.dp), // Match SmartHeader padding
+                .padding(top = 16.dp)
+                .padding(horizontal = 24.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -58,13 +56,13 @@ fun AppTopBar(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium, // Match SmartHeader
-                            color = if (contentColor == Neutral100) Neutral500 else contentColor.copy(alpha = 0.7f) // Match SmartHeader color
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (contentColor == Neutral100) Neutral500 else contentColor.copy(alpha = 0.7f)
                         )
                     }
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineLarge, // Match SmartHeader
+                        style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
                         color = contentColor
                     )
@@ -74,7 +72,7 @@ fun AppTopBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 actions()
                 if (navigationIcon == null) {
-                    ProfileAvatar(initials = userInitials, onClick = onProfileClick)
+                    ProfileAvatar(initials = userInitials, photoUrl = userPhotoUrl, onClick = onProfileClick)
                 }
             }
         }
@@ -82,20 +80,29 @@ fun AppTopBar(
 }
 
 @Composable
-fun ProfileAvatar(initials: String = "U", onClick: () -> Unit) {
+fun ProfileAvatar(initials: String = "U", photoUrl: String? = null, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = Color.White.copy(alpha = 0.03f),
         modifier = Modifier.size(48.dp)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                initials,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = Neutral500
+        if (!photoUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = photoUrl,
+                contentDescription = "Profile",
+                modifier = Modifier.size(48.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop
             )
+        } else {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Text(
+                    initials,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Neutral500
+                )
+            }
         }
     }
 }

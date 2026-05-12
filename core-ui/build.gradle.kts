@@ -35,4 +35,7 @@ dependencies {
     
     // Foundation for basic UI components
     implementation(libs.androidx.core.ktx)
+
+    // Image loading
+    implementation(libs.coil.compose)
 }

@@ -54,6 +54,7 @@ import com.nazrul.nextrack.navigation.*
 fun NexTrackAppShell(
     userName: String = "User",
     userEmail: String = "",
+    userPhotoUrl: String? = null,
     onLogout: () -> Unit = {}
 ) {
     val navController = rememberNavController()
@@ -142,7 +143,7 @@ fun NexTrackAppShell(
                 // Bottom Nav
                 composable(Screen.Dashboard.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Dashboard", subtitle = "Overview", userInitials = userInitials, onProfileClick = { activeModal = AppModal.ProfileHub })
+                        AppTopBar(title = "Dashboard", subtitle = "Overview", userInitials = userInitials, userPhotoUrl = userPhotoUrl, onProfileClick = { activeModal = AppModal.ProfileHub })
                         DashboardScreen(
                             onNavigateToGoals = { navController.navigate(Screen.Goals.route) },
                             onNavigateToWork = { navController.navigate(Screen.Work.route) },
@@ -158,19 +159,19 @@ fun NexTrackAppShell(
                 }
                 composable(Screen.Analytics.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Analytics", subtitle = "Financial insights", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Analytics", subtitle = "Financial insights", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         AnalyticsScreen()
                     }
                 }
                 composable(Screen.Timeline.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Timeline", subtitle = "Activity history", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Timeline", subtitle = "Activity history", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         TimelineScreen()
                     }
                 }
                 composable(Screen.Calendar.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Calendar", subtitle = "Schedule view", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Calendar", subtitle = "Schedule view", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         CalendarScreen(
                             onAddWorkLog = { date -> navController.navigate(Screen.AddWork.createRoute(date)) },
                             onOpenLog = { /* navigate to details if implemented */ }
@@ -181,7 +182,7 @@ fun NexTrackAppShell(
                 // Profile Hub
                 composable(Screen.Wallets.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Wallets", subtitle = "Manage accounts", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Wallets", subtitle = "Manage accounts", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         WalletScreen(
                             onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
                             onNavigateToWalletDetail = { id -> navController.navigate(Screen.WalletDetail.createRoute(id)) },
@@ -191,25 +192,25 @@ fun NexTrackAppShell(
                 }
                 composable(Screen.Work.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Projects", subtitle = "Track operations", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Projects", subtitle = "Track operations", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         WorkScreen(onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) })
                     }
                 }
                 composable(Screen.Goals.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Goals", subtitle = "Savings targets", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Goals", subtitle = "Savings targets", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         GoalsScreen()
                     }
                 }
                 composable(Screen.Dues.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Dues", subtitle = "Receivables & payables", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Dues", subtitle = "Receivables & payables", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) })
                     }
                 }
                 composable(Screen.Network.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Network", subtitle = "Contacts & clients", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Network", subtitle = "Contacts & clients", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         NetworkScreen(
                             onNavigateToAddNetworkEntity = { navController.navigate(Screen.AddNetworkEntity.route) },
                             onNavigateToMemberDetails = { id -> navController.navigate(Screen.MemberDetails.createRoute(id)) }
@@ -218,7 +219,7 @@ fun NexTrackAppShell(
                 }
                 composable(Screen.Backup.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Backup", subtitle = "Data management", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials)
+                        AppTopBar(title = "Backup", subtitle = "Data management", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         BackupScreen()
                     }
                 }

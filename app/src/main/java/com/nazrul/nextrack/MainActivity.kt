@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                             NexTrackAppShell(
                                 userName = user.displayName ?: "User",
                                 userEmail = user.email ?: "",
+                                userPhotoUrl = user.photoUrl,
                                 onLogout = { authViewModel.signOut() }
                             )
                         }
