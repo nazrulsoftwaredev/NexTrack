@@ -55,8 +55,9 @@ class TimelineViewModel @Inject constructor(
         FilterParams(type, if (dateRange == DateRange.ALL) null else start, if (dateRange == DateRange.ALL) null else end)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
     val pagedEntries: Flow<PagingData<TimelineEntry>> = filterParams
+        .debounce(300)
         .flatMapLatest { params ->
             timelineRepository.getTimelineEntriesPaged(params.type, params.startTime, params.endTime)
         }

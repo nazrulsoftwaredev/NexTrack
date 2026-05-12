@@ -7,8 +7,13 @@ import com.nazrul.nextrack.core.domain.model.IncomePoint
 import com.nazrul.nextrack.core.domain.model.TrendPoint
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.shareIn
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -17,6 +22,12 @@ class AnalyticsEngine @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val workLogRepository: WorkLogRepository
 ) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // Cached: shared across multiple subscribers, replays last value for 5s after last subscriber
+    private val cachedTopClients = workLogRepository.getTopClients(10)
+        .shareIn(scope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
     fun getFinancialStats(start: Long, end: Long): Flow<FinancialStats> {
         val periodLength = end - start
         val prevStart = start - periodLength
@@ -45,7 +56,5 @@ class AnalyticsEngine @Inject constructor(
         return transactionRepository.getCategoryAnalytics(start, end)
     }
 
-    fun getTopClients(): Flow<List<ClientInsight>> {
-        return workLogRepository.getTopClients(10)
-    }
+    fun getTopClients(): Flow<List<ClientInsight>> = cachedTopClients
 }

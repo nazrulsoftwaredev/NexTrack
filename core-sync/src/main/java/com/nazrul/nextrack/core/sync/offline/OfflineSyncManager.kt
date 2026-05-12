@@ -94,27 +94,28 @@ class OfflineSyncManager @Inject constructor(
 
         _isSyncing.value = true
         try {
-            // Process in batches of 400 (Firestore limit is 500)
             pending.chunked(400).forEach { batch ->
-                val writeBatch = firestore.batch()
-                batch.forEach { action ->
-                    val docRef = firestore.collection("users").document(uid)
-                        .collection(action.collection).document(action.documentId)
-                    when (action.action) {
-                        "SET" -> {
-                            val type = object : TypeToken<Map<String, Any?>>() {}.type
-                            val rawData: Map<String, Any?> = gson.fromJson(action.payload, type)
-                            writeBatch.set(docRef, cleanForFirestore(rawData))
+                retryWithBackoff {
+                    val writeBatch = firestore.batch()
+                    batch.forEach { action ->
+                        val docRef = firestore.collection("users").document(uid)
+                            .collection(action.collection).document(action.documentId)
+                        when (action.action) {
+                            "SET" -> {
+                                val type = object : TypeToken<Map<String, Any?>>() {}.type
+                                val rawData: Map<String, Any?> = gson.fromJson(action.payload, type)
+                                writeBatch.set(docRef, cleanForFirestore(rawData))
+                            }
+                            "DELETE" -> writeBatch.delete(docRef)
                         }
-                        "DELETE" -> writeBatch.delete(docRef)
                     }
+                    writeBatch.commit().await()
                 }
-                writeBatch.commit().await()
                 batch.forEach { pendingSyncDao.delete(it) }
             }
             Timber.d("Pushed ${pending.size} pending changes via WriteBatch")
         } catch (e: Exception) {
-            Timber.e(e, "Failed to push pending changes")
+            Timber.e(e, "Failed to push pending changes after retries")
         } finally {
             _isSyncing.value = false
         }
@@ -125,6 +126,20 @@ class OfflineSyncManager @Inject constructor(
             when {
                 v is Double && v == v.toLong().toDouble() -> v.toLong()
                 else -> v!!
+            }
+        }
+    }
+
+    private suspend fun retryWithBackoff(maxRetries: Int = 3, block: suspend () -> Unit) {
+        var attempt = 0
+        while (true) {
+            try {
+                block()
+                return
+            } catch (e: Exception) {
+                attempt++
+                if (attempt >= maxRetries) throw e
+                kotlinx.coroutines.delay(1000L * (1 shl attempt)) // 2s, 4s, 8s
             }
         }
     }

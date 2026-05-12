@@ -43,19 +43,17 @@ class WalletViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            walletRepository.getAllWallets().collect { wallets ->
+            combine(
+                walletRepository.getAllWallets(),
+                transactionRepository.getRecentTransactions(5)
+            ) { wallets, transactions ->
                 _uiState.update { it.copy(
                     wallets = wallets,
                     totalBalance = wallets.sumOf { w -> w.balance },
+                    recentTransactions = transactions,
                     isLoading = false
                 ) }
-            }
-        }
-
-        viewModelScope.launch {
-            transactionRepository.getRecentTransactions(5).collect { transactions ->
-                _uiState.update { it.copy(recentTransactions = transactions) }
-            }
+            }.collect()
         }
     }
 
