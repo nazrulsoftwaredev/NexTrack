@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.ui.components.AppCard
+import com.nazrul.nextrack.core.ui.components.EmptyState
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.components.*
@@ -169,6 +170,16 @@ fun DashboardScreen(
                                 }
                             }
                         }
+                    }
+                } else {
+                    item { Spacer(Modifier.height(spacing.sectionGap)) }
+                    item {
+                        EmptyState(
+                            title = "No transactions yet",
+                            subtitle = "Add your first income or expense to get started",
+                            action = "Add Transaction",
+                            onAction = { onNavigateToAddTransaction("Expense") }
+                        )
                     }
                 }
             }
