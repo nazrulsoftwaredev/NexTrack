@@ -26,6 +26,9 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions WHERE walletId = :walletId ORDER BY date DESC LIMIT :limit")
     abstract fun getRecentTransactionsByWallet(walletId: Long, limit: Int): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE workLogId = :workLogId ORDER BY date DESC")
+    abstract fun getTransactionsByWorkLog(workLogId: Long): Flow<List<TransactionEntity>>
+
     @Query("SELECT * FROM transactions ORDER BY date DESC LIMIT :limit")
     abstract fun getRecentTransactions(limit: Int): Flow<List<TransactionEntity>>
 

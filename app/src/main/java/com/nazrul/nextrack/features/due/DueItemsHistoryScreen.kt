@@ -22,6 +22,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.domain.model.DueType
 import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.DateRangePickerRow
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.DueItemDetailModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
@@ -94,25 +95,12 @@ fun DueItemsHistoryScreen(
                     .padding(padding)
             ) {
                 // Date Range Picker Row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    DateFilterChip(
-                        label = "From",
-                        date = fromDate,
-                        onClick = { showFromDatePicker = true },
-                        modifier = Modifier.weight(1f)
-                    )
-                    DateFilterChip(
-                        label = "To",
-                        date = toDate,
-                        onClick = { showToDatePicker = true },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                DateRangePickerRow(
+                    startDate = fromDate,
+                    endDate = toDate,
+                    onStartDateClick = { showFromDatePicker = true },
+                    onEndDateClick = { showToDatePicker = true }
+                )
 
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
@@ -217,42 +205,4 @@ fun DueItemsHistoryScreen(
     }
 
     if (selectedItemForDetails != null) DueItemDetailModal(item = selectedItemForDetails!!, onDismiss = { selectedItemForDetails = null })
-}
-
-@Composable
-fun DateFilterChip(
-    label: String,
-    date: Long?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = Neutral850,
-        border = BorderStroke(1.dp, if (date != null) Primary400.copy(alpha = 0.5f) else Neutral800)
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                Icons.Default.CalendarToday, 
-                null, 
-                tint = if (date != null) Primary400 else Neutral500,
-                modifier = Modifier.size(16.dp)
-            )
-            Column {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                Text(
-                    date?.let { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(it)) } ?: "Select",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = if (date != null) Neutral100 else Neutral600
-                )
-            }
-        }
-    }
 }

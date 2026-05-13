@@ -1,6 +1,6 @@
 package com.nazrul.nextrack.features.analytics
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,11 +20,10 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -37,6 +37,7 @@ import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.analytics.components.WalletBreakdownSection
 import com.nazrul.nextrack.features.dashboard.components.SectionHeader
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import kotlinx.coroutines.delay
 
 @Composable
 fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
@@ -44,96 +45,153 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
     val spacing = NexTheme.spacing
     val colors = NexTheme.colors
 
-    val infiniteTransition = rememberInfiniteTransition(label = "ambient")
-    val ambientAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.04f, targetValue = 0.08f, animationSpec = infiniteRepeatable(
-            animation = tween(4000, easing = LinearEasing), repeatMode = RepeatMode.Reverse
-        ), label = "ambient_alpha"
-    )
+    // Staggered entrance animation state
+    var showContent by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState.isLoading) {
+        if (!uiState.isLoading && !showContent) {
+            delay(50)
+            showContent = true
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        // Layered radial glow background matching Dashboard
         Box(
-            modifier = Modifier.fillMaxSize().alpha(ambientAlpha).graphicsLayer {
-                translationX = -300f; translationY = -200f
-            }
-        ) {
-            Spacer(modifier = Modifier.size(600.dp).graphicsLayer { alpha = 0.4f }.drawWithContent {
-                drawContent()
-                drawRect(brush = Brush.radialGradient(listOf(colors.primary, Color.Transparent)))
-            })
-        }
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(400.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF1E3A8A).copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        radius = 600f
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+                .align(Alignment.TopEnd)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF7C3AED).copy(alpha = 0.06f),
+                            Color.Transparent
+                        ),
+                        radius = 400f
+                    )
+                )
+        )
 
         LazyColumn(
+            state = rememberLazyListState(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 140.dp),
-            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
+            verticalArrangement = Arrangement.spacedBy(spacing.none)
         ) {
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xxl).padding(top = spacing.screenPadding),
-                    shape = RoundedCornerShape(NexTheme.radius.xl),
-                    color = colors.background.copy(alpha = 0.42f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
-                ) {
-                    Box(modifier = Modifier.background(Brush.radialGradient(
-                        colors = listOf(colors.primary.copy(alpha = 0.15f), Color.Transparent), radius = 800f
-                    ))) {
-                        BalanceHeroCard(
-                            balance = uiState.financialStats.netProfit.formatToBDT(),
-                            trend = if (uiState.financialStats.growthRate != 0f) "${uiState.financialStats.growthRate}% from last range" else "Financial Summary",
-                            greeting = "Net Profit",
-                            isVisible = uiState.isBalanceVisible,
-                            onToggleVisibility = viewModel::toggleBalanceVisibility,
-                            contentPadding = PaddingValues(spacing.xxl)
-                        )
+            item { Spacer(Modifier.height(spacing.lg)) }
+
+            item(key = "hero_balance") {
+                StaggeredEntrance(visible = showContent, index = 0) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenPadding),
+                        shape = RoundedCornerShape(NexTheme.radius.xl),
+                        color = colors.background.copy(alpha = 0.42f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                    ) {
+                        Box(modifier = Modifier.background(Brush.radialGradient(
+                            colors = listOf(colors.primary.copy(alpha = 0.15f), Color.Transparent), radius = 800f
+                        ))) {
+                            BalanceHeroCard(
+                                balance = uiState.financialStats.netProfit.formatToBDT(),
+                                trend = if (uiState.financialStats.growthRate != 0f) "${uiState.financialStats.growthRate}% from last range" else "Financial Summary",
+                                greeting = "Net Profit",
+                                isVisible = uiState.isBalanceVisible,
+                                onToggleVisibility = viewModel::toggleBalanceVisibility,
+                                contentPadding = PaddingValues(spacing.xxl)
+                            )
+                        }
                     }
                 }
             }
 
-            item { TimeFilterRow(uiState.selectedRange, viewModel::onTimeRangeSelected) }
+            item { Spacer(Modifier.height(spacing.sectionGap)) }
 
-            item { AnimatedKpiGrid(uiState.financialStats) }
+            item(key = "time_filter") {
+                StaggeredEntrance(visible = showContent, index = 1) {
+                    TimeFilterRow(uiState.selectedRange, viewModel::onTimeRangeSelected)
+                }
+            }
+
+            item { Spacer(Modifier.height(spacing.sectionGap)) }
+
+            item(key = "kpi_grid") {
+                StaggeredEntrance(visible = showContent, index = 2) {
+                    AnimatedKpiGrid(uiState.financialStats)
+                }
+            }
+
+            item { Spacer(Modifier.height(spacing.sectionGap)) }
 
             if (uiState.trendData.isNotEmpty()) {
-                item {
-                    AnalyticsSection(title = "Revenue Trends") {
-                        InteractiveTrendChart(
-                            trendData = uiState.trendData,
-                            showExpense = uiState.showExpenseTrend,
-                            selectedIndex = uiState.selectedTrendIndex,
-                            onToggleExpense = viewModel::toggleExpenseTrend,
-                            onPointSelected = viewModel::onTrendPointSelected
-                        )
+                item(key = "revenue_trends") {
+                    StaggeredEntrance(visible = showContent, index = 3) {
+                        AnalyticsSection(title = "Revenue Trends") {
+                            InteractiveTrendChart(
+                                trendData = uiState.trendData,
+                                showExpense = uiState.showExpenseTrend,
+                                selectedIndex = uiState.selectedTrendIndex,
+                                onToggleExpense = viewModel::toggleExpenseTrend,
+                                onPointSelected = viewModel::onTrendPointSelected
+                            )
+                        }
                     }
                 }
+                item { Spacer(Modifier.height(spacing.sectionGap)) }
             }
 
             if (uiState.wallets.isNotEmpty()) {
-                item {
-                    AnalyticsSection(title = "Asset Allocation") {
-                        WalletBreakdownSection(uiState.wallets)
+                item(key = "asset_allocation") {
+                    StaggeredEntrance(visible = showContent, index = 4) {
+                        AnalyticsSection(title = "Asset Allocation") {
+                            WalletBreakdownSection(uiState.wallets)
+                        }
                     }
                 }
+                item { Spacer(Modifier.height(spacing.sectionGap)) }
             }
 
             if (uiState.categoryDistribution.isNotEmpty()) {
-                item {
-                    AnalyticsSection(title = "Work Classification") {
-                        CategoryDistributionSection(uiState.categoryDistribution)
+                item(key = "work_classification") {
+                    StaggeredEntrance(visible = showContent, index = 5) {
+                        AnalyticsSection(title = "Work Classification") {
+                            CategoryDistributionSection(uiState.categoryDistribution)
+                        }
                     }
                 }
+                item { Spacer(Modifier.height(spacing.sectionGap)) }
             }
 
             if (uiState.topClients.isNotEmpty()) {
-                item {
-                    AnalyticsSection(title = "Top Contributors") {
-                        TopClientsSection(uiState.topClients)
+                item(key = "top_contributors") {
+                    StaggeredEntrance(visible = showContent, index = 6) {
+                        AnalyticsSection(title = "Top Contributors") {
+                            TopClientsSection(uiState.topClients)
+                        }
                     }
                 }
+                item { Spacer(Modifier.height(spacing.sectionGap)) }
             }
 
             if (!uiState.isLoading && uiState.trendData.isEmpty() && uiState.topClients.isEmpty()) {
-                item { EmptyAnalyticsState() }
+                item {
+                    StaggeredEntrance(visible = showContent, index = 7) {
+                        EmptyAnalyticsState()
+                    }
+                }
             }
         }
     }
@@ -142,8 +200,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
 @Composable
 private fun AnalyticsSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)) {
-        Spacer(Modifier.height(NexTheme.spacing.xs))
-        SectionHeader(title)
+        SectionHeader(title, modifier = Modifier.padding(horizontal = NexTheme.spacing.xs))
         AppCard(modifier = Modifier.padding(horizontal = NexTheme.spacing.screenPadding)) { content() }
     }
 }

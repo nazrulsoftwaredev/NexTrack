@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.domain.model.WorkflowTemplate
+import com.nazrul.nextrack.core.domain.repository.WorkflowRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntitiesUseCase
 import com.nazrul.nextrack.core.domain.usecase.work.AddWorkLogUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,6 +19,7 @@ import javax.inject.Inject
 data class AddWorkUiState(
     val date: Long = System.currentTimeMillis(),
     val networkEntities: List<NetworkEntity> = emptyList(),
+    val workflowCategories: List<String> = emptyList(),
     val startTime: Long? = null,
     val endTime: Long? = null,
     val isLoading: Boolean = false,
@@ -28,6 +31,7 @@ data class AddWorkUiState(
 class AddWorkViewModel @Inject constructor(
     private val addWorkLogUseCase: AddWorkLogUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
+    private val workflowRepository: WorkflowRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -38,12 +42,22 @@ class AddWorkViewModel @Inject constructor(
         val dateMillis = savedStateHandle.get<Long>("date") ?: System.currentTimeMillis()
         _uiState.value = _uiState.value.copy(date = dateMillis)
         loadNetworkEntities()
+        loadWorkflowCategories()
     }
 
     private fun loadNetworkEntities() {
         viewModelScope.launch {
             getNetworkEntitiesUseCase().collect { entities ->
                 _uiState.value = _uiState.value.copy(networkEntities = entities)
+            }
+        }
+    }
+
+    private fun loadWorkflowCategories() {
+        viewModelScope.launch {
+            workflowRepository.getAllTemplates().collect { templates ->
+                val categories = templates.map { it.category }.distinct()
+                _uiState.value = _uiState.value.copy(workflowCategories = categories)
             }
         }
     }
@@ -78,28 +92,34 @@ class AddWorkViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true)
-            addWorkLogUseCase(
-                WorkLog(
-                    networkEntityId = networkEntityId,
-                    title = title,
-                    category = category,
-                    description = description,
-                    date = _uiState.value.date,
-                    status = status,
-                    location = location,
-                    priority = priority,
-                    startTime = _uiState.value.startTime,
-                    endTime = _uiState.value.endTime,
-                    income = income,
-                    advancePaid = advancePaid,
-                    workerCost = workerCost,
-                    equipmentCost = equipmentCost,
-                    transportCost = transportCost,
-                    progress = progress,
-                    notes = notes
+            try {
+                addWorkLogUseCase(
+                    WorkLog(
+                        networkEntityId = networkEntityId,
+                        title = title,
+                        category = category,
+                        description = description,
+                        date = _uiState.value.date,
+                        status = status,
+                        location = location,
+                        priority = priority,
+                        startTime = _uiState.value.startTime,
+                        endTime = _uiState.value.endTime,
+                        income = income,
+                        advancePaid = advancePaid,
+                        workerCost = workerCost,
+                        equipmentCost = equipmentCost,
+                        transportCost = transportCost,
+                        progress = progress,
+                        notes = notes
+                    )
                 )
-            )
-            _uiState.value = _uiState.value.copy(isSaving = false, savedSuccessfully = true)
+                com.nazrul.nextrack.core.ui.components.ToastChannel.work("Work added • $title")
+                _uiState.value = _uiState.value.copy(isSaving = false, savedSuccessfully = true)
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to save work")
+                _uiState.value = _uiState.value.copy(isSaving = false)
+            }
         }
     }
 }

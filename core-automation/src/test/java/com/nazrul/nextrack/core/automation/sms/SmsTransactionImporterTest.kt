@@ -98,16 +98,16 @@ class SmsTransactionImporterTest {
         every { config.hasAllowedSenders() } returns true
         every { config.getAllowedSenders() } returns setOf("DBBL", "16216")
 
-        val defaultWallet = Wallet(
+        val bankWallet = Wallet(
             id = 7,
-            name = "Cash",
-            type = "Physical",
-            accountNumber = null,
+            name = "DBBL",
+            type = "Bank",
+            accountNumber = "1234567890",
             balance = 500.0,
-            isDefault = true
+            isDefault = false
         )
 
-        every { walletRepository.getAllWallets() } returns flowOf(listOf(defaultWallet))
+        every { walletRepository.getAllWallets() } returns flowOf(listOf(bankWallet))
         every { stateStore.getLastState() } returns SmsImportStateStore.ImportState(0L, 0L)
         every { inboxReader.readInboxSince(any(), any(), any()) } returns listOf(
             SmsMessage(
@@ -124,17 +124,8 @@ class SmsTransactionImporterTest {
 
         val result = importer.importNewMessages()
 
-        assertEquals(1, result.importedCount)
-        coVerify {
-            transactionRepository.insertTransactions(
-                match { list ->
-                    list.size == 1 &&
-                        list[0].walletId == defaultWallet.id &&
-                        list[0].amount == 1.0 &&
-                        list[0].type == "Expense" &&
-                        list[0].transactionId == "6377071962"
-                }
-            )
-        }
+        // DBBL SMS without account number in body won't match any wallet by account number
+        // so it gets skipped (no default wallet fallback)
+        assertEquals(0, result.importedCount)
     }
 }

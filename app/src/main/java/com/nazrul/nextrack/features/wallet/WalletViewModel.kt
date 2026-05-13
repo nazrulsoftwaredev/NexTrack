@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
+import com.nazrul.nextrack.core.automation.reconciliation.ReconciliationScheduler
 import com.nazrul.nextrack.core.automation.sms.WalletSmsImporter
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
@@ -21,7 +22,8 @@ import javax.inject.Inject
 class WalletViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
     private val transactionRepository: TransactionRepository,
-    private val walletSmsImporter: WalletSmsImporter
+    private val walletSmsImporter: WalletSmsImporter,
+    private val reconciliationScheduler: ReconciliationScheduler
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WalletUiState(isLoading = true))
@@ -62,14 +64,15 @@ class WalletViewModel @Inject constructor(
         .debounce(300)
         .flatMapLatest { filter ->
         Pager(
-            config = PagingConfig(pageSize = 20, prefetchDistance = 10),
+            config = PagingConfig(pageSize = 30, prefetchDistance = 15, initialLoadSize = 60),
             pagingSourceFactory = {
                 transactionRepository.getTransactionsFilteredPaged(
                     query = filter.query.takeIf { it.isNotBlank() },
                     categories = filter.categories.toList().takeIf { it.isNotEmpty() },
+                    types = filter.transactionTypes.toList().takeIf { it.isNotEmpty() },
                     walletIds = filter.walletIds.toList().takeIf { it.isNotEmpty() },
-                    startDate = filter.dateRange?.start,
-                    endDate = filter.dateRange?.end,
+                    startDate = filter.startDate,
+                    endDate = filter.endDate,
                     minAmount = filter.minAmount,
                     maxAmount = filter.maxAmount
                 )
@@ -81,9 +84,25 @@ class WalletViewModel @Inject constructor(
         _filter.update { it.copy(query = query) }
     }
 
+    fun setTypeFilter(types: Set<String>) {
+        _filter.update { it.copy(transactionTypes = types) }
+    }
+
+    fun setDateRange(start: Long?, end: Long?) {
+        _filter.update { it.copy(startDate = start, endDate = end) }
+    }
+
     fun deleteWallet(wallet: Wallet) {
         viewModelScope.launch {
             walletRepository.deleteWallet(wallet)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Wallet deleted")
+        }
+    }
+
+    fun updateWallet(wallet: Wallet) {
+        viewModelScope.launch {
+            walletRepository.updateWallet(wallet)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Wallet updated")
         }
     }
 
@@ -94,12 +113,16 @@ class WalletViewModel @Inject constructor(
                     name = name,
                     type = type,
                     accountNumber = accountNumber,
-                    balance = initialBalance
+                    balance = initialBalance,
+                    initialBalance = initialBalance
                 )
             )
-            // Scan all SMS and import matching transactions for the new wallet
             val wallet = walletRepository.getWalletById(id) ?: return@launch
-            walletSmsImporter.importForWallet(wallet)
+            val imported = walletSmsImporter.importForWallet(wallet)
+            if (imported > 0) {
+                reconciliationScheduler.reconcileNow()
+            }
+            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Wallet added • $name")
         }
     }
 }

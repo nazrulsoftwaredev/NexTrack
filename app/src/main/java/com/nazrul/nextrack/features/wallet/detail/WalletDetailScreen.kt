@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,10 +18,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.nazrul.nextrack.core.domain.model.Transaction
+import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.DateRangePickerRow
+import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.wallet.components.*
 import com.nazrul.nextrack.features.wallet.data.*
+import kotlinx.coroutines.delay
 import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,117 +42,77 @@ fun WalletDetailScreen(
     
     var showDeleteDialog by remember { mutableStateOf(false) }
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showDateRangePicker by remember { mutableStateOf(false) }
+    var longPressedTransaction by remember { mutableStateOf<Transaction?>(null) }
+    var editingTransaction by remember { mutableStateOf<Transaction?>(null) }
+    var deletingTransaction by remember { mutableStateOf<Transaction?>(null) }
+    var showFromDatePicker by remember { mutableStateOf(false) }
+    var showToDatePicker by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val locale = Locale.getDefault()
 
-    if (showDatePicker) {
-        val datePickerState = rememberDatePickerState()
+    // Entrance animation state
+    var showContent by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(100)
+        showContent = true
+    }
+
+    if (showFromDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = filter.startDate ?: System.currentTimeMillis())
         DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
+            onDismissRequest = { showFromDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { timestamp ->
-                        val cal = Calendar.getInstance().apply { timeInMillis = timestamp }
-                        cal.set(Calendar.HOUR_OF_DAY, 0)
-                        cal.set(Calendar.MINUTE, 0)
-                        cal.set(Calendar.SECOND, 0)
-                        val start = cal.timeInMillis
-                        cal.set(Calendar.HOUR_OF_DAY, 23)
-                        cal.set(Calendar.MINUTE, 59)
-                        cal.set(Calendar.SECOND, 59)
-                        val end = cal.timeInMillis
-                        
-                        val dateFormat = java.text.SimpleDateFormat("MMM d, yyyy", locale)
-                        viewModel.updateDateRange(DateRange(start, end, dateFormat.format(start)))
-                    }
-                    showDatePicker = false
-                }) { Text("Apply") }
+                    viewModel.updateStartDate(datePickerState.selectedDateMillis)
+                    showFromDatePicker = false
+                }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showFromDatePicker = false }) { Text("Cancel") }
             }
         ) {
             DatePicker(state = datePickerState)
         }
     }
 
-    if (showDateRangePicker) {
-        val dateRangePickerState = rememberDateRangePickerState()
+    if (showToDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = filter.endDate ?: System.currentTimeMillis())
         DatePickerDialog(
-            onDismissRequest = { showDateRangePicker = false },
+            onDismissRequest = { showToDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    val start = dateRangePickerState.selectedStartDateMillis
-                    val end = dateRangePickerState.selectedEndDateMillis
-                    if (start != null && end != null) {
-                        val calStart = Calendar.getInstance().apply { timeInMillis = start }
-                        calStart.set(Calendar.HOUR_OF_DAY, 0)
-                        calStart.set(Calendar.MINUTE, 0)
-                        calStart.set(Calendar.SECOND, 0)
-                        
-                        val calEnd = Calendar.getInstance().apply { timeInMillis = end }
-                        calEnd.set(Calendar.HOUR_OF_DAY, 23)
-                        calEnd.set(Calendar.MINUTE, 59)
-                        calEnd.set(Calendar.SECOND, 59)
-                        
-                        val dateFormat = java.text.SimpleDateFormat("MMM d", locale)
-                        val yearFormat = java.text.SimpleDateFormat("yyyy", locale)
-                        val rangeLabel = "${dateFormat.format(calStart.time)} - ${dateFormat.format(calEnd.time)}, ${yearFormat.format(calEnd.time)}"
-                        
-                        viewModel.updateDateRange(DateRange(calStart.timeInMillis, calEnd.timeInMillis, rangeLabel))
-                    }
-                    showDateRangePicker = false
-                }) { Text("Apply") }
+                    viewModel.updateEndDate(datePickerState.selectedDateMillis)
+                    showToDatePicker = false
+                }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showDateRangePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showToDatePicker = false }) { Text("Cancel") }
             }
         ) {
-            DateRangePicker(
-                state = dateRangePickerState,
-                modifier = Modifier.weight(1f).padding(16.dp),
-                title = { Text("Select Range", modifier = Modifier.padding(16.dp)) },
-                showModeToggle = false
-            )
+            DatePicker(state = datePickerState)
         }
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { 
-                    Column {
-                        Text(
-                            text = wallet?.name ?: "Wallet Details",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (wallet != null) {
-                            val formattedBalance = remember(wallet!!.balance) {
-                                String.format(locale, "%,.0f", wallet!!.balance)
-                            }
-                            Text(
-                                text = "৳$formattedBalance",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textMuted
-                            )
-                        }
-                    }
+            AppTopBar(
+                title = wallet?.name ?: "Wallet Details",
+                subtitle = wallet?.let { 
+                    val formattedBalance = String.format(locale, "%,.0f", it.balance)
+                    "৳$formattedBalance available"
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
                     }
                 },
                 actions = {
                     var showMenu by remember { mutableStateOf(false) }
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "More")
+                        Icon(Icons.Default.MoreVert, contentDescription = "More", tint = colors.textPrimary)
                     }
                     DropdownMenu(
                         expanded = showMenu,
@@ -165,12 +130,7 @@ fun WalletDetailScreen(
                             )
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background.copy(alpha = 0.8f),
-                    titleContentColor = colors.textPrimary,
-                    navigationIconContentColor = colors.textPrimary
-                )
+                }
             )
         },
         containerColor = colors.background
@@ -179,6 +139,7 @@ fun WalletDetailScreen(
             WalletTimeline(
                 transactions = transactions,
                 onTransactionClick = { selectedTransaction = it },
+                onTransactionLongPress = { longPressedTransaction = it },
                 modifier = Modifier.fillMaxSize(),
                 collapsedHeaders = collapsedHeaders,
                 onHeaderClick = viewModel::toggleHeaderCollapse
@@ -186,25 +147,28 @@ fun WalletDetailScreen(
                 Column {
                     Spacer(Modifier.height(spacing.md))
                     
-                    // Floating Analytics Card
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
+                    StaggeredEntrance(visible = showContent, index = 0) {
                         FloatingAnalyticsCard(
                             analytics = analytics,
                             modifier = Modifier.padding(bottom = spacing.lg)
                         )
                     }
 
-                    // Redesigned Filter Bar
-                    WalletFilterBar(
-                        selectedDateRange = filter.dateRange,
-                        onDateRangeClick = { showDateRangePicker = true },
-                        onFilterClick = { showFilterSheet = true },
-                        onSortClick = { showFilterSheet = true }
-                    )
+                    StaggeredEntrance(visible = showContent, index = 1) {
+                        DateRangePickerRow(
+                            startDate = filter.startDate,
+                            endDate = filter.endDate,
+                            onStartDateClick = { showFromDatePicker = true },
+                            onEndDateClick = { showToDatePicker = true }
+                        )
+                    }
+
+                    StaggeredEntrance(visible = showContent, index = 2) {
+                        WalletFilterBar(
+                            onFilterClick = { showFilterSheet = true },
+                            onSortClick = { showFilterSheet = true }
+                        )
+                    }
                     
                     HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
                 }
@@ -228,31 +192,42 @@ fun WalletDetailScreen(
             )
         }
 
+        // Transaction long press action sheet
+        longPressedTransaction?.let { txn ->
+            val isSms = txn.transactionId != null
+            com.nazrul.nextrack.core.ui.components.LongPressActionSheet(
+                title = txn.category,
+                subtitle = if (isSms) "Auto-imported • Read only" else txn.type,
+                actions = buildList {
+                    add(com.nazrul.nextrack.core.ui.components.LongPressAction("View Details", Icons.Default.Info) { selectedTransaction = txn; longPressedTransaction = null })
+                    if (!isSms) {
+                        add(com.nazrul.nextrack.core.ui.components.LongPressAction("Delete", Icons.Default.Delete, destructive = true) { deletingTransaction = txn; longPressedTransaction = null })
+                    }
+                },
+                onDismiss = { longPressedTransaction = null }
+            )
+        }
+
+        // Transaction delete confirmation
+        deletingTransaction?.let { txn ->
+            com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog(
+                title = "Delete Transaction?",
+                message = "This will permanently remove this ${txn.type.lowercase()} of ৳${txn.amount}.",
+                onConfirm = { viewModel.deleteTransaction(txn); deletingTransaction = null },
+                onDismiss = { deletingTransaction = null }
+            )
+        }
+
         if (showDeleteDialog) {
-            AlertDialog(
-                onDismissRequest = { showDeleteDialog = false },
-                title = { Text("Delete Wallet") },
-                text = { Text("Are you sure you want to delete this wallet? This will also delete all associated transactions.") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            wallet?.let { viewModel.deleteWallet(it) }
-                            showDeleteDialog = false
-                            onBackClick()
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = colors.error)
-                    ) {
-                        Text("Delete")
-                    }
+            com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog(
+                title = "Delete Wallet?",
+                message = "This will delete the wallet and all associated transactions. This cannot be undone.",
+                onConfirm = {
+                    wallet?.let { viewModel.deleteWallet(it) }
+                    showDeleteDialog = false
+                    onBackClick()
                 },
-                dismissButton = {
-                    TextButton(onClick = { showDeleteDialog = false }) {
-                        Text("Cancel")
-                    }
-                },
-                containerColor = colors.surface,
-                titleContentColor = colors.textPrimary,
-                textContentColor = colors.textSecondary
+                onDismiss = { showDeleteDialog = false }
             )
         }
     }

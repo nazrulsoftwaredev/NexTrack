@@ -154,12 +154,14 @@ class NetworkViewModel @Inject constructor(
     fun addEntity(entity: NetworkEntity) {
         viewModelScope.launch {
             addNetworkEntityUseCase(entity)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.contact("Contact added • ${entity.name}")
         }
     }
 
     fun deleteEntity(entity: NetworkEntity) {
         viewModelScope.launch {
             networkRepository.deleteEntity(entity)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Contact deleted")
         }
     }
 }

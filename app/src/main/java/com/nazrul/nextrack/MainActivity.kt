@@ -10,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -18,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.automation.AutoWorkScheduler
 import com.nazrul.nextrack.core.domain.connectivity.ConnectivityObserver
@@ -41,11 +44,16 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var offlineSyncManager: OfflineSyncManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         requestPermissions()
         autoWorkScheduler.initializeAll()
         offlineSyncManager.startAutoSync()
         enableEdgeToEdge()
+
+        // Keep splash visible while auth state is loading
+        var isReady = false
+        splashScreen.setKeepOnScreenCondition { !isReady }
 
         val navigateTo = intent?.getStringExtra("navigate_to")
 
@@ -54,6 +62,11 @@ class MainActivity : ComponentActivity() {
                 val authViewModel: AuthViewModel = hiltViewModel()
                 val authState by authViewModel.authState.collectAsState()
                 val isOnline by connectivityObserver.isOnline.collectAsState(initial = true)
+
+                // Dismiss splash once auth state is determined
+                androidx.compose.runtime.LaunchedEffect(authState) {
+                    if (authState !is AuthState.Loading) isReady = true
+                }
 
                 when (authState) {
                     is AuthState.Loading -> {
@@ -73,14 +86,20 @@ class MainActivity : ComponentActivity() {
                             firestoreSyncRepository.startRealtimeSync()
                             onDispose { firestoreSyncRepository.stopRealtimeSync() }
                         }
-                        Column(Modifier.fillMaxSize()) {
-                            OfflineBadge(isOffline = !isOnline)
+                        Box(Modifier.fillMaxSize()) {
                             NexTrackAppShell(
                                 userName = user.displayName ?: "User",
                                 userEmail = user.email ?: "",
                                 userPhotoUrl = user.photoUrl,
                                 onLogout = { authViewModel.signOut() },
                                 startDestination = navigateTo
+                            )
+                            OfflineBadge(
+                                isOffline = !isOnline,
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+                            com.nazrul.nextrack.core.ui.components.AppToastHost(
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp)
                             )
                         }
                     }

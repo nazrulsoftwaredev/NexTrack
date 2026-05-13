@@ -1,7 +1,9 @@
 package com.nazrul.nextrack.features.wallet.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,10 +30,12 @@ import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WalletTransactionItem(
     transaction: Transaction,
     onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isIncome = transaction.type == "Income"
@@ -51,11 +55,14 @@ fun WalletTransactionItem(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = spacing.screenPadding, vertical = 4.dp),
+            .padding(horizontal = spacing.screenPadding, vertical = 4.dp)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongPress
+            ),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = colors.surface.copy(alpha = 0.2f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
-        onClick = onClick
     ) {
         Row(
             modifier = Modifier.padding(spacing.md),

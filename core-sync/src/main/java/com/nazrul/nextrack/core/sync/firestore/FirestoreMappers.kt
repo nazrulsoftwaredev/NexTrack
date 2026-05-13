@@ -7,7 +7,8 @@ import com.nazrul.nextrack.core.database.entity.*
 
 fun WalletEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "name" to name, "type" to type,
-    "accountNumber" to accountNumber, "balance" to balance, "isDefault" to isDefault
+    "accountNumber" to accountNumber, "balance" to balance, "isDefault" to isDefault,
+    "initialBalance" to initialBalance, "isRemovable" to isRemovable
 )
 
 fun NetworkEntity.toMap(): Map<String, Any?> = mapOf(
@@ -21,7 +22,10 @@ fun NetworkEntity.toMap(): Map<String, Any?> = mapOf(
     "budget" to budget, "paymentStatus" to paymentStatus,
     "creditLimit" to creditLimit, "defaultPaymentMethod" to defaultPaymentMethod,
     "totalBusinessValue" to totalBusinessValue, "lastInteraction" to lastInteraction,
-    "trustLevel" to trustLevel, "notes" to notes, "tags" to tags, "createdAt" to createdAt
+    "trustLevel" to trustLevel, "notes" to notes, "tags" to tags, "createdAt" to createdAt,
+    "interactionCount" to interactionCount, "trustScore" to trustScore,
+    "responseRate" to responseRate, "paymentSpeedScore" to paymentSpeedScore,
+    "lastContactDate" to lastContactDate, "relationshipStrength" to relationshipStrength
 )
 
 fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
@@ -34,10 +38,17 @@ fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
     "progress" to progress, "notes" to notes
 )
 
+fun WorkLogStepEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "workLogId" to workLogId, "title" to title,
+    "description" to description, "stepOrder" to stepOrder,
+    "isCompleted" to isCompleted, "completedAt" to completedAt
+)
+
 fun TransactionEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "walletId" to walletId, "networkEntityId" to networkEntityId,
     "workLogId" to workLogId, "amount" to amount, "fee" to fee, "date" to date,
-    "category" to category, "note" to note, "type" to type, "transactionId" to transactionId
+    "category" to category, "note" to note, "type" to type, "transactionId" to transactionId,
+    "balanceAfter" to balanceAfter, "merchant" to merchant
 )
 
 fun DueEntity.toMap(): Map<String, Any?> = mapOf(
@@ -57,13 +68,19 @@ fun DuePaymentEntity.toMap(): Map<String, Any?> = mapOf(
 
 fun TimelineEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "title" to title, "content" to content,
-    "type" to type, "timestamp" to timestamp, "linkedId" to linkedId
+    "type" to type, "timestamp" to timestamp, "linkedId" to linkedId,
+    "networkEntityId" to networkEntityId
 )
 
 fun GoalEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "title" to title, "targetAmount" to targetAmount,
     "currentAmount" to currentAmount, "deadline" to deadline,
     "createdAt" to createdAt, "isCompleted" to isCompleted, "color" to color
+)
+
+fun ItemEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "name" to name, "price" to price,
+    "category" to category, "createdAt" to createdAt
 )
 
 // --- Document to Entity ---
@@ -74,7 +91,9 @@ fun DocumentSnapshot.toWalletEntity() = WalletEntity(
     type = getString("type") ?: "",
     accountNumber = getString("accountNumber"),
     balance = getDouble("balance") ?: 0.0,
-    isDefault = getBoolean("isDefault") ?: false
+    isDefault = getBoolean("isDefault") ?: false,
+    initialBalance = getDouble("initialBalance") ?: 0.0,
+    isRemovable = getBoolean("isRemovable") ?: true
 )
 
 fun DocumentSnapshot.toNetworkEntity() = NetworkEntity(
@@ -106,7 +125,13 @@ fun DocumentSnapshot.toNetworkEntity() = NetworkEntity(
     trustLevel = getLong("trustLevel")?.toInt() ?: 0,
     notes = getString("notes") ?: "",
     tags = getString("tags") ?: "",
-    createdAt = getLong("createdAt") ?: System.currentTimeMillis()
+    createdAt = getLong("createdAt") ?: System.currentTimeMillis(),
+    interactionCount = getLong("interactionCount")?.toInt() ?: 0,
+    trustScore = getDouble("trustScore")?.toFloat() ?: 0f,
+    responseRate = getDouble("responseRate")?.toFloat() ?: 0f,
+    paymentSpeedScore = getDouble("paymentSpeedScore")?.toFloat() ?: 0f,
+    lastContactDate = getLong("lastContactDate"),
+    relationshipStrength = getDouble("relationshipStrength")?.toFloat() ?: 0f
 )
 
 fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
@@ -131,6 +156,16 @@ fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
     notes = getString("notes") ?: ""
 )
 
+fun DocumentSnapshot.toWorkLogStepEntity() = WorkLogStepEntity(
+    id = getLong("id") ?: 0L,
+    workLogId = getLong("workLogId") ?: 0L,
+    title = getString("title") ?: "",
+    description = getString("description") ?: "",
+    stepOrder = getLong("stepOrder")?.toInt() ?: 0,
+    isCompleted = getBoolean("isCompleted") ?: false,
+    completedAt = getLong("completedAt")
+)
+
 fun DocumentSnapshot.toTransactionEntity() = TransactionEntity(
     id = getLong("id") ?: 0L,
     walletId = getLong("walletId") ?: 0L,
@@ -142,7 +177,9 @@ fun DocumentSnapshot.toTransactionEntity() = TransactionEntity(
     category = getString("category") ?: "",
     note = getString("note") ?: "",
     type = getString("type") ?: "",
-    transactionId = getString("transactionId")
+    transactionId = getString("transactionId"),
+    balanceAfter = getDouble("balanceAfter"),
+    merchant = getString("merchant")
 )
 
 fun DocumentSnapshot.toDueEntity() = DueEntity(
@@ -180,7 +217,8 @@ fun DocumentSnapshot.toTimelineEntity() = TimelineEntity(
     content = getString("content") ?: "",
     type = getString("type") ?: "",
     timestamp = getLong("timestamp") ?: 0L,
-    linkedId = getLong("linkedId")
+    linkedId = getLong("linkedId"),
+    networkEntityId = getLong("networkEntityId")
 )
 
 fun DocumentSnapshot.toGoalEntity() = GoalEntity(
@@ -192,6 +230,14 @@ fun DocumentSnapshot.toGoalEntity() = GoalEntity(
     createdAt = getLong("createdAt") ?: System.currentTimeMillis(),
     isCompleted = getBoolean("isCompleted") ?: false,
     color = getLong("color")?.toInt() ?: 0xFF00E676.toInt()
+)
+
+fun DocumentSnapshot.toItemEntity() = ItemEntity(
+    id = getLong("id") ?: 0L,
+    name = getString("name") ?: "",
+    price = getDouble("price") ?: 0.0,
+    category = getString("category") ?: "",
+    createdAt = getLong("createdAt") ?: System.currentTimeMillis()
 )
 
 // --- Notification ---

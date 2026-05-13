@@ -126,7 +126,7 @@ private fun CompactTransactionRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = transaction.note.ifBlank { transaction.type },
+                    text = "${transaction.note.ifBlank { transaction.type }} • ${formatTime(transaction.date)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textMuted,
                     maxLines = 1,
@@ -158,4 +158,8 @@ private fun getDateLabel(timestamp: Long): String {
         txYear == year && txDay == today - 1 -> "Yesterday"
         else -> SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(timestamp))
     }
+}
+
+private fun formatTime(timestamp: Long): String {
+    return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(timestamp))
 }

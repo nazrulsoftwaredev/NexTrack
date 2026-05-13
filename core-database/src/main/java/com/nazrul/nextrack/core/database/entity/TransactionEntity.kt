@@ -1,32 +1,11 @@
 package com.nazrul.nextrack.core.database.entity
 
 import androidx.room.Entity
-import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "transactions",
-    foreignKeys = [
-        ForeignKey(
-            entity = WalletEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["walletId"],
-            onDelete = ForeignKey.CASCADE
-        ),
-        ForeignKey(
-            entity = NetworkEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["networkEntityId"],
-            onDelete = ForeignKey.SET_NULL
-        ),
-        ForeignKey(
-            entity = WorkLogEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["workLogId"],
-            onDelete = ForeignKey.SET_NULL
-        )
-    ],
     indices = [
         Index("walletId"),
         Index("networkEntityId"),

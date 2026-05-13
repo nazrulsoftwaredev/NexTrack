@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Stylized "N" letterform with upward trend arrow -->
+    <!-- Left vertical stroke -->
+    <path
+        android:fillColor="#5B5BD6"
+        android:pathData="M30,32 L30,76 L38,76 L38,32 Z" />
+
+    <!-- Diagonal connecting stroke (the trend line going up) -->
+    <path
+        android:fillColor="#5B5BD6"
+        android:pathData="M38,76 L70,32 L78,32 L46,76 Z" />
+
+    <!-- Right vertical stroke -->
+    <path
+        android:fillColor="#5B5BD6"
+        android:pathData="M70,32 L70,76 L78,76 L78,32 Z" />
+
+    <!-- Upward arrow tip at top-right of the N (growth indicator) -->
+    <path
+        android:fillColor="#0EA5E9"
+        android:pathData="M78,32 L78,24 L86,24 L74,16 L62,24 L70,24 L70,32 Z" />
+</vector>

@@ -71,20 +71,32 @@ class BackupViewModel @Inject constructor(
     }
 
     fun backupToCloud() {
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             _uiEvent.value = BackupUiEvent.Loading
             firestoreSyncRepository.backupToFirestore()
-                .onSuccess { _uiEvent.value = BackupUiEvent.Success("Cloud backup complete.") }
-                .onFailure { _uiEvent.value = BackupUiEvent.Error("Cloud backup failed: ${it.message}") }
+                .onSuccess {
+                    _uiEvent.value = BackupUiEvent.Success("Cloud backup complete.")
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.backup("Backup complete")
+                }
+                .onFailure {
+                    _uiEvent.value = BackupUiEvent.Error("Cloud backup failed: ${it.message}")
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.error("Backup failed")
+                }
         }
     }
 
     fun restoreFromCloud() {
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             _uiEvent.value = BackupUiEvent.Loading
             firestoreSyncRepository.restoreFromFirestore()
-                .onSuccess { _uiEvent.value = BackupUiEvent.Success("Cloud restore complete.") }
-                .onFailure { _uiEvent.value = BackupUiEvent.Error("Cloud restore failed: ${it.message}") }
+                .onSuccess {
+                    _uiEvent.value = BackupUiEvent.Success("Cloud restore complete.")
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.backup("Restore complete")
+                }
+                .onFailure {
+                    _uiEvent.value = BackupUiEvent.Error("Cloud restore failed: ${it.message}")
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.error("Restore failed")
+                }
         }
     }
 

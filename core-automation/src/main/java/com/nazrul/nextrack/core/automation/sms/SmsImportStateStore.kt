@@ -24,6 +24,10 @@ class SmsImportStateStore @Inject constructor(
             .apply()
     }
 
+    fun clear() {
+        prefs.edit().clear().apply()
+    }
+
     data class ImportState(
         val lastDate: Long,
         val lastId: Long

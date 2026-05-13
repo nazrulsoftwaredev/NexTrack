@@ -84,25 +84,11 @@ private fun EditEntityContent(
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     if (showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmation = false },
-            title = { Text("Delete Contact?", color = NexTheme.colors.textPrimary) },
-            text = { Text("This will permanently remove this contact and all associated data.", color = NexTheme.colors.textSecondary) },
-            confirmButton = {
-                TextButton(onClick = { 
-                    showDeleteConfirmation = false
-                    onDelete() 
-                }, colors = ButtonDefaults.textButtonColors(contentColor = NexTheme.colors.error)) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmation = false }) {
-                    Text("Cancel", color = NexTheme.colors.textSecondary)
-                }
-            },
-            containerColor = NexTheme.colors.background,
-            shape = RoundedCornerShape(NexTheme.radius.xl)
+        com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog(
+            title = "Delete Contact?",
+            message = "This will permanently remove this contact and all associated data.",
+            onConfirm = { showDeleteConfirmation = false; onDelete() },
+            onDismiss = { showDeleteConfirmation = false }
         )
     }
 

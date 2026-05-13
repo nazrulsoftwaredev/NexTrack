@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.nazrul.nextrack.features.wallet.data.TimelineUtils
+import java.util.Calendar
 
 @HiltViewModel
 class WalletDetailViewModel @Inject constructor(
@@ -43,8 +44,8 @@ class WalletDetailViewModel @Inject constructor(
     val analytics: StateFlow<WalletAnalytics> = _filter.flatMapLatest { filter ->
         transactionRepository.getWalletAnalytics(
             walletId = walletId,
-            startDate = filter.dateRange?.start,
-            endDate = filter.dateRange?.end
+            startDate = filter.startDate,
+            endDate = filter.endDate
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WalletAnalytics())
 
@@ -69,8 +70,8 @@ class WalletDetailViewModel @Inject constructor(
                     walletIds = filter.walletIds.toList(),
                     categories = filter.categories.toList().takeIf { it.isNotEmpty() },
                     query = filter.query.takeIf { it.isNotBlank() },
-                    startDate = filter.dateRange?.start,
-                    endDate = filter.dateRange?.end,
+                    startDate = filter.startDate,
+                    endDate = filter.endDate,
                     minAmount = filter.minAmount,
                     maxAmount = filter.maxAmount,
                     types = when (filter.viewType) {
@@ -120,8 +121,22 @@ class WalletDetailViewModel @Inject constructor(
         _filter.update { it.copy(viewType = viewType) }
     }
 
-    fun updateDateRange(dateRange: DateRange?) {
-        _filter.update { it.copy(dateRange = dateRange) }
+    fun updateStartDate(start: Long?) {
+        _filter.update { it.copy(startDate = start) }
+    }
+
+    fun updateEndDate(end: Long?) {
+        // Ensure end of day
+        val finalEnd = end?.let {
+            Calendar.getInstance().apply {
+                timeInMillis = it
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+        }
+        _filter.update { it.copy(endDate = finalEnd) }
     }
 
     fun toggleHeaderCollapse(headerTitle: String) {
@@ -133,6 +148,20 @@ class WalletDetailViewModel @Inject constructor(
     fun deleteWallet(wallet: Wallet) {
         viewModelScope.launch {
             walletRepository.deleteWallet(wallet)
+        }
+    }
+
+    fun deleteTransaction(transaction: Transaction) {
+        viewModelScope.launch {
+            transactionRepository.deleteTransaction(transaction)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Transaction deleted")
+        }
+    }
+
+    fun updateTransaction(transaction: Transaction) {
+        viewModelScope.launch {
+            transactionRepository.updateTransaction(transaction)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Transaction updated")
         }
     }
 }

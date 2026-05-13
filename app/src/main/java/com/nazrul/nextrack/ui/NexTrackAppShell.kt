@@ -1,5 +1,7 @@
 package com.nazrul.nextrack.ui
 
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -17,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -29,10 +32,12 @@ import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.analytics.AnalyticsScreen
 import com.nazrul.nextrack.features.backup.BackupScreen
 import com.nazrul.nextrack.features.calendar.CalendarScreen
+import com.nazrul.nextrack.features.common.*
 import com.nazrul.nextrack.features.dashboard.DashboardScreen
 import com.nazrul.nextrack.features.due.DueDetailsScreen
 import com.nazrul.nextrack.features.due.DueItemsHistoryScreen
 import com.nazrul.nextrack.features.due.DueScreen
+import com.nazrul.nextrack.features.due.DueViewModel
 import com.nazrul.nextrack.features.goals.GoalDetailsScreen
 import com.nazrul.nextrack.features.goals.GoalsScreen
 import com.nazrul.nextrack.features.network.AddNetworkEntityScreen
@@ -47,6 +52,9 @@ import com.nazrul.nextrack.features.wallet.WalletScreen
 import com.nazrul.nextrack.features.wallet.detail.WalletDetailScreen
 import com.nazrul.nextrack.features.work.AddWorkScreen
 import com.nazrul.nextrack.features.work.WorkScreen
+import com.nazrul.nextrack.features.work.details.ProjectDetailsScreen
+import com.nazrul.nextrack.features.work.workflow.WorkflowSettingsScreen
+import com.nazrul.nextrack.features.items.ItemsScreenState
 import com.nazrul.nextrack.navigation.*
 
 @Composable
@@ -61,6 +69,9 @@ fun NexTrackAppShell(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var activeModal by remember { mutableStateOf<AppModal>(AppModal.None) }
+    
+    val dueViewModel: DueViewModel = hiltViewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
+
     val userInitials = userName.split(" ").take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
 
     // Navigate to deep link destination on first composition
@@ -133,7 +144,8 @@ fun NexTrackAppShell(
                                 Screen.Wallets.route -> navController.navigate(Screen.AddWallet.route)
                                 Screen.Work.route -> navController.navigate(Screen.AddWork.createRoute(System.currentTimeMillis()))
                                 Screen.Goals.route -> activeModal = AppModal.QuickActions
-                                Screen.Dues.route -> navController.navigate(Screen.AddDue.route)
+                                Screen.Dues.route -> dueViewModel.triggerAdd()
+                                Screen.Items.route -> ItemsScreenState.onAddClick?.invoke() ?: run { activeModal = AppModal.QuickActions }
                                 else -> activeModal = AppModal.QuickActions
                             }
                         }
@@ -161,8 +173,10 @@ fun NexTrackAppShell(
                             onNavigateToGoalDetails = { id -> navController.navigate(Screen.GoalDetails.createRoute(id)) },
                             onNavigateToAddTransaction = { type -> navController.navigate(Screen.AddTransaction.createRoute(type)) },
                             onNavigateToTransfer = { navController.navigate(Screen.Transfer.route) },
-                            onNavigateToAddDue = { navController.navigate(Screen.AddDue.route) },
+                            onNavigateToAddDue = { navController.navigate(Screen.Dues.route) },
+                            onNavigateToDueDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) },
                             onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
+                            onNavigateToTimeline = { navController.navigate(Screen.Timeline.route) },
                             onProfileClick = { activeModal = AppModal.ProfileHub }
                         )
                     }
@@ -196,15 +210,42 @@ fun NexTrackAppShell(
                         WalletScreen(
                             onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
                             onNavigateToWalletDetail = { id -> navController.navigate(Screen.WalletDetail.createRoute(id)) },
-                            onNavigateToAllActivity = { navController.navigate(Screen.Timeline.route) }
+                            onNavigateToAllActivity = { navController.navigate(Screen.WalletActivity.route) }
                         )
                     }
                 }
                 composable(Screen.Work.route) {
                     Column(Modifier.fillMaxSize()) {
-                        AppTopBar(title = "Projects", subtitle = "Track operations", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
-                        WorkScreen(onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) })
+                        AppTopBar(
+                            title = "Projects",
+                            subtitle = "Track operations",
+                            onProfileClick = { activeModal = AppModal.ProfileHub },
+                            userInitials = userInitials,
+                            userPhotoUrl = userPhotoUrl,
+                            actions = {
+                                IconButton(onClick = { navController.navigate(Screen.WorkflowSettings.route) }) {
+                                    Icon(Icons.Default.Settings, "Workflow Settings", tint = Neutral300)
+                                }
+                            }
+                        )
+                        WorkScreen(
+                            onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) },
+                            onNavigateToProjectDetails = { id -> navController.navigate(Screen.ProjectDetails.createRoute(id)) }
+                        )
                     }
+                }
+                composable(Screen.WorkflowSettings.route) {
+                    WorkflowSettingsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    Screen.ProjectDetails.route,
+                    arguments = listOf(navArgument("projectId") { type = NavType.LongType }),
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
+                ) {
+                    ProjectDetailsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Screen.Goals.route) {
                     Column(Modifier.fillMaxSize()) {
@@ -231,6 +272,22 @@ fun NexTrackAppShell(
                     Column(Modifier.fillMaxSize()) {
                         AppTopBar(title = "Backup", subtitle = "Data management", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         BackupScreen()
+                    }
+                }
+
+                composable(Screen.Items.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Items", subtitle = "Quick-add presets", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
+                        com.nazrul.nextrack.features.items.ItemsScreen()
+                    }
+                }
+
+                composable(Screen.Profile.route) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(title = "Profile", subtitle = "Account settings", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
+                        com.nazrul.nextrack.features.profile.ProfileScreen(
+                            onAccountDeleted = { onLogout() }
+                        )
                     }
                 }
 
@@ -306,6 +363,22 @@ fun NexTrackAppShell(
                 ) { TransferScreen(onBack = { navController.popBackStack() }) }
 
                 composable(
+                    Screen.WalletActivity.route,
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
+                ) { com.nazrul.nextrack.features.wallet.WalletActivityScreen(onBack = { navController.popBackStack() }) }
+
+                composable(
+                    Screen.WalletActivity.route,
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
+                ) { com.nazrul.nextrack.features.wallet.WalletActivityScreen(onBack = { navController.popBackStack() }) }
+
+                composable(
                     Screen.WalletDetail.route,
                     arguments = listOf(navArgument("walletId") { type = NavType.LongType }),
                     enterTransition = { Animations.slideInFromRight },
@@ -350,7 +423,22 @@ fun NexTrackAppShell(
                     exitTransition = { Animations.slideUpExit },
                     popEnterTransition = { Animations.fadeEnter },
                     popExitTransition = { Animations.slideUpExit }
-                ) { DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) }) }
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppTopBar(
+                            title = "New Due",
+                            navigationIcon = {
+                                IconButton(onClick = { navController.popBackStack() }) {
+                                    Icon(Icons.Default.Close, "Close")
+                                }
+                            }
+                        )
+                        DueScreen(
+                            onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) },
+                            initiallyShowAddDialog = true
+                        )
+                    }
+                }
                 composable(
                     Screen.AddNetworkEntity.route,
                     enterTransition = { Animations.slideUpEnter },

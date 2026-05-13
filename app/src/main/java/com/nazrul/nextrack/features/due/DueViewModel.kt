@@ -40,6 +40,13 @@ class DueViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _triggerAddModal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val triggerAddModal = _triggerAddModal.asSharedFlow()
+
+    fun triggerAdd() {
+        _triggerAddModal.tryEmit(Unit)
+    }
+
     val payables = dues.map { list -> 
         list.filter { it.type == DueType.Payable } 
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -75,57 +82,64 @@ class DueViewModel @Inject constructor(
 
     fun addDue(person: NetworkEntity, amount: Double, dueDate: Long, type: DueType, notes: String = "") {
         viewModelScope.launch {
-            addDueUseCase(
-                Due(
-                    networkEntityId = person.id,
-                    type = type,
-                    totalAmount = amount,
-                    dueDate = dueDate,
-                    status = "Pending",
-                    notes = notes
+            try {
+                addDueUseCase(
+                    Due(
+                        networkEntityId = person.id,
+                        type = type,
+                        totalAmount = amount,
+                        dueDate = dueDate,
+                        status = "Pending",
+                        notes = notes
+                    )
                 )
-            )
+                com.nazrul.nextrack.core.ui.components.ToastChannel.due("Due added • ৳$amount")
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add due")
+            }
         }
     }
 
     fun recordPayment(due: Due, amount: Double, walletId: Long) {
         viewModelScope.launch {
-            val payment = DuePayment(
-                dueId = due.id,
-                walletId = walletId,
-                amount = amount,
-                paidAt = System.currentTimeMillis()
-            )
-            
-            dueRepository.recordPayment(payment)
-
-            // Recalculate status and update due
-            val currentPaid = due.paidAmount + amount
-            val isFullyPaid = currentPaid >= due.totalAmount
-            val updatedDue = due.copy(
-                status = if (isFullyPaid) "Paid" else "Partial"
-            )
-            dueRepository.updateDue(updatedDue)
-
-            // Create a corresponding transaction
-            addTransactionUseCase(
-                Transaction(
+            try {
+                val payment = DuePayment(
+                    dueId = due.id,
                     walletId = walletId,
-                    networkEntityId = due.networkEntityId,
                     amount = amount,
-                    type = if (due.type == DueType.Receivable) "Income" else "Expense",
-                    category = if (due.type == DueType.Receivable) "Due Collection" else "Due Payment",
-                    note = "Payment for due: ${due.notes}",
-                    date = System.currentTimeMillis()
+                    paidAt = System.currentTimeMillis()
                 )
-            )
+                
+                dueRepository.recordPayment(payment)
 
-            // Add timeline entry
-            addTimelineEntryUseCase(
-                title = if (due.type == DueType.Receivable) "Due Collected" else "Due Paid",
-                content = "Amount: ৳$amount ${if (isFullyPaid) "(Fully Paid)" else ""}",
-                type = "DUE"
-            )
+                val currentPaid = due.paidAmount + amount
+                val isFullyPaid = currentPaid >= due.totalAmount
+                val updatedDue = due.copy(
+                    status = if (isFullyPaid) "Paid" else "Partial"
+                )
+                dueRepository.updateDue(updatedDue)
+
+                addTransactionUseCase(
+                    Transaction(
+                        walletId = walletId,
+                        networkEntityId = due.networkEntityId,
+                        amount = amount,
+                        type = if (due.type == DueType.Receivable) "Income" else "Expense",
+                        category = if (due.type == DueType.Receivable) "Due Collection" else "Due Payment",
+                        note = "Payment for due: ${due.notes}",
+                        date = System.currentTimeMillis()
+                    )
+                )
+
+                addTimelineEntryUseCase(
+                    title = if (due.type == DueType.Receivable) "Due Collected" else "Due Paid",
+                    content = "Amount: ৳$amount ${if (isFullyPaid) "(Fully Paid)" else ""}",
+                    type = "DUE"
+                )
+                com.nazrul.nextrack.core.ui.components.ToastChannel.due("Payment recorded • ৳$amount")
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Payment failed")
+            }
         }
     }
 
@@ -138,6 +152,14 @@ class DueViewModel @Inject constructor(
     fun deleteDue(due: Due) {
         viewModelScope.launch {
             dueRepository.deleteDue(due)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Due deleted")
+        }
+    }
+
+    fun updateDue(due: Due) {
+        viewModelScope.launch {
+            dueRepository.updateDue(due)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Due updated")
         }
     }
 }

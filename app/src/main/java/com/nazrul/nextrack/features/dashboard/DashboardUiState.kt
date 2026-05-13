@@ -3,6 +3,7 @@ package com.nazrul.nextrack.features.dashboard
 import androidx.compose.runtime.Immutable
 import com.nazrul.nextrack.core.domain.model.Goal
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
+import com.nazrul.nextrack.core.domain.model.TimelineEntry
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.model.WorkLog
@@ -16,6 +17,7 @@ data class DashboardUiState(
     val monthlyExpense: Double = 0.0,
     val todayWorkCount: Int = 0,
     val recentTransactions: List<Transaction> = emptyList(),
+    val recentTimeline: List<TimelineEntry> = emptyList(),
     val upcomingWork: List<WorkLog> = emptyList(),
     val weeklyWorkLogs: List<WorkLog> = emptyList(),
     val wallets: List<Wallet> = emptyList(),

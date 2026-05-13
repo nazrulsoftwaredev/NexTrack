@@ -1,6 +1,7 @@
 package com.nazrul.nextrack.features.goals
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -8,15 +9,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -26,6 +25,8 @@ import com.nazrul.nextrack.core.domain.model.Goal
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.features.dashboard.components.SectionHeader
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,45 +35,103 @@ fun GoalsScreen(
 ) {
     val goals by viewModel.goals.collectAsState()
     val wallets by viewModel.wallets.collectAsState()
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
     
     var showAddGoal by remember { mutableStateOf(false) }
 
+    // Staggered entrance animation state
+    var showContent by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(goals) {
+        if (!showContent) {
+            delay(50)
+            showContent = true
+        }
+    }
+
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().background(colors.background)
     ) {
+        // Layered radial glow background matching Dashboard
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(400.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF1E3A8A).copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        radius = 600f
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+                .align(Alignment.TopEnd)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF7C3AED).copy(alpha = 0.06f),
+                            Color.Transparent
+                        ),
+                        radius = 400f
+                    )
+                )
+        )
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                top = 8.dp,
-                bottom = 100.dp
+                top = spacing.none,
+                bottom = 120.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)
+            verticalArrangement = Arrangement.spacedBy(spacing.none)
         ) {
-            item {
-                GoalsOverviewRow(goals = goals)
+            item { Spacer(Modifier.height(spacing.lg)) }
+
+            item(key = "goals_overview") {
+                StaggeredEntrance(visible = showContent, index = 0) {
+                    GoalsOverviewRow(goals = goals)
+                }
             }
 
-            item {
-                SectionHeader(
-                    title = "Savings Goals",
-                    actionText = "Add New",
-                    onActionClick = { showAddGoal = true }
-                )
+            item { Spacer(Modifier.height(spacing.sectionGap)) }
+
+            item(key = "goals_header") {
+                StaggeredEntrance(visible = showContent, index = 1) {
+                    SectionHeader(
+                        title = "Savings Goals",
+                        modifier = Modifier.padding(horizontal = spacing.xs),
+                        action = "Add New",
+                        onAction = { showAddGoal = true }
+                    )
+                }
             }
+
+            item { Spacer(Modifier.height(spacing.md)) }
 
             if (goals.isEmpty()) {
                 item {
-                    EmptyGoalsState(onAddClick = { showAddGoal = true })
+                    StaggeredEntrance(visible = showContent, index = 2) {
+                        EmptyGoalsState(onAddClick = { showAddGoal = true })
+                    }
                 }
             } else {
                 items(goals, key = { it.id }) { goal ->
-                    GoalItem(
-                        goal = goal,
-                        onContribute = { amount, walletId ->
-                            viewModel.contributeToGoal(goal.id, amount, walletId)
-                        },
-                        wallets = wallets
-                    )
+                    StaggeredEntrance(visible = showContent, index = 2) {
+                        GoalItem(
+                            goal = goal,
+                            onContribute = { amount, walletId ->
+                                viewModel.contributeToGoal(goal.id, amount, walletId)
+                            },
+                            wallets = wallets
+                        )
+                    }
+                    Spacer(Modifier.height(spacing.md))
                 }
             }
         }
@@ -101,8 +160,8 @@ fun GoalsOverviewRow(goals: List<Goal>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.md)
+            .padding(horizontal = NexTheme.spacing.screenPadding),
+        horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.gridGap)
     ) {
         AppStatCard(
             label = "Goals",
@@ -142,7 +201,7 @@ fun GoalItem(
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = NexTheme.spacing.screenPadding)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -153,18 +212,18 @@ fun GoalItem(
                 Text(
                     text = goal.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White
+                    color = NexTheme.colors.textPrimary
                 )
                 Text(
                     text = "Target: ৳${goal.targetAmount.toInt()}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Neutral400
+                    color = NexTheme.colors.textSecondary
                 )
             }
             Text(
                 text = "${(goal.progress * 100).toInt()}%",
                 style = MaterialTheme.typography.titleLarge,
-                color = if (goal.isCompleted) Success400 else Primary500
+                color = if (goal.isCompleted) Success400 else NexTheme.colors.primary
             )
         }
 
@@ -175,8 +234,8 @@ fun GoalItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp),
-            color = if (goal.isCompleted) Success400 else Primary500,
-            trackColor = (if (goal.isCompleted) Success400 else Primary500).copy(alpha = 0.1f),
+            color = if (goal.isCompleted) Success400 else NexTheme.colors.primary,
+            trackColor = (if (goal.isCompleted) Success400 else NexTheme.colors.primary).copy(alpha = 0.1f),
             strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
         )
 
@@ -189,12 +248,12 @@ fun GoalItem(
             Text(
                 text = "Saved: ৳${goal.currentAmount.toInt()}",
                 style = MaterialTheme.typography.labelSmall,
-                color = Neutral400
+                color = NexTheme.colors.textMuted
             )
             Text(
                 text = "Left: ৳${goal.remainingAmount.toInt()}",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (goal.remainingAmount > 0) Neutral400 else Success400
+                color = if (goal.remainingAmount > 0) NexTheme.colors.textMuted else Success400
             )
         }
 
@@ -217,12 +276,12 @@ fun GoalItem(
                             },
                             label = { Text("৳$amount", style = MaterialTheme.typography.labelSmall) },
                             colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = Neutral800,
-                                labelColor = Primary500
+                                containerColor = NexTheme.colors.surfaceVariant.copy(alpha = 0.4f),
+                                labelColor = NexTheme.colors.primary
                             ),
                             border = SuggestionChipDefaults.suggestionChipBorder(
                                 enabled = true,
-                                borderColor = Primary500.copy(alpha = 0.3f)
+                                borderColor = NexTheme.colors.primary.copy(alpha = 0.3f)
                             )
                         )
                     }
@@ -230,12 +289,12 @@ fun GoalItem(
 
                 IconButton(
                     onClick = { showContribute = !showContribute },
-                    modifier = Modifier.background(Primary500.copy(alpha = 0.1f), CircleShape)
+                    modifier = Modifier.background(NexTheme.colors.primary.copy(alpha = 0.1f), CircleShape)
                 ) {
                     Icon(
                         imageVector = if (showContribute) Icons.Default.Close else Icons.Default.Add,
                         contentDescription = "Contribute",
-                        tint = Primary500,
+                        tint = NexTheme.colors.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -276,7 +335,7 @@ fun ContributeSection(
         Text(
             "Select Wallet", 
             style = MaterialTheme.typography.labelMedium,
-            color = Neutral400,
+            color = NexTheme.colors.textSecondary,
             modifier = Modifier.padding(bottom = NexTheme.spacing.sm)
         )
         
@@ -334,7 +393,7 @@ fun AddGoalSheetContent(
         Text(
             text = "Set New Goal",
             style = MaterialTheme.typography.headlineSmall,
-            color = Color.White
+            color = NexTheme.colors.textPrimary
         )
         
         Spacer(modifier = Modifier.height(NexTheme.spacing.lg))
@@ -365,7 +424,7 @@ fun AddGoalSheetContent(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Primary500, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = NexTheme.colors.primary, contentColor = Color.White),
             shape = RoundedCornerShape(NexTheme.radius.md)
         ) {
             Text("Create Goal")
@@ -375,7 +434,7 @@ fun AddGoalSheetContent(
             onClick = onDismiss,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Cancel", color = Neutral400)
+            Text("Cancel", color = NexTheme.colors.textMuted)
         }
     }
 }
@@ -393,25 +452,25 @@ fun EmptyGoalsState(onAddClick: () -> Unit) {
             imageVector = Icons.Default.Flag,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = Neutral700
+            tint = NexTheme.colors.surfaceVariant
         )
         Spacer(modifier = Modifier.height(NexTheme.spacing.md))
         Text(
             text = "🎯 Build your future",
             style = MaterialTheme.typography.titleLarge,
-            color = Color.White
+            color = NexTheme.colors.textPrimary
         )
         Spacer(modifier = Modifier.height(NexTheme.spacing.xs))
         Text(
             text = "Track savings for your next laptop,\nvacation, or emergency fund.",
             style = MaterialTheme.typography.bodyMedium,
-            color = Neutral400,
+            color = NexTheme.colors.textSecondary,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Spacer(modifier = Modifier.height(NexTheme.spacing.xl))
         Button(
             onClick = onAddClick,
-            colors = ButtonDefaults.buttonColors(containerColor = Primary500.copy(alpha = 0.1f), contentColor = Primary500)
+            colors = ButtonDefaults.buttonColors(containerColor = NexTheme.colors.primary.copy(alpha = 0.1f), contentColor = NexTheme.colors.primary)
         ) {
             Text("Add Your First Goal")
         }

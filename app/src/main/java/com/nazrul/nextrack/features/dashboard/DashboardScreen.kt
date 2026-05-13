@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nazrul.nextrack.core.domain.model.Transaction
+import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.components.*
@@ -51,7 +52,9 @@ fun DashboardScreen(
     onNavigateToAddTransaction: (String) -> Unit = {},
     onNavigateToTransfer: () -> Unit = {},
     onNavigateToAddDue: () -> Unit = {},
+    onNavigateToDueDetails: (Long) -> Unit = {},
     onNavigateToAddWallet: () -> Unit = {},
+    onNavigateToTimeline: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER")
     onProfileClick: () -> Unit = {},
 ) {
@@ -74,11 +77,8 @@ fun DashboardScreen(
             if (uiState.monthlyIncome > 0) (netMonthly / uiState.monthlyIncome).coerceIn(0.0, 1.0).toFloat() else 0f
         }
     }
-    val totalDue by remember(uiState.pendingPayables, uiState.pendingReceivables) {
-        derivedStateOf { uiState.pendingPayables + uiState.pendingReceivables }
-    }
-    val recentTransactions by remember(uiState.recentTransactions) {
-        derivedStateOf { uiState.recentTransactions.take(5) }
+    val totalDue by remember(uiState.pendingPayables) {
+        derivedStateOf { uiState.pendingPayables }
     }
     val syncStatusIcon = rememberDashboardStatusIcon(isRefreshing)
 
@@ -252,7 +252,7 @@ fun DashboardScreen(
                 item(key = "spacer_after_chart") { Spacer(Modifier.height(spacing.sectionGap)) }
 
                 // Recent activity — entrance animation
-                if (recentTransactions.isNotEmpty()) {
+                if (uiState.recentTimeline.isNotEmpty()) {
                     item(key = "recent_activity") {
                         StaggeredEntrance(visible = showContent, index = 4) {
                             Column {
@@ -260,12 +260,23 @@ fun DashboardScreen(
                                     title = "Recent Activity",
                                     modifier = Modifier.padding(horizontal = spacing.xs),
                                     action = "See All",
-                                    onAction = { /* TODO */ }
+                                    onAction = onNavigateToTimeline
                                 )
                                 Spacer(Modifier.height(spacing.md))
-                                RecentActivityList(
-                                    transactions = recentTransactions,
-                                    onTransactionClick = { selectedTransaction = it },
+                                RecentTimelineList(
+                                    entries = uiState.recentTimeline,
+                                    onEntryClick = { entry ->
+                                        when (entry.type) {
+                                            "TRANSACTION" -> {
+                                                uiState.recentTransactions.find { it.id == entry.linkedId }?.let {
+                                                    selectedTransaction = it
+                                                }
+                                            }
+                                            "DUE" -> entry.linkedId?.let { onNavigateToDueDetails(it) }
+                                            "WORK" -> onNavigateToTimeline() // Fallback since there's no specific work detail yet
+                                            else -> onNavigateToTimeline()
+                                        }
+                                    },
                                     modifier = Modifier.padding(horizontal = spacing.screenPadding)
                                 )
                             }
@@ -319,34 +330,5 @@ fun DashboardScreen(
             transaction = transaction,
             onDismiss = { selectedTransaction = null }
         )
-    }
-}
-
-/**
- * Staggered entrance animation wrapper — each section fades + slides up
- * with a delay based on its index for a cascading reveal effect.
- */
-@Composable
-private fun StaggeredEntrance(
-    visible: Boolean,
-    index: Int,
-    content: @Composable () -> Unit
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(
-            animationSpec = tween(
-                durationMillis = 400,
-                delayMillis = index * 60
-            )
-        ) + slideInVertically(
-            animationSpec = tween(
-                durationMillis = 400,
-                delayMillis = index * 60
-            ),
-            initialOffsetY = { it / 8 }
-        )
-    ) {
-        content()
     }
 }

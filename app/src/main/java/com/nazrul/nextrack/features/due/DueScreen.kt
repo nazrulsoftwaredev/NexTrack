@@ -1,6 +1,8 @@
 package com.nazrul.nextrack.features.due
 
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -18,11 +20,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -30,16 +34,23 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.ui.components.SkeletonLoader
+import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
-import com.nazrul.nextrack.features.common.AddDueModal
+import com.nazrul.nextrack.features.common.AddReceivableModal
+import com.nazrul.nextrack.features.common.AddPayableModal
 import com.nazrul.nextrack.features.common.RecordPaymentModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun DueScreen(onNavigateToDetails: (Long) -> Unit, viewModel: DueViewModel = hiltViewModel()) {
+fun DueScreen(
+    onNavigateToDetails: (Long) -> Unit, 
+    viewModel: DueViewModel = hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
+    initiallyShowAddDialog: Boolean = false
+) {
     val payables by viewModel.payables.collectAsState()
     val receivables by viewModel.receivables.collectAsState()
     val peopleMap by viewModel.peopleMap.collectAsState()
@@ -52,82 +63,167 @@ fun DueScreen(onNavigateToDetails: (Long) -> Unit, viewModel: DueViewModel = hil
     
     var searchQuery by remember { mutableStateOf("") }
     var filterStatus by remember { mutableStateOf("All") }
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by remember { mutableStateOf(initiallyShowAddDialog) }
     var dueForQuickAction by remember { mutableStateOf<Due?>(null) }
     var dueToPay by remember { mutableStateOf<Due?>(null) }
+    var dueToEdit by remember { mutableStateOf<Due?>(null) }
+    var dueToDelete by remember { mutableStateOf<Due?>(null) }
 
     val receivableTotal = remember(receivables) { receivables.sumOf { it.remainingAmount } }
     val payableTotal = remember(payables) { payables.sumOf { it.remainingAmount } }
     val netBalance = receivableTotal - payableTotal
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        DueHeroCard(netBalance, receivableTotal, payableTotal, (receivables + payables).count { it.statusType == DueStatus.Overdue })
-        
-        DueSegmentedControl(
-            pagerState = pagerState,
-            receivableCount = receivables.count { !it.isCompleted }, 
-            payableCount = payables.count { !it.isCompleted }
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+
+    // Staggered entrance animation state
+    var showContent by rememberSaveable { mutableStateOf(false) }
+    
+    LaunchedEffect(viewModel) {
+        viewModel.triggerAddModal.collect {
+            showAddDialog = true
+        }
+    }
+
+    LaunchedEffect(isLoading) {
+        if (!isLoading && !showContent) {
+            delay(50)
+            showContent = true
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        // Layered radial glow background matching Dashboard
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(400.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF1E3A8A).copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        radius = 600f
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+                .align(Alignment.TopEnd)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF7C3AED).copy(alpha = 0.06f),
+                            Color.Transparent
+                        ),
+                        radius = 400f
+                    )
+                )
         )
 
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.Top
-        ) { page ->
-            if (isLoading) {
-                Column(Modifier.padding(20.dp)) { repeat(4) { SkeletonLoader(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 6.dp), RoundedCornerShape(NexTheme.radius.md)) } }
-            } else {
-                val currentList = remember(page, receivables, payables, filterStatus, searchQuery, peopleMap) {
-                    val base = if (page == 0) receivables else payables
-                    base.filter { due ->
-                        val name = peopleMap[due.networkEntityId]?.name ?: ""
-                        val matchSearch = name.contains(searchQuery, true)
-                        val matchFilter = when (filterStatus) { 
-                            "Overdue" -> due.statusType == DueStatus.Overdue 
-                            "Partial" -> due.statusType == DueStatus.Partial 
-                            "Completed" -> due.statusType == DueStatus.Completed 
-                            "Upcoming" -> due.statusType == DueStatus.Upcoming 
-                            else -> true 
+        Column(modifier = Modifier.fillMaxSize()) {
+            StaggeredEntrance(visible = showContent, index = 0) {
+                DueHeroCard(netBalance, receivableTotal, payableTotal, (receivables + payables).count { it.statusType == DueStatus.Overdue })
+            }
+            
+            StaggeredEntrance(visible = showContent, index = 1) {
+                DueSegmentedControl(
+                    pagerState = pagerState,
+                    receivableCount = receivables.count { !it.isCompleted }, 
+                    payableCount = payables.count { !it.isCompleted }
+                )
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.Top
+            ) { page ->
+                if (isLoading) {
+                    Column(Modifier.padding(20.dp)) { repeat(4) { SkeletonLoader(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 6.dp), RoundedCornerShape(NexTheme.radius.md)) } }
+                } else {
+                    val currentList = remember(page, receivables, payables, filterStatus, searchQuery, peopleMap) {
+                        val base = if (page == 0) receivables else payables
+                        base.filter { due ->
+                            val name = peopleMap[due.networkEntityId]?.name ?: ""
+                            val matchSearch = name.contains(searchQuery, true)
+                            val matchFilter = when (filterStatus) { 
+                                "Overdue" -> due.statusType == DueStatus.Overdue 
+                                "Partial" -> due.statusType == DueStatus.Partial 
+                                "Completed" -> due.statusType == DueStatus.Completed 
+                                "Upcoming" -> due.statusType == DueStatus.Upcoming 
+                                else -> true 
+                            }
+                            matchSearch && matchFilter
                         }
-                        matchSearch && matchFilter
                     }
-                }
-                
-                if (currentList.isEmpty()) DueEmptyState(page, filterStatus) { showAddDialog = true }
-                else LazyColumn(
-                    modifier = Modifier.fillMaxSize(), 
-                    contentPadding = PaddingValues(horizontal = NexTheme.spacing.xxl, vertical = 8.dp), 
-                    verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.chipGap)
-                ) {
-                    item {
-                        Text(
-                            text = if (page == 0) "Expected Income" else "Outstanding Bills",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = NexTheme.colors.textPrimary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(vertical = NexTheme.spacing.sm)
-                        )
+                    
+                    if (currentList.isEmpty()) DueEmptyState(page, filterStatus) { showAddDialog = true }
+                    else StaggeredEntrance(visible = showContent, index = 2) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(), 
+                            contentPadding = PaddingValues(horizontal = NexTheme.spacing.xxl, vertical = 8.dp), 
+                            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.chipGap)
+                        ) {
+                            item {
+                                Text(
+                                    text = if (page == 0) "Expected Income" else "Outstanding Bills",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = NexTheme.colors.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(vertical = NexTheme.spacing.sm)
+                                )
+                            }
+                            items(currentList, key = { it.id }) { due -> 
+                                DueCard(
+                                    due = due, 
+                                    person = peopleMap[due.networkEntityId], 
+                                    onClick = { onNavigateToDetails(due.id) }, 
+                                    onLongClick = { dueForQuickAction = due }
+                                ) 
+                            }
+                            item { Spacer(Modifier.height(140.dp)) }
+                        }
                     }
-                    items(currentList, key = { it.id }) { due -> 
-                        DueCard(
-                            due = due, 
-                            person = peopleMap[due.networkEntityId], 
-                            onClick = { onNavigateToDetails(due.id) }, 
-                            onLongClick = { dueForQuickAction = due }
-                        ) 
-                    }
-                    item { Spacer(Modifier.height(140.dp)) }
                 }
             }
         }
     }
 
-    if (showAddDialog) AddDueModal(peopleList, { showAddDialog = false }) { id, amt, date, type, notes -> peopleList.find { it.id == id }?.let { viewModel.addDue(it, amt, date, type, notes) }; showAddDialog = false }
+    if (showAddDialog) {
+        if (pagerState.currentPage == 0) {
+            AddReceivableModal(peopleList, { showAddDialog = false }) { id, amt, date, notes ->
+                peopleList.find { it.id == id }?.let { viewModel.addDue(it, amt, date, DueType.Receivable, notes) }
+                showAddDialog = false
+            }
+        } else {
+            AddPayableModal(peopleList, { showAddDialog = false }) { id, amt, date, notes ->
+                peopleList.find { it.id == id }?.let { viewModel.addDue(it, amt, date, DueType.Payable, notes) }
+                showAddDialog = false
+            }
+        }
+    }
     dueToPay?.let { due -> RecordPaymentModal(due, wallets, { dueToPay = null }) { wId, amt -> viewModel.recordPayment(due, amt, wId); dueToPay = null } }
     dueForQuickAction?.let { due ->
         ModalBottomSheet(onDismissRequest = { dueForQuickAction = null }, containerColor = Neutral850) {
-            QuickDueActions(due, peopleMap[due.networkEntityId]) { action -> dueForQuickAction = null; when (action) { "pay" -> dueToPay = due; "view" -> onNavigateToDetails(due.id); "delete" -> viewModel.deleteDue(due) } }
+            QuickDueActions(due, peopleMap[due.networkEntityId]) { action -> dueForQuickAction = null; when (action) { "pay" -> dueToPay = due; "view" -> onNavigateToDetails(due.id); "edit" -> dueToEdit = due; "delete" -> dueToDelete = due } }
         }
+    }
+    dueToEdit?.let { due ->
+        EditDueModal(due = due, onDismiss = { dueToEdit = null }) { updated ->
+            viewModel.updateDue(updated); dueToEdit = null
+        }
+    }
+    dueToDelete?.let { due ->
+        com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog(
+            title = "Delete Due?",
+            message = "This will permanently delete this due and all its payment history.",
+            onConfirm = { viewModel.deleteDue(due); dueToDelete = null },
+            onDismiss = { dueToDelete = null }
+        )
     }
 }
 
@@ -137,9 +233,53 @@ fun QuickDueActions(due: Due, person: NetworkEntity?, onAction: (String) -> Unit
         Text(person?.name ?: "Due Action", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Neutral100)
         HorizontalDivider(color = Neutral700)
         ListItem(headlineContent = { Text("View Details", color = Neutral200) }, leadingContent = { Icon(Icons.Default.Info, null, tint = Primary400) }, modifier = Modifier.clickable { onAction("view") })
-        if (!due.isCompleted) ListItem(headlineContent = { Text(if (due.type == DueType.Receivable) "Record Payment" else "Make Payment", color = Neutral200) }, leadingContent = { Icon(Icons.Default.Payments, null, tint = Success400) }, modifier = Modifier.clickable { onAction("pay") })
+        if (!due.isCompleted) {
+            ListItem(headlineContent = { Text(if (due.type == DueType.Receivable) "Record Payment" else "Make Payment", color = Neutral200) }, leadingContent = { Icon(Icons.Default.Payments, null, tint = Success400) }, modifier = Modifier.clickable { onAction("pay") })
+            ListItem(headlineContent = { Text("Edit Due", color = Neutral200) }, leadingContent = { Icon(Icons.Default.Edit, null, tint = Accent400) }, modifier = Modifier.clickable { onAction("edit") })
+        }
         ListItem(headlineContent = { Text("Delete", color = Error400) }, leadingContent = { Icon(Icons.Default.Delete, null, tint = Error400) }, modifier = Modifier.clickable { onAction("delete") })
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditDueModal(due: Due, onDismiss: () -> Unit, onSave: (Due) -> Unit) {
+    var amount by remember { mutableStateOf(due.totalAmount.toLong().toString()) }
+    var notes by remember { mutableStateOf(due.notes) }
+
+    com.nazrul.nextrack.core.ui.components.AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp).navigationBarsPadding().imePadding(),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text("Edit Due", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+
+            com.nazrul.nextrack.core.ui.components.AppTextField(
+                value = amount, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) amount = it },
+                label = "Total Amount (৳)", modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+            )
+
+            com.nazrul.nextrack.core.ui.components.AppTextField(
+                value = notes, onValueChange = { notes = it },
+                label = "Notes", modifier = Modifier.fillMaxWidth()
+            )
+
+            Text("Paid: ৳${due.paidAmount.toLong()} / ৳${due.totalAmount.toLong()}", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+
+            Spacer(Modifier.height(4.dp))
+            com.nazrul.nextrack.core.ui.components.AppButton(
+                text = "Save Changes",
+                onClick = {
+                    val newAmount = amount.toDoubleOrNull() ?: due.totalAmount
+                    onSave(due.copy(totalAmount = newAmount.coerceAtLeast(due.paidAmount), notes = notes))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = amount.isNotBlank()
+            )
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 

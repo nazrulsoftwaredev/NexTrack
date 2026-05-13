@@ -88,6 +88,10 @@ class WalletSmsImporter @Inject constructor(
         if (walletType in SmsAccountMatcher.BKASH_WALLET_TYPES) {
             return parser.isBkashSender(parsed.sender)
         }
+        if (walletType in SmsAccountMatcher.NAGAD_WALLET_TYPES) {
+            val normalized = parsed.sender.replace(Regex("[^A-Za-z0-9]"), "").uppercase()
+            return normalized.contains("NAGAD") || normalized.contains("16167")
+        }
         val accountNumber = wallet.accountNumber
         if (accountNumber.isNullOrBlank() || parsed.accountNumbers.isEmpty()) return false
         return SmsAccountMatcher.matches(accountNumber, parsed.accountNumbers)

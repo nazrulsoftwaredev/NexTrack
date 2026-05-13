@@ -10,12 +10,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import timber.log.Timber
+import com.nazrul.nextrack.core.domain.repository.LocalDataCleaner
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
-    private val firebaseAuth: FirebaseAuth
+    private val firebaseAuth: FirebaseAuth,
+    private val localDataCleaner: LocalDataCleaner
 ) : AuthRepository {
 
     override val authState: Flow<AuthState> = callbackFlow {
@@ -47,8 +51,29 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun signOut() {
+        withContext(NonCancellable) {
+            localDataCleaner.clearAll()
+        }
         firebaseAuth.signOut()
     }
+
+    override suspend fun updateDisplayName(name: String): Result<Unit> = try {
+        val profileUpdates = com.google.firebase.auth.userProfileChangeRequest { displayName = name }
+        firebaseAuth.currentUser?.updateProfile(profileUpdates)?.await()
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    override suspend fun updatePhotoUrl(url: String): Result<Unit> = try {
+        val profileUpdates = com.google.firebase.auth.userProfileChangeRequest { photoUri = android.net.Uri.parse(url) }
+        firebaseAuth.currentUser?.updateProfile(profileUpdates)?.await()
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    override suspend fun deleteAccount(): Result<Unit> = try {
+        withContext(NonCancellable) { localDataCleaner.clearAll() }
+        firebaseAuth.currentUser?.delete()?.await()
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
 
     private fun com.google.firebase.auth.FirebaseUser.toDomainUser() = User(
         uid = uid,

@@ -12,12 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.NexTheme
-import com.nazrul.nextrack.features.wallet.data.DateRange
 
 @Composable
 fun WalletFilterBar(
-    selectedDateRange: DateRange?,
-    onDateRangeClick: () -> Unit,
     onFilterClick: () -> Unit,
     onSortClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -31,41 +28,8 @@ fun WalletFilterBar(
             .background(colors.background)
             .padding(horizontal = spacing.screenPadding, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.End
     ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Simplified Chips
-            FilterChip(
-                selected = selectedDateRange == null,
-                onClick = { /* ViewModel handled via DateRangeClick or other logic */ },
-                label = { Text("All") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = colors.primary.copy(alpha = 0.15f),
-                    selectedLabelColor = colors.primary,
-                    containerColor = colors.surface.copy(alpha = 0.2f),
-                    labelColor = colors.textMuted
-                ),
-                border = null
-            )
-            
-            FilterChip(
-                selected = selectedDateRange != null,
-                onClick = onDateRangeClick,
-                label = { Text(selectedDateRange?.label ?: "Date") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = colors.primary.copy(alpha = 0.15f),
-                    selectedLabelColor = colors.primary,
-                    containerColor = colors.surface.copy(alpha = 0.2f),
-                    labelColor = colors.textMuted
-                ),
-                border = null
-            )
-        }
-
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             IconButton(
                 onClick = onSortClick,

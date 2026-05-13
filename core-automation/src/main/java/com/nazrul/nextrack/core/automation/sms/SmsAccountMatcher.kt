@@ -6,22 +6,35 @@ import com.nazrul.nextrack.core.domain.model.Wallet
 object SmsAccountMatcher {
 
     val BKASH_WALLET_TYPES = setOf("bkash", "mobile banking", "mobile wallet", "bkash personal", "bkash merchant")
+    val NAGAD_WALLET_TYPES = setOf("nagad", "nagad personal", "nagad merchant")
+    val BANK_WALLET_TYPES = setOf("bank", "savings", "current", "bank account")
 
     /**
      * Selects the best wallet for a parsed transaction.
      * - For bKash SMS (no account number, identified by sender): matches wallets with bKash-type
+     * - For Nagad SMS: matches wallets with Nagad-type
      * - For bank SMS (has account number): matches by last digits
+     * Returns null if no matching wallet found (transaction should be skipped).
      */
     fun resolveWallet(wallets: List<Wallet>, parsed: ParsedBankTransaction, parser: BankSmsParser): Wallet? {
-        // bKash: sender-based matching (no account number in SMS)
+        // bKash: sender-based matching
         if (parser.isBkashSender(parsed.sender) && parsed.accountNumbers.isEmpty()) {
             return wallets.firstOrNull { it.type.lowercase() in BKASH_WALLET_TYPES }
+        }
+        // Nagad: sender-based matching
+        if (isNagadSender(parsed.sender) && parsed.accountNumbers.isEmpty()) {
+            return wallets.firstOrNull { it.type.lowercase() in NAGAD_WALLET_TYPES }
         }
         // Bank: account-number-based matching
         if (parsed.accountNumbers.isNotEmpty()) {
             return selectBestWallet(wallets, parsed.accountNumbers)
         }
         return null
+    }
+
+    private fun isNagadSender(sender: String): Boolean {
+        val normalized = sender.replace(Regex("[^A-Za-z0-9]"), "").uppercase()
+        return normalized.contains("NAGAD") || normalized.contains("16167")
     }
 
     fun selectBestWallet(wallets: List<Wallet>, accountNumbers: Set<String>): Wallet? {

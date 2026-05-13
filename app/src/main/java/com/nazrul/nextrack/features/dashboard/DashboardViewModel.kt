@@ -23,7 +23,8 @@ class DashboardViewModel @Inject constructor(
     private val getGoalsUseCase: GetGoalsUseCase,
     private val dueRepository: DueRepository,
     private val transactionRepository: TransactionRepository,
-    private val workLogRepository: WorkLogRepository
+    private val workLogRepository: WorkLogRepository,
+    private val timelineRepository: com.nazrul.nextrack.core.domain.repository.TimelineRepository
 ) : ViewModel() {
 
     private val _isRefreshing = MutableStateFlow(false)
@@ -52,7 +53,8 @@ class DashboardViewModel @Inject constructor(
         getGoalsUseCase().map { goals -> goals.filter { !it.isCompleted }.take(3) },
         dueRepository.getPendingReceivableTotal(),
         dueRepository.getPendingPayableTotal(),
-        transactionRepository.getDashboardSummary(startOfMonth, endOfMonth)
+        transactionRepository.getDashboardSummary(startOfMonth, endOfMonth),
+        timelineRepository.getAllTimelineEntries().map { it.take(5) }
     ) { array ->
         @Suppress("UNCHECKED_CAST")
         val wallets = array[0] as List<Wallet>
@@ -65,6 +67,8 @@ class DashboardViewModel @Inject constructor(
         val pendingReceivables = array[4] as Double
         val pendingPayables = array[5] as Double
         val monthlySummary = array[6] as DashboardSummary
+        @Suppress("UNCHECKED_CAST")
+        val recentTimeline = array[7] as List<TimelineEntry>
 
         DashboardUiState(
             totalBalance = wallets.sumOf { it.balance },
@@ -74,6 +78,7 @@ class DashboardViewModel @Inject constructor(
             monthlyExpense = monthlySummary.expense,
             todayWorkCount = weeklyWorkLogs.count { it.status == "Scheduled" || it.status == "Ongoing" },
             recentTransactions = recentTransactions,
+            recentTimeline = recentTimeline,
             upcomingWork = weeklyWorkLogs.filter { it.status == "Scheduled" }.take(3),
             weeklyWorkLogs = weeklyWorkLogs,
             wallets = wallets,

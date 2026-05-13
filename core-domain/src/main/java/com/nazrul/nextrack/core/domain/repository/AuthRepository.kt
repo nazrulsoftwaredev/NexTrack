@@ -9,4 +9,7 @@ interface AuthRepository {
     val currentUser: User?
     suspend fun signInWithGoogle(idToken: String): Result<User>
     suspend fun signOut()
+    suspend fun updateDisplayName(name: String): Result<Unit>
+    suspend fun updatePhotoUrl(url: String): Result<Unit>
+    suspend fun deleteAccount(): Result<Unit>
 }

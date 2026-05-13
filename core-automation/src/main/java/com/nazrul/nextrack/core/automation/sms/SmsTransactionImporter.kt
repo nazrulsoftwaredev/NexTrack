@@ -43,9 +43,7 @@ class SmsTransactionImporter @Inject constructor(
         if (!parser.hasAllowedSenders()) return ImportResult(0, skipped = true)
 
         val wallets = walletRepository.getAllWallets().first()
-        val defaultWalletId = wallets.firstOrNull { it.isDefault }?.id
-            ?: wallets.firstOrNull()?.id
-            ?: return ImportResult(0)
+        if (wallets.isEmpty()) return ImportResult(0)
 
         // Fix 6: Build indexed wallet map for O(1) lookup by last 4 digits
         val walletIndex = buildWalletIndex(wallets)
@@ -87,7 +85,8 @@ class SmsTransactionImporter @Inject constructor(
 
                 metrics = metrics.copy(parsedMessages = metrics.parsedMessages + 1)
 
-                val walletId = resolveWalletId(wallets, walletIndex, parsed, defaultWalletId)
+                val walletId = resolveWalletId(wallets, walletIndex, parsed)
+                    ?: continue // Skip SMS that doesn't match any user-created wallet
 
                 // Fix 5: Fast in-memory dedup by txnId
                 val txnId = parsed.transactionId
@@ -159,13 +158,12 @@ class SmsTransactionImporter @Inject constructor(
         return index
     }
 
-    /** Fix 6: O(1) wallet lookup with fallback to full matcher */
+    /** Fix 6: O(1) wallet lookup with fallback to full matcher. Returns null if no match. */
     private fun resolveWalletId(
         wallets: List<Wallet>,
         walletIndex: Map<String, Wallet>,
-        parsed: ParsedBankTransaction,
-        defaultWalletId: Long
-    ): Long {
+        parsed: ParsedBankTransaction
+    ): Long? {
         // Try fast index lookup first
         for (acct in parsed.accountNumbers) {
             val digits = acct.filter { it.isDigit() }
@@ -173,8 +171,8 @@ class SmsTransactionImporter @Inject constructor(
                 walletIndex[digits.takeLast(4)]?.let { return it.id }
             }
         }
-        // Fallback to full matcher
-        return SmsAccountMatcher.resolveWallet(wallets, parsed, parser)?.id ?: defaultWalletId
+        // Fallback to full matcher — returns null if no wallet matches
+        return SmsAccountMatcher.resolveWallet(wallets, parsed, parser)?.id
     }
 
     data class ImportResult(

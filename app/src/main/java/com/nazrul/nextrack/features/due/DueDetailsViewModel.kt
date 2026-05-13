@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.domain.repository.DueRepository
+import com.nazrul.nextrack.core.domain.repository.ItemRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntityByIdUseCase
 import com.nazrul.nextrack.core.domain.usecase.timeline.AddTimelineEntryUseCase
 import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
 import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
+import com.nazrul.nextrack.features.common.DueItemSelection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -21,13 +23,17 @@ class DueDetailsViewModel @Inject constructor(
     private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase,
     private val getWalletsUseCase: GetWalletsUseCase,
     private val addTransactionUseCase: AddTransactionUseCase,
-    private val addTimelineEntryUseCase: AddTimelineEntryUseCase
+    private val addTimelineEntryUseCase: AddTimelineEntryUseCase,
+    private val itemRepository: ItemRepository
 ) : ViewModel() {
 
     private val dueId: Long = checkNotNull(savedStateHandle["dueId"])
 
     val due: StateFlow<Due?> = dueRepository.getDueById(dueId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val userItems: StateFlow<List<Item>> = itemRepository.getAllItems()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val person: StateFlow<NetworkEntity?> = due.filterNotNull()
@@ -39,20 +45,51 @@ class DueDetailsViewModel @Inject constructor(
     val wallets: StateFlow<List<Wallet>> = getWalletsUseCase()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun addItem(name: String, quantity: Double, unitPrice: Double, date: Long = System.currentTimeMillis()) {
+    fun addItems(items: List<DueItemSelection>, date: Long = System.currentTimeMillis()) {
         val currentDue = due.value ?: return
+        val validItems = items.filter { it.quantity > 0 }
+        if (validItems.isEmpty()) return
+
         viewModelScope.launch {
-            val item = DueItem(
-                dueId = currentDue.id,
-                name = name,
-                quantity = quantity,
-                unitPrice = unitPrice,
-                addedAt = date
+            val totalToAdd = validItems.sumOf { selection -> selection.quantity * selection.item.price }
+
+            validItems.forEach { selection ->
+                dueRepository.insertDueItem(
+                    DueItem(
+                        dueId = currentDue.id,
+                        name = selection.item.name,
+                        quantity = selection.quantity,
+                        unitPrice = selection.item.price,
+                        addedAt = date
+                    )
+                )
+            }
+
+            dueRepository.updateDue(currentDue.copy(totalAmount = currentDue.totalAmount + totalToAdd))
+        }
+    }
+
+    fun addItem(name: String, quantity: Double, unitPrice: Double, date: Long = System.currentTimeMillis()) {
+        addItems(
+            listOf(
+                DueItemSelection(
+                    item = Item(name = name, price = unitPrice),
+                    quantity = quantity
+                )
+            ),
+            date = date
+        )
+    }
+
+    fun createItem(name: String, price: Double, category: String = "") {
+        viewModelScope.launch {
+            itemRepository.insertItem(
+                Item(
+                    name = name,
+                    price = price,
+                    category = category
+                )
             )
-            dueRepository.insertDueItem(item)
-            // Update total amount
-            val newTotal = currentDue.totalAmount + (quantity * unitPrice)
-            dueRepository.updateDue(currentDue.copy(totalAmount = newTotal))
         }
     }
 

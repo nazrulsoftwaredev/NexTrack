@@ -40,7 +40,10 @@ class TransferViewModel @Inject constructor(
     fun transfer(fromId: Long, toId: Long, amount: Double, fee: Double, note: String) {
         viewModelScope.launch {
             when (val result = addTransferUseCase(fromId, toId, amount, fee, note)) {
-                is NexResult.Success -> _events.emit(TransferUiEvent.Success)
+                is NexResult.Success -> {
+                    _events.emit(TransferUiEvent.Success)
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.transfer("Transfer complete • ৳$amount")
+                }
                 is NexResult.Error -> {
                     val message = when (val e = result.exception) {
                         is NexException.InsufficientFundsException -> {
@@ -49,8 +52,9 @@ class TransferViewModel @Inject constructor(
                         else -> e.message ?: "Transfer failed"
                     }
                     _events.emit(TransferUiEvent.Error(message))
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.error(message)
                 }
-                is NexResult.Loading -> { /* Handle loading if needed */ }
+                is NexResult.Loading -> {}
             }
         }
     }

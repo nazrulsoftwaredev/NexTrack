@@ -1,25 +1,26 @@
 package com.nazrul.nextrack.features.timeline
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -28,10 +29,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.nazrul.nextrack.core.domain.model.TimelineEntry
 import com.nazrul.nextrack.core.ui.components.SkeletonLoader
+import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineScreen(
     onOpenWorkLog: (Long) -> Unit = {},
@@ -41,130 +45,165 @@ fun TimelineScreen(
 ) {
     val pagedEntries = viewModel.pagedEntries.collectAsLazyPagingItems()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
-    val selectedDateRange by viewModel.selectedDateRange.collectAsState()
-    val customDateMillis by viewModel.customDateMillis.collectAsState()
+    val startDate by viewModel.startDate.collectAsState()
+    val endDate by viewModel.endDate.collectAsState()
     val daysWithData by viewModel.daysWithData.collectAsState()
 
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showFromDatePicker by remember { mutableStateOf(false) }
+    var showToDatePicker by remember { mutableStateOf(false) }
+    val colors = NexTheme.colors
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        DateRangeChipRow(
-            selectedRange = selectedDateRange,
-            customDateMillis = customDateMillis,
-            onRangeSelected = viewModel::setDateRange,
-            onPickCustomDate = { showDatePicker = true }
-        )
-
-        TimelineFilterRow(
-            selectedFilter = selectedFilter,
-            onFilterSelected = viewModel::setFilter
-        )
-
-        if (showDatePicker) {
-            TimelineDatePickerDialog(
-                initialSelectedDateMillis = customDateMillis ?: System.currentTimeMillis(),
-                daysWithData = daysWithData,
-                onDismiss = { showDatePicker = false },
-                onDateSelected = { dateMillis ->
-                    showDatePicker = false
-                    viewModel.setCustomDate(dateMillis)
-                }
-            )
-        }
-
-        if (pagedEntries.itemCount == 0 && pagedEntries.loadState.refresh is androidx.paging.LoadState.Loading) {
-            TimelineSkeleton()
-        } else if (pagedEntries.itemCount == 0) {
-            EmptyTimelineState()
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 100.dp)
-            ) {
-                var lastDateGroup: String? = null
-                for (index in 0 until pagedEntries.itemCount) {
-                    val entry = pagedEntries[index] ?: continue
-                    val dateGroup = entry.timestamp.toDateGroup()
-                    if (dateGroup != lastDateGroup) {
-                        lastDateGroup = dateGroup
-                        item(key = "header_$dateGroup") {
-                            DateGroupHeader(dateGroup)
-                        }
-                    }
-                    item(key = "entry_${entry.id}") {
-                        val nextEntry = if (index + 1 < pagedEntries.itemCount) pagedEntries.peek(index + 1) else null
-                        val isLastInGroup = nextEntry == null || nextEntry.timestamp.toDateGroup() != dateGroup
-                        ActivityRow(
-                            entry = entry,
-                            isLastInGroup = isLastInGroup,
-                            onClick = {
-                                when (entry.type) {
-                                    "WORK" -> entry.linkedId?.let { onOpenWorkLog(it) }
-                                    "TRANSACTION" -> entry.linkedId?.let { onOpenTransaction(it) }
-                                    "DUE" -> entry.linkedId?.let { onOpenDue(it) }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
+    // Staggered entrance animation state
+    var showContent by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(pagedEntries.loadState.refresh) {
+        if (pagedEntries.loadState.refresh is androidx.paging.LoadState.NotLoading && !showContent) {
+            delay(50)
+            showContent = true
         }
     }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DateRangeChipRow(
-    selectedRange: DateRange,
-    customDateMillis: Long?,
-    onRangeSelected: (DateRange) -> Unit,
-    onPickCustomDate: () -> Unit
-) {
-    val ranges = listOf(
-        DateRange.WEEK,
-        DateRange.MONTH,
-        DateRange.QUARTER,
-        DateRange.YEAR,
-        DateRange.ALL,
-        DateRange.CUSTOM
-    )
-
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = NexTheme.spacing.xxl, vertical = NexTheme.spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)
-    ) {
-        items(ranges) { range ->
-            val isSelected = range == selectedRange
-            val label = when (range) {
-                DateRange.WEEK -> "7D"
-                DateRange.MONTH -> "30D"
-                DateRange.QUARTER -> "90D"
-                DateRange.YEAR -> "1Y"
-                DateRange.ALL -> "ALL"
-                DateRange.CUSTOM -> customDateMillis?.let { formatChipDate(it) } ?: "DATE"
-            }
-            FilterChip(
-                selected = isSelected,
-                onClick = {
-                    if (range == DateRange.CUSTOM) onPickCustomDate() else onRangeSelected(range)
-                },
-                label = {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelLarge
+    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        // Layered radial glow background matching Dashboard
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(400.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF1E3A8A).copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        radius = 600f
                     )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Primary500,
-                    selectedLabelColor = Neutral950,
-                    containerColor = Neutral750.copy(alpha = 0.5f),
-                    labelColor = Neutral100.copy(alpha = 0.6f)
-                ),
-                border = null,
-                shape = RoundedCornerShape(NexTheme.radius.sm)
-            )
+                )
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            StaggeredEntrance(visible = showContent, index = 0) {
+                TimelineFilterRow(
+                    selectedFilter = selectedFilter,
+                    onFilterSelected = viewModel::setFilter
+                )
+            }
+
+            if (showFromDatePicker) {
+                val datePickerState = rememberDatePickerState(initialSelectedDateMillis = startDate ?: System.currentTimeMillis())
+                DatePickerDialog(
+                    onDismissRequest = { showFromDatePicker = false },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            viewModel.setStartDate(datePickerState.selectedDateMillis)
+                            showFromDatePicker = false
+                        }) { Text("OK") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showFromDatePicker = false }) { Text("Cancel") }
+                    }
+                ) {
+                    DatePicker(state = datePickerState)
+                }
+            }
+
+            if (showToDatePicker) {
+                val datePickerState = rememberDatePickerState(initialSelectedDateMillis = endDate ?: System.currentTimeMillis())
+                DatePickerDialog(
+                    onDismissRequest = { showToDatePicker = false },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            viewModel.setEndDate(datePickerState.selectedDateMillis)
+                            showToDatePicker = false
+                        }) { Text("OK") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showToDatePicker = false }) { Text("Cancel") }
+                    }
+                ) {
+                    DatePicker(state = datePickerState)
+                }
+            }
+
+            if (pagedEntries.itemCount == 0 && pagedEntries.loadState.refresh is androidx.paging.LoadState.Loading) {
+                TimelineSkeleton()
+            } else if (pagedEntries.itemCount == 0) {
+                EmptyTimelineState()
+            } else {
+                StaggeredEntrance(visible = showContent, index = 2) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 100.dp)
+                    ) {
+                        var lastDateGroup: String? = null
+                        for (index in 0 until pagedEntries.itemCount) {
+                            val entry = pagedEntries[index] ?: continue
+                            val dateGroup = entry.timestamp.toDateGroup()
+                            if (dateGroup != lastDateGroup) {
+                                lastDateGroup = dateGroup
+                                item(key = "header_$dateGroup") {
+                                    DateGroupHeader(dateGroup)
+                                }
+                            }
+                            item(key = "entry_${entry.id}") {
+                                val nextEntry = if (index + 1 < pagedEntries.itemCount) pagedEntries.peek(index + 1) else null
+                                val isLastInGroup = nextEntry == null || nextEntry.timestamp.toDateGroup() != dateGroup
+                                ActivityRow(
+                                    entry = entry,
+                                    isLastInGroup = isLastInGroup,
+                                    onClick = {
+                                        when (entry.type) {
+                                            "WORK" -> entry.linkedId?.let { onOpenWorkLog(it) }
+                                            "TRANSACTION" -> entry.linkedId?.let { onOpenTransaction(it) }
+                                            "DUE" -> entry.linkedId?.let { onOpenDue(it) }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom date range bar
+        androidx.compose.material3.Surface(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            color = Neutral850,
+            tonalElevation = 4.dp
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).padding(bottom = 70.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val shortDateFormat = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
+                OutlinedButton(
+                    onClick = { showFromDatePicker = true },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Neutral300),
+                    border = ButtonDefaults.outlinedButtonBorder(true).copy(brush = androidx.compose.ui.graphics.SolidColor(Neutral600))
+                ) {
+                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(startDate?.let { shortDateFormat.format(Date(it)) } ?: "From", fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = { showToDatePicker = true },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Neutral300),
+                    border = ButtonDefaults.outlinedButtonBorder(true).copy(brush = androidx.compose.ui.graphics.SolidColor(Neutral600))
+                ) {
+                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(endDate?.let { shortDateFormat.format(Date(it)) } ?: "To", fontSize = 12.sp)
+                }
+                if (startDate != null || endDate != null) {
+                    IconButton(onClick = { viewModel.clearDateRange() }, Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.Close, "Clear", tint = Neutral400, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
         }
     }
 }
@@ -175,273 +214,38 @@ fun TimelineFilterRow(
     selectedFilter: TimelineFilter,
     onFilterSelected: (TimelineFilter) -> Unit
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = NexTheme.spacing.xxl, vertical = NexTheme.spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)
-    ) {
-        items(TimelineFilter.entries.toTypedArray()) { filter ->
-            val isSelected = filter == selectedFilter
-            FilterChip(
-                selected = isSelected,
-                onClick = { onFilterSelected(filter) },
-                label = {
-                    Text(
-                        filter.name.lowercase().replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Primary500,
-                    selectedLabelColor = Neutral950,
-                    containerColor = Neutral750.copy(alpha = 0.5f),
-                    labelColor = Neutral100.copy(alpha = 0.6f)
-                ),
-                border = null,
-                shape = RoundedCornerShape(NexTheme.radius.sm)
-            )
-        }
-    }
-}
-
-@Composable
-private fun TimelineDatePickerDialog(
-    initialSelectedDateMillis: Long,
-    daysWithData: Set<Int>,
-    onDismiss: () -> Unit,
-    onDateSelected: (Long) -> Unit
-) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
-    var shownMonth by remember { mutableStateOf(monthAnchor(initialSelectedDateMillis)) }
-    var selectedDateMillis by remember { mutableStateOf(initialSelectedDateMillis) }
-
-    val monthLabel = remember(shownMonth.timeInMillis) {
-        SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(shownMonth.time)
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Select date",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.textPrimary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = { shownMonth = shownMonth.shiftMonth(-1) }) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous month", tint = colors.textPrimary)
-                    }
-                    IconButton(onClick = { shownMonth = shownMonth.shiftMonth(1) }) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Next month", tint = colors.textPrimary)
-                    }
-                }
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                Text(
-                    text = monthLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMuted
-                )
-
-                Row(Modifier.fillMaxWidth()) {
-                    listOf("S", "M", "T", "W", "T", "F", "S").forEach { d ->
-                        Text(
-                            text = d,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textMuted
-                        )
-                    }
-                }
-
-                TimelineMonthGrid(
-                    month = shownMonth,
-                    selectedDateMillis = selectedDateMillis,
-                    daysWithData = daysWithData,
-                    onDayClick = { millis -> selectedDateMillis = millis }
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LegendDot(color = colors.primary)
-                    Text("Selected", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                    Spacer(Modifier.width(12.dp))
-                    LegendDot(color = colors.success)
-                    Text("Has history", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onDateSelected(selectedDateMillis) }) {
-                Text("Apply", color = colors.primary)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textMuted)
-            }
-        }
-    )
-}
-
-@Composable
-private fun LegendDot(color: Color) {
-    Box(
-        modifier = Modifier
-            .size(10.dp)
-            .background(color.copy(alpha = 0.9f), CircleShape)
-    )
-}
-
-@Composable
-private fun TimelineMonthGrid(
-    month: Calendar,
-    selectedDateMillis: Long,
-    daysWithData: Set<Int>,
-    onDayClick: (Long) -> Unit
-) {
-    val days = remember(month.timeInMillis) { buildMonthCells(month) }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(7),
-        modifier = Modifier.height(280.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        userScrollEnabled = false
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        contentPadding = PaddingValues(horizontal = spacing.screenPadding, vertical = spacing.xs),
     ) {
-        items(days) { cell ->
-            if (cell == null) {
-                Spacer(modifier = Modifier.aspectRatio(1f))
-            } else {
-                val isSelected = isSameDayMillis(cell, selectedDateMillis)
-                val hasData = daysWithData.contains(dayKey(cell))
-                TimelineDayCell(
-                    day = dayOfMonth(cell),
-                    isSelected = isSelected,
-                    hasData = hasData,
-                    onClick = { onDayClick(cell) }
-                )
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                TimelineFilter.entries.forEach { filter ->
+                    val isSelected = filter == selectedFilter
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onFilterSelected(filter) },
+                        label = {
+                            Text(
+                                filter.name.lowercase().replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = colors.primary,
+                            selectedLabelColor = colors.background,
+                            containerColor = colors.surfaceVariant.copy(alpha = 0.3f),
+                            labelColor = colors.textSecondary
+                        ),
+                        border = null,
+                        shape = RoundedCornerShape(NexTheme.radius.sm)
+                    )
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun TimelineDayCell(
-    day: Int,
-    isSelected: Boolean,
-    hasData: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = NexTheme.colors
-    val container = when {
-        isSelected -> colors.primary
-        hasData -> colors.success.copy(alpha = 0.18f)
-        else -> colors.surfaceVariant
-    }
-    val content = when {
-        isSelected -> colors.background
-        hasData -> colors.success
-        else -> colors.textMuted
-    }
-    val border = when {
-        isSelected -> Color.Transparent
-        hasData -> colors.success.copy(alpha = 0.25f)
-        else -> Color.Transparent
-    }
-
-    Surface(
-        modifier = Modifier
-            .aspectRatio(1f)
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onClick
-            ),
-        shape = RoundedCornerShape(14.dp),
-        color = container,
-        border = androidx.compose.foundation.BorderStroke(1.dp, border)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = day.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (isSelected || hasData) FontWeight.Bold else FontWeight.Medium,
-                color = content
-            )
-        }
-    }
-}
-
-private fun formatChipDate(millis: Long): String {
-    return SimpleDateFormat("MMM dd", Locale.getDefault()).format(Date(millis))
-}
-
-private fun monthAnchor(millis: Long): Calendar {
-    return Calendar.getInstance().apply {
-        timeInMillis = millis
-        set(Calendar.DAY_OF_MONTH, 1)
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-}
-
-private fun Calendar.shiftMonth(delta: Int): Calendar {
-    return (clone() as Calendar).apply { add(Calendar.MONTH, delta) }
-}
-
-private fun buildMonthCells(month: Calendar): List<Long?> {
-    val cal = (month.clone() as Calendar).apply {
-        set(Calendar.DAY_OF_MONTH, 1)
-    }
-    val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) // 1..7, Sunday=1
-    val leadingBlanks = firstDayOfWeek - Calendar.SUNDAY // 0..6
-    val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-
-    val out = ArrayList<Long?>(42)
-    repeat(leadingBlanks) { out.add(null) }
-    for (d in 1..daysInMonth) {
-        cal.set(Calendar.DAY_OF_MONTH, d)
-        out.add(cal.timeInMillis)
-    }
-    while (out.size % 7 != 0) out.add(null)
-    return out
-}
-
-private fun isSameDayMillis(a: Long, b: Long): Boolean {
-    val c1 = Calendar.getInstance().apply { timeInMillis = a }
-    val c2 = Calendar.getInstance().apply { timeInMillis = b }
-    return c1.get(Calendar.YEAR) == c2.get(Calendar.YEAR) &&
-            c1.get(Calendar.DAY_OF_YEAR) == c2.get(Calendar.DAY_OF_YEAR)
-}
-
-private fun dayKey(millis: Long): Int {
-    val cal = Calendar.getInstance().apply { timeInMillis = millis }
-    val y = cal.get(Calendar.YEAR)
-    val m = cal.get(Calendar.MONTH) + 1
-    val d = cal.get(Calendar.DAY_OF_MONTH)
-    return (y * 10000) + (m * 100) + d
-}
-
-private fun dayOfMonth(millis: Long): Int {
-    return Calendar.getInstance().run {
-        timeInMillis = millis
-        get(Calendar.DAY_OF_MONTH)
     }
 }
 
@@ -451,6 +255,8 @@ fun ActivityRow(
     isLastInGroup: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
     val (icon, tint) = when (entry.type) {
         "TRANSACTION" -> {
             if (entry.title.contains("Income", ignoreCase = true))
@@ -458,10 +264,10 @@ fun ActivityRow(
             else
                 Icons.Rounded.ArrowDownward to Error500
         }
-        "WORK" -> Icons.Rounded.WorkOutline to Primary500
+        "WORK" -> Icons.Rounded.WorkOutline to colors.primary
         "DUE" -> Icons.Rounded.AccessTime to Warning400
-        "TRANSFER" -> Icons.Rounded.SwapHoriz to Primary500
-        else -> Icons.Rounded.Circle to Neutral100.copy(alpha = 0.4f)
+        "TRANSFER" -> Icons.Rounded.SwapHoriz to colors.primary
+        else -> Icons.Rounded.Circle to colors.textMuted
     }
 
     val amount = remember(entry.content) {
@@ -473,7 +279,7 @@ fun ActivityRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = NexTheme.spacing.xxl),
+            .padding(horizontal = spacing.screenPadding),
         verticalAlignment = Alignment.Top
     ) {
         // Timeline connector
@@ -499,17 +305,17 @@ fun ActivityRow(
                     modifier = Modifier
                         .width(2.dp)
                         .height(32.dp)
-                        .background(Neutral100.copy(alpha = 0.05f))
+                        .background(colors.textMuted.copy(alpha = 0.05f))
                 )
             }
         }
 
-        Spacer(modifier = Modifier.width(NexTheme.spacing.lg))
+        Spacer(modifier = Modifier.width(spacing.lg))
 
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(bottom = NexTheme.spacing.xxl)
+                .padding(bottom = spacing.xxl)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -521,7 +327,7 @@ fun ActivityRow(
                         text = if (entry.type == "TRANSACTION") entry.title.substringAfter(": ").trim() else entry.title,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Neutral100,
+                        color = colors.textPrimary,
                         maxLines = 1
                     )
                     val subtitle = if (entry.type == "TRANSACTION") {
@@ -536,7 +342,7 @@ fun ActivityRow(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelMedium,
-                        color = Neutral100.copy(alpha = 0.4f)
+                        color = colors.textMuted
                     )
                 }
 
@@ -555,8 +361,8 @@ fun ActivityRow(
                  Text(
                     text = entry.content,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Neutral100.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(top = NexTheme.spacing.xs),
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(top = spacing.xs),
                     maxLines = 2
                 )
             }
@@ -566,36 +372,39 @@ fun ActivityRow(
 
 @Composable
 fun DateGroupHeader(title: String) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
     Text(
         text = title.uppercase(),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = NexTheme.spacing.xxl, end = NexTheme.spacing.xxl, top = NexTheme.spacing.xxl, bottom = NexTheme.spacing.lg),
+            .padding(start = spacing.screenPadding, end = spacing.screenPadding, top = spacing.xxl, bottom = spacing.lg),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Black,
-        color = Neutral100.copy(alpha = 0.4f),
+        color = colors.textMuted,
         letterSpacing = 1.sp
     )
 }
 
 @Composable
 fun TimelineSkeleton() {
-    Column(modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl)) {
+    val spacing = NexTheme.spacing
+    Column(modifier = Modifier.padding(horizontal = spacing.screenPadding)) {
         repeat(8) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = NexTheme.spacing.md),
+                    .padding(vertical = spacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SkeletonLoader(
                     modifier = Modifier.size(40.dp),
                     shape = RoundedCornerShape(NexTheme.radius.xl)
                 )
-                Spacer(modifier = Modifier.width(NexTheme.spacing.lg))
+                Spacer(modifier = Modifier.width(spacing.lg))
                 Column(modifier = Modifier.weight(1f)) {
                     SkeletonLoader(modifier = Modifier.width(120.dp).height(16.dp))
-                    Spacer(modifier = Modifier.height(NexTheme.spacing.sm))
+                    Spacer(modifier = Modifier.height(spacing.sm))
                     SkeletonLoader(modifier = Modifier.width(80.dp).height(12.dp))
                 }
             }
@@ -605,6 +414,8 @@ fun TimelineSkeleton() {
 
 @Composable
 fun EmptyTimelineState() {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -616,18 +427,18 @@ fun EmptyTimelineState() {
             imageVector = Icons.Rounded.History,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = Neutral100.copy(alpha = 0.1f)
+            tint = colors.surfaceVariant
         )
-        Spacer(modifier = Modifier.height(NexTheme.spacing.xxl))
+        Spacer(modifier = Modifier.height(spacing.xxl))
         Text(
             "No activity yet",
             style = MaterialTheme.typography.titleMedium,
-            color = Neutral100.copy(alpha = 0.6f)
+            color = colors.textSecondary
         )
         Text(
             "Transactions, dues, transfers, and work logs will appear here.",
             style = MaterialTheme.typography.bodySmall,
-            color = Neutral100.copy(alpha = 0.4f),
+            color = colors.textMuted,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }

@@ -11,13 +11,17 @@ import com.nazrul.nextrack.core.domain.repository.SyncStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import timber.log.Timber
+import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,10 +38,53 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val listeners = mutableListOf<ListenerRegistration>()
 
+    // Pending queue for entities that failed due to FK constraints
+    private class PendingInsert(val action: suspend () -> Unit, var retries: Int = 0)
+    private val pendingInserts = ConcurrentLinkedQueue<PendingInsert>()
+    private val retryMutex = Mutex()
+    private var retryJobActive = false
+
     private fun userCollection(collection: String) =
         firestore.collection(FirestoreConstants.USERS_COLLECTION)
             .document(firebaseAuth.currentUser?.uid ?: throw IllegalStateException("Not authenticated"))
             .collection(collection)
+
+    private fun schedulePendingRetry() {
+        scope.launch {
+            retryMutex.withLock {
+                if (retryJobActive) return@launch
+                retryJobActive = true
+            }
+            // Wait for parent entities to be inserted
+            delay(2000)
+            repeat(3) { attempt ->
+                if (pendingInserts.isEmpty()) {
+                    retryMutex.withLock { retryJobActive = false }
+                    return@launch
+                }
+                val batch = mutableListOf<PendingInsert>()
+                while (pendingInserts.isNotEmpty()) {
+                    pendingInserts.poll()?.let { batch.add(it) }
+                }
+                val stillPending = mutableListOf<PendingInsert>()
+                for (item in batch) {
+                    try {
+                        item.action()
+                    } catch (_: Exception) {
+                        if (item.retries < 2) {
+                            item.retries++
+                            stillPending.add(item)
+                        } else {
+                            Timber.w("Dropping insert after max retries")
+                        }
+                    }
+                }
+                pendingInserts.addAll(stillPending)
+                if (pendingInserts.isNotEmpty() && attempt < 2) delay(2000)
+            }
+            retryMutex.withLock { retryJobActive = false }
+        }
+    }
 
     // --- Real-time listeners ---
 
@@ -45,11 +92,35 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         stopRealtimeSync()
         val uid = firebaseAuth.currentUser?.uid ?: return
 
+        // First, do an ordered initial load to ensure parent entities exist
+        scope.launch {
+            try {
+                downloadAllInOrder()
+            } catch (e: Exception) {
+                Timber.e(e, "Initial ordered download failed, listeners will handle data")
+            }
+            // Start real-time listeners after initial load
+            startListeners()
+            // After a delay, do a full backup to ensure all local data is in Firestore
+            delay(5000)
+            try {
+                backupToFirestore()
+                Timber.d("Post-sync backup completed")
+            } catch (e: Exception) {
+                Timber.e(e, "Post-sync backup failed")
+            }
+        }
+
+        Timber.d("Real-time sync started for user $uid")
+    }
+
+    private fun startListeners() {
         listeners += userCollection(FirestoreConstants.WALLETS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.walletDao().insertWallet(doc.toWalletEntity())
+                    try { database.walletDao().insertWallet(doc.toWalletEntity()) }
+                    catch (_: Exception) {}
                 }
             }
         }
@@ -58,7 +129,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.networkDao().insertEntity(doc.toNetworkEntity())
+                    try { database.networkDao().insertEntity(doc.toNetworkEntity()) }
+                    catch (_: Exception) {}
                 }
             }
         }
@@ -67,9 +139,13 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    try { database.transactionDao().insertTransaction(doc.toTransactionEntity()) }
-                    catch (_: Exception) { /* FK parent may not exist yet */ }
+                    val entity = doc.toTransactionEntity()
+                    try { database.transactionDao().insertTransaction(entity) }
+                    catch (_: Exception) {
+                        pendingInserts.add(PendingInsert(action = { database.transactionDao().insertTransaction(entity) }))
+                    }
                 }
+                if (pendingInserts.isNotEmpty()) schedulePendingRetry()
             }
         }
 
@@ -77,8 +153,13 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.workLogDao().insertWorkLog(doc.toWorkLogEntity())
+                    val entity = doc.toWorkLogEntity()
+                    try { database.workLogDao().insertWorkLog(entity) }
+                    catch (_: Exception) {
+                        pendingInserts.add(PendingInsert(action = { database.workLogDao().insertWorkLog(entity) }))
+                    }
                 }
+                if (pendingInserts.isNotEmpty()) schedulePendingRetry()
             }
         }
 
@@ -86,8 +167,13 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.dueDao().insertDue(doc.toDueEntity())
+                    val entity = doc.toDueEntity()
+                    try { database.dueDao().insertDue(entity) }
+                    catch (_: Exception) {
+                        pendingInserts.add(PendingInsert(action = { database.dueDao().insertDue(entity) }))
+                    }
                 }
+                if (pendingInserts.isNotEmpty()) schedulePendingRetry()
             }
         }
 
@@ -95,9 +181,13 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    try { database.dueDao().insertDueItem(doc.toDueItemEntity()) }
-                    catch (_: Exception) { /* FK parent may not exist yet */ }
+                    val entity = doc.toDueItemEntity()
+                    try { database.dueDao().insertDueItem(entity) }
+                    catch (_: Exception) {
+                        pendingInserts.add(PendingInsert(action = { database.dueDao().insertDueItem(entity) }))
+                    }
                 }
+                if (pendingInserts.isNotEmpty()) schedulePendingRetry()
             }
         }
 
@@ -105,9 +195,13 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    try { database.dueDao().insertDuePayment(doc.toDuePaymentEntity()) }
-                    catch (_: Exception) { /* FK parent may not exist yet */ }
+                    val entity = doc.toDuePaymentEntity()
+                    try { database.dueDao().insertDuePayment(entity) }
+                    catch (_: Exception) {
+                        pendingInserts.add(PendingInsert(action = { database.dueDao().insertDuePayment(entity) }))
+                    }
                 }
+                if (pendingInserts.isNotEmpty()) schedulePendingRetry()
             }
         }
 
@@ -115,7 +209,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.timelineDao().insertTimelineEntry(doc.toTimelineEntity())
+                    try { database.timelineDao().insertTimelineEntry(doc.toTimelineEntity()) }
+                    catch (_: Exception) {}
                 }
             }
         }
@@ -124,7 +219,18 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.goalDao().insertGoal(doc.toGoalEntity())
+                    try { database.goalDao().insertGoal(doc.toGoalEntity()) }
+                    catch (_: Exception) {}
+                }
+            }
+        }
+
+        listeners += userCollection(FirestoreConstants.ITEMS).addSnapshotListener { snapshot, e ->
+            if (e != null || snapshot == null) return@addSnapshotListener
+            scope.launch {
+                snapshot.documents.forEach { doc ->
+                    try { database.itemDao().insertItem(doc.toItemEntity()) }
+                    catch (_: Exception) {}
                 }
             }
         }
@@ -133,7 +239,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.notificationDao().insertNotification(doc.toNotificationEntity())
+                    try { database.notificationDao().insertNotification(doc.toNotificationEntity()) }
+                    catch (_: Exception) {}
                 }
             }
         }
@@ -142,12 +249,11 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
                 snapshot.documents.forEach { doc ->
-                    database.analyticsDao().insertAnalytics(doc.toAnalyticsEntity())
+                    try { database.analyticsDao().insertAnalytics(doc.toAnalyticsEntity()) }
+                    catch (_: Exception) {}
                 }
             }
         }
-
-        Timber.d("Real-time sync started for user $uid")
     }
 
     override fun stopRealtimeSync() {
@@ -171,6 +277,7 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             uploadDuePayments()
             uploadTimeline()
             uploadGoals()
+            uploadItems()
             uploadNotifications()
             uploadAnalytics()
             updateSyncMetadata(uid)
@@ -192,18 +299,7 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         _syncStatus.value = SyncStatus.Syncing
         return try {
             database.clearAllTables()
-
-            downloadWallets()
-            downloadNetworkEntities()
-            downloadWorkLogs()
-            downloadTransactions()
-            downloadDues()
-            downloadDueItems()
-            downloadDuePayments()
-            downloadTimeline()
-            downloadGoals()
-            downloadNotifications()
-            downloadAnalytics()
+            downloadAllInOrder()
 
             val now = System.currentTimeMillis()
             _syncStatus.value = SyncStatus.Success(now)
@@ -221,17 +317,7 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
 
         _syncStatus.value = SyncStatus.Syncing
         return try {
-            downloadWallets()
-            downloadNetworkEntities()
-            downloadWorkLogs()
-            downloadTransactions()
-            downloadDues()
-            downloadDueItems()
-            downloadDuePayments()
-            downloadTimeline()
-            downloadGoals()
-            downloadNotifications()
-            downloadAnalytics()
+            downloadAllInOrder()
 
             val now = System.currentTimeMillis()
             _syncStatus.value = SyncStatus.Success(now)
@@ -241,6 +327,30 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             Timber.e(e, "Initial sync failed")
             _syncStatus.value = SyncStatus.Error(e.message ?: "Initial sync failed")
             Result.failure(e)
+        }
+    }
+
+    private suspend fun downloadAllInOrder() {
+        safeDownload("wallets") { downloadWallets() }
+        safeDownload("network_entities") { downloadNetworkEntities() }
+        safeDownload("work_logs") { downloadWorkLogs() }
+        safeDownload("dues") { downloadDues() }
+        safeDownload("transactions") { downloadTransactions() }
+        safeDownload("due_items") { downloadDueItems() }
+        safeDownload("due_payments") { downloadDuePayments() }
+        safeDownload("timeline") { downloadTimeline() }
+        safeDownload("goals") { downloadGoals() }
+        safeDownload("items") { downloadItems() }
+        safeDownload("notifications") { downloadNotifications() }
+        safeDownload("analytics") { downloadAnalytics() }
+    }
+
+    private suspend fun safeDownload(name: String, block: suspend () -> Unit) {
+        try {
+            block()
+            Timber.d("Downloaded $name successfully")
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to download $name")
         }
     }
 
@@ -334,6 +444,15 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         }
     }
 
+    private suspend fun uploadItems() {
+        val items = database.itemDao().getAllItems().first()
+        val col = userCollection(FirestoreConstants.ITEMS)
+        deleteCollection(col)
+        items.forEach { entity ->
+            col.document(entity.id.toString()).set(entity.toMap()).await()
+        }
+    }
+
     private suspend fun uploadNotifications() {
         val items = database.notificationDao().getAllNotifications().first()
         val col = userCollection(FirestoreConstants.NOTIFICATIONS)
@@ -356,53 +475,64 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
 
     private suspend fun downloadWallets() {
         val docs = userCollection(FirestoreConstants.WALLETS).get().await()
+        Timber.d("Firestore wallets: ${docs.size()} documents")
         docs.forEach { doc ->
-            database.walletDao().insertWallet(doc.toWalletEntity())
+            try { database.walletDao().insertWallet(doc.toWalletEntity()) }
+            catch (e: Exception) { Timber.w(e, "Failed to insert wallet ${doc.id}") }
         }
     }
 
     private suspend fun downloadNetworkEntities() {
         val docs = userCollection(FirestoreConstants.NETWORK_ENTITIES).get().await()
+        Timber.d("Firestore network_entities: ${docs.size()} documents")
         docs.forEach { doc ->
-            database.networkDao().insertEntity(doc.toNetworkEntity())
+            try { database.networkDao().insertEntity(doc.toNetworkEntity()) }
+            catch (e: Exception) { Timber.w(e, "Failed to insert network entity ${doc.id}") }
         }
     }
 
     private suspend fun downloadWorkLogs() {
         val docs = userCollection(FirestoreConstants.WORK_LOGS).get().await()
+        Timber.d("Firestore work_logs: ${docs.size()} documents")
         docs.forEach { doc ->
-            database.workLogDao().insertWorkLog(doc.toWorkLogEntity())
+            try { database.workLogDao().insertWorkLog(doc.toWorkLogEntity()) }
+            catch (e: Exception) { Timber.w(e, "Failed to insert work log ${doc.id}") }
         }
     }
 
     private suspend fun downloadTransactions() {
         val docs = userCollection(FirestoreConstants.TRANSACTIONS).get().await()
+        Timber.d("Firestore transactions: ${docs.size()} documents")
         docs.forEach { doc ->
             try { database.transactionDao().insertTransaction(doc.toTransactionEntity()) }
-            catch (_: Exception) { /* FK parent may not exist */ }
+            catch (e: Exception) { Timber.w(e, "Failed to insert transaction ${doc.id}") }
         }
     }
 
     private suspend fun downloadDues() {
         val docs = userCollection(FirestoreConstants.DUES).get().await()
+        Timber.d("Firestore dues: ${docs.size()} documents")
         docs.forEach { doc ->
-            database.dueDao().insertDue(doc.toDueEntity())
+            try { database.dueDao().insertDue(doc.toDueEntity()) }
+            catch (e: Exception) { Timber.w(e, "Failed to insert due ${doc.id}") }
         }
     }
 
     private suspend fun downloadDueItems() {
         val docs = userCollection(FirestoreConstants.DUE_ITEMS).get().await()
+        Timber.d("Firestore due_items: ${docs.size()} documents")
         docs.forEach { doc ->
             try { database.dueDao().insertDueItem(doc.toDueItemEntity()) }
-            catch (_: Exception) { /* FK parent may not exist */ }
+            catch (e: Exception) { Timber.w(e, "Failed to insert due item ${doc.id}") }
         }
     }
 
     private suspend fun downloadDuePayments() {
         val docs = userCollection(FirestoreConstants.DUE_PAYMENTS).get().await()
+        Timber.d("Firestore due_payments: ${docs.size()} documents")
         docs.forEach { doc ->
             try { database.dueDao().insertDuePayment(doc.toDuePaymentEntity()) }
-            catch (_: Exception) { /* FK parent may not exist */ }
+            catch (e: Exception) { Timber.w(e, "Failed to insert due payment ${doc.id}") }
         }
     }
 
@@ -417,6 +547,15 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.GOALS).get().await()
         docs.forEach { doc ->
             database.goalDao().insertGoal(doc.toGoalEntity())
+        }
+    }
+
+    private suspend fun downloadItems() {
+        val docs = userCollection(FirestoreConstants.ITEMS).get().await()
+        Timber.d("Firestore items: ${docs.size()} documents")
+        docs.forEach { doc ->
+            try { database.itemDao().insertItem(doc.toItemEntity()) }
+            catch (e: Exception) { Timber.w(e, "Failed to insert item ${doc.id}") }
         }
     }
 

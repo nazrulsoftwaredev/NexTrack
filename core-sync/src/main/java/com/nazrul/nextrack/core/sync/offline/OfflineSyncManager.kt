@@ -42,48 +42,64 @@ class OfflineSyncManager @Inject constructor(
         }
     }
 
+    fun stopAutoSync() {
+        autoSyncJob?.cancel()
+        autoSyncJob = null
+    }
+
     suspend fun queueChange(collection: String, documentId: String, data: Map<String, Any?>) {
-        if (documentId == "0" || documentId == "-1") return
-        val uid = firebaseAuth.currentUser?.uid ?: return
+        if (documentId == "0" || documentId == "-1") {
+            Timber.w("SyncQueue: Skipping $collection/$documentId (invalid id)")
+            return
+        }
+        val uid = firebaseAuth.currentUser?.uid
+        if (uid == null) {
+            Timber.w("SyncQueue: Skipping $collection/$documentId (no auth)")
+            return
+        }
         val cleanData = cleanForFirestore(data)
+        // Always queue first to ensure data is never lost
+        val entity = PendingSyncActionEntity(
+            collection = collection, documentId = documentId,
+            action = "SET", payload = gson.toJson(data)
+        )
+        pendingSyncDao.insert(entity)
+        Timber.d("SyncQueue: Queued $collection/$documentId")
+        // Then try to push immediately if online
         if (connectivityObserver.getCurrentStatus()) {
             try {
-                firestore.collection("users").document(uid)
+                val docRef = firestore.collection("users").document(uid)
                     .collection(collection).document(documentId)
-                    .set(cleanData).await()
+                docRef.set(cleanData).await()
+                // Wait for server confirmation to ensure data actually reaches Firestore
+                firestore.waitForPendingWrites().await()
+                // Success - remove from queue
+                pendingSyncDao.deleteByCollectionAndDocId(collection, documentId)
+                Timber.d("SyncQueue: Pushed $collection/$documentId to server")
             } catch (e: Exception) {
-                Timber.e(e, "Direct push failed, queuing")
-                pendingSyncDao.insert(PendingSyncActionEntity(
-                    collection = collection, documentId = documentId,
-                    action = "SET", payload = gson.toJson(data)
-                ))
+                Timber.e(e, "SyncQueue: Push failed for $collection/$documentId")
             }
         } else {
-            pendingSyncDao.insert(PendingSyncActionEntity(
-                collection = collection, documentId = documentId,
-                action = "SET", payload = gson.toJson(data)
-            ))
+            Timber.d("SyncQueue: Offline, $collection/$documentId will push later")
         }
     }
 
     suspend fun queueDelete(collection: String, documentId: String) {
         val uid = firebaseAuth.currentUser?.uid ?: return
+        val entity = PendingSyncActionEntity(
+            collection = collection, documentId = documentId,
+            action = "DELETE", payload = ""
+        )
+        pendingSyncDao.insert(entity)
         if (connectivityObserver.getCurrentStatus()) {
             try {
                 firestore.collection("users").document(uid)
                     .collection(collection).document(documentId)
                     .delete().await()
+                pendingSyncDao.deleteByCollectionAndDocId(collection, documentId)
             } catch (e: Exception) {
-                pendingSyncDao.insert(PendingSyncActionEntity(
-                    collection = collection, documentId = documentId,
-                    action = "DELETE", payload = ""
-                ))
+                Timber.e(e, "Direct delete failed for $collection/$documentId, will retry later")
             }
-        } else {
-            pendingSyncDao.insert(PendingSyncActionEntity(
-                collection = collection, documentId = documentId,
-                action = "DELETE", payload = ""
-            ))
         }
     }
 
@@ -110,6 +126,7 @@ class OfflineSyncManager @Inject constructor(
                         }
                     }
                     writeBatch.commit().await()
+                    firestore.waitForPendingWrites().await()
                 }
                 batch.forEach { pendingSyncDao.delete(it) }
             }

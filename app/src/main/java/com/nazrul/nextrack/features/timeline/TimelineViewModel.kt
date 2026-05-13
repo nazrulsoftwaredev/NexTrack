@@ -16,10 +16,6 @@ enum class TimelineFilter {
     ALL, TRANSACTIONS, WORK, DUES, TRANSFERS
 }
 
-enum class DateRange {
-    WEEK, MONTH, QUARTER, YEAR, ALL, CUSTOM
-}
-
 @HiltViewModel
 class TimelineViewModel @Inject constructor(
     private val timelineRepository: TimelineRepository
@@ -28,11 +24,11 @@ class TimelineViewModel @Inject constructor(
     private val _selectedFilter = MutableStateFlow(TimelineFilter.ALL)
     val selectedFilter: StateFlow<TimelineFilter> = _selectedFilter.asStateFlow()
 
-    private val _selectedDateRange = MutableStateFlow(DateRange.MONTH)
-    val selectedDateRange: StateFlow<DateRange> = _selectedDateRange.asStateFlow()
+    private val _startDate = MutableStateFlow<Long?>(null)
+    val startDate: StateFlow<Long?> = _startDate.asStateFlow()
 
-    private val _customDateMillis = MutableStateFlow<Long?>(null)
-    val customDateMillis: StateFlow<Long?> = _customDateMillis.asStateFlow()
+    private val _endDate = MutableStateFlow<Long?>(null)
+    val endDate: StateFlow<Long?> = _endDate.asStateFlow()
 
     val daysWithData: StateFlow<Set<Int>> = timelineRepository.getDaysWithData()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
@@ -41,9 +37,9 @@ class TimelineViewModel @Inject constructor(
 
     private val filterParams: Flow<FilterParams> = combine(
         _selectedFilter,
-        _selectedDateRange,
-        _customDateMillis
-    ) { filter, dateRange, customDate ->
+        _startDate,
+        _endDate
+    ) { filter, start, end ->
         val type = when (filter) {
             TimelineFilter.ALL -> null
             TimelineFilter.TRANSACTIONS -> "TRANSACTION"
@@ -51,8 +47,19 @@ class TimelineViewModel @Inject constructor(
             TimelineFilter.DUES -> "DUE"
             TimelineFilter.TRANSFERS -> "TRANSFER"
         }
-        val (start, end) = getRangeTimestamps(dateRange, customDate)
-        FilterParams(type, if (dateRange == DateRange.ALL) null else start, if (dateRange == DateRange.ALL) null else end)
+        
+        // Ensure end time is end of day
+        val finalEnd = end?.let {
+            Calendar.getInstance().apply {
+                timeInMillis = it
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+        }
+        
+        FilterParams(type, start, finalEnd)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
@@ -67,43 +74,16 @@ class TimelineViewModel @Inject constructor(
         _selectedFilter.value = filter
     }
 
-    fun setDateRange(range: DateRange) {
-        _selectedDateRange.value = range
+    fun setStartDate(dateMillis: Long?) {
+        _startDate.value = dateMillis
     }
 
-    fun setCustomDate(dateMillis: Long) {
-        _customDateMillis.value = dateMillis
-        _selectedDateRange.value = DateRange.CUSTOM
+    fun setEndDate(dateMillis: Long?) {
+        _endDate.value = dateMillis
     }
-
-    private fun getRangeTimestamps(range: DateRange, customDateMillis: Long?): Pair<Long, Long> {
-        val cal = Calendar.getInstance()
-        val end = cal.timeInMillis
-        when (range) {
-            DateRange.WEEK -> cal.add(Calendar.DAY_OF_YEAR, -7)
-            DateRange.MONTH -> cal.add(Calendar.MONTH, -1)
-            DateRange.QUARTER -> cal.add(Calendar.MONTH, -3)
-            DateRange.YEAR -> cal.add(Calendar.YEAR, -1)
-            DateRange.CUSTOM -> {
-                val base = customDateMillis ?: end
-                return getStartEndOfDay(base)
-            }
-            DateRange.ALL -> return Pair(0L, end)
-        }
-        return Pair(cal.timeInMillis, end)
+    
+    fun clearDateRange() {
+        _startDate.value = null
+        _endDate.value = null
     }
-}
-
-private fun getStartEndOfDay(baseMillis: Long): Pair<Long, Long> {
-    val start = Calendar.getInstance().apply {
-        timeInMillis = baseMillis
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    val end = Calendar.getInstance().apply {
-        timeInMillis = start
-        add(Calendar.DAY_OF_YEAR, 1)
-        add(Calendar.MILLISECOND, -1)
-    }.timeInMillis
-    return start to end
 }

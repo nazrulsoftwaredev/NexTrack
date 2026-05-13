@@ -28,4 +28,14 @@ class ReconciliationScheduler @Inject constructor(
             request
         )
     }
+
+    /** Trigger immediate balance reconciliation (e.g. after SMS import for a new wallet) */
+    fun reconcileNow() {
+        val request = OneTimeWorkRequestBuilder<BalanceReconciliationWorker>().build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "BalanceReconciliationImmediate",
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
 }

@@ -13,6 +13,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,12 +28,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Goal
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.ui.components.AppBottomSheet
+import com.nazrul.nextrack.core.ui.components.AppButton
+import com.nazrul.nextrack.core.ui.components.AppTextField
 import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog
+import com.nazrul.nextrack.core.ui.components.heavy
+import com.nazrul.nextrack.core.ui.components.rememberHaptic
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.text.SimpleDateFormat
@@ -45,7 +53,11 @@ fun GoalDetailsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showContributeModal by remember { mutableStateOf(false) }
+    var showEditModal by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showActionSheet by remember { mutableStateOf(false) }
     val goal = uiState.goal
+    val haptic = rememberHaptic()
 
     Scaffold(
         containerColor = Neutral900,
@@ -55,6 +67,13 @@ fun GoalDetailsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200)
+                    }
+                },
+                actions = {
+                    if (goal != null) {
+                        IconButton(onClick = { showActionSheet = true; haptic.heavy() }) {
+                            Icon(Icons.Default.MoreVert, null, tint = Neutral200)
+                        }
                     }
                 }
             )
@@ -127,6 +146,71 @@ fun GoalDetailsScreen(
 
     if (showContributeModal && goal != null) {
         ContributeDialog(goal.title, uiState.wallets, { showContributeModal = false }) { amt, wId -> viewModel.contribute(amt, wId); showContributeModal = false }
+    }
+
+    if (showActionSheet && goal != null) {
+        com.nazrul.nextrack.core.ui.components.LongPressActionSheet(
+            title = goal.title,
+            subtitle = "${(goal.progress * 100).toInt()}% complete",
+            actions = listOf(
+                com.nazrul.nextrack.core.ui.components.LongPressAction("Edit Goal", Icons.Default.Edit) { showEditModal = true; showActionSheet = false },
+                com.nazrul.nextrack.core.ui.components.LongPressAction("Delete Goal", Icons.Default.Delete, destructive = true) { showDeleteDialog = true; showActionSheet = false }
+            ),
+            onDismiss = { showActionSheet = false }
+        )
+    }
+
+    if (showEditModal && goal != null) {
+        EditGoalModal(goal = goal, onDismiss = { showEditModal = false }) { updated ->
+            viewModel.updateGoal(updated); showEditModal = false
+        }
+    }
+
+    if (showDeleteDialog) {
+        DeleteConfirmDialog(
+            title = "Delete Goal?",
+            message = "This will permanently delete this goal and its progress.",
+            onConfirm = { viewModel.deleteGoal { onBack() } },
+            onDismiss = { showDeleteDialog = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditGoalModal(goal: Goal, onDismiss: () -> Unit, onSave: (Goal) -> Unit) {
+    var title by remember { mutableStateOf(goal.title) }
+    var targetAmount by remember { mutableStateOf(goal.targetAmount.toLong().toString()) }
+
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp).navigationBarsPadding().imePadding(),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text("Edit Goal", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+
+            AppTextField(value = title, onValueChange = { title = it }, label = "Goal Title", modifier = Modifier.fillMaxWidth())
+
+            AppTextField(
+                value = targetAmount, onValueChange = { if (it.all { c -> c.isDigit() }) targetAmount = it },
+                label = "Target Amount (৳)", modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+            )
+
+            Text("Current: ${goal.currentAmount.toLong()} / ${goal.targetAmount.toLong()}", style = MaterialTheme.typography.bodySmall, color = Neutral500)
+
+            Spacer(Modifier.height(4.dp))
+            AppButton(
+                text = "Save Changes",
+                onClick = {
+                    val target = targetAmount.toDoubleOrNull() ?: goal.targetAmount
+                    onSave(goal.copy(title = title, targetAmount = target.coerceAtLeast(goal.currentAmount)))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = title.isNotBlank() && targetAmount.isNotBlank()
+            )
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
@@ -334,55 +418,60 @@ private fun ContributeDialog(goalTitle: String, wallets: List<Wallet>, onDismiss
     var amount by remember { mutableStateOf("") }
     var selectedWalletId by remember { mutableLongStateOf(wallets.firstOrNull()?.id ?: 0L) }
 
-    BasicAlertDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.padding(24.dp).fillMaxWidth(), shape = RoundedCornerShape(NexTheme.radius.xl), color = Neutral850) {
-            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Contribute", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Neutral100)
-                Text(goalTitle, style = MaterialTheme.typography.bodySmall, color = Neutral400)
-                Spacer(Modifier.height(24.dp))
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(24.dp)
+                .navigationBarsPadding()
+                .imePadding(),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text("Contribute", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(goalTitle, style = MaterialTheme.typography.bodyMedium, color = Neutral400)
 
-                Text(if (amount.isEmpty()) "৳0" else "৳$amount", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if (amount.isEmpty()) Neutral700 else Success400)
-                Spacer(Modifier.height(12.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(500, 1000, 2000, 5000).forEach { amt ->
-                        Surface(onClick = { amount = amt.toString() }, shape = CircleShape, color = Neutral800) {
-                            Text("+$amt", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = Neutral200)
-                        }
+            // Quick amount chips
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(500, 1000, 2000, 5000).forEach { amt ->
+                    Surface(onClick = { amount = amt.toString() }, shape = RoundedCornerShape(12.dp), color = if (amount == amt.toString()) Primary500.copy(alpha = 0.15f) else Neutral800, border = BorderStroke(1.dp, if (amount == amt.toString()) Primary500.copy(0.4f) else Color.White.copy(alpha = 0.05f))) {
+                        Text("+$amt", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = if (amount == amt.toString()) Primary400 else Neutral200)
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+            }
 
-                OutlinedTextField(
-                    value = amount, onValueChange = { if (it.all { c -> c.isDigit() }) amount = it },
-                    label = { Text("Amount") }, modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(NexTheme.radius.sm),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Primary500, unfocusedBorderColor = Neutral700),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
-                )
-                Spacer(Modifier.height(16.dp))
+            com.nazrul.nextrack.core.ui.components.AppTextField(
+                value = amount,
+                onValueChange = { if (it.all { c -> c.isDigit() }) amount = it },
+                label = "Amount (৳)",
+                placeholder = "0",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+            )
 
-                Text("From Wallet", style = MaterialTheme.typography.labelMedium, color = Neutral400, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+            // Wallet selection
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("From Wallet", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
                 wallets.forEach { w ->
                     val sel = w.id == selectedWalletId
-                    Surface(onClick = { selectedWalletId = w.id }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(NexTheme.radius.xs), color = if (sel) Primary500.copy(alpha = 0.1f) else Neutral800, border = if (sel) BorderStroke(1.dp, Primary500.copy(0.4f)) else null) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(onClick = { selectedWalletId = w.id }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = if (sel) Primary500.copy(alpha = 0.1f) else Neutral800, border = BorderStroke(1.dp, if (sel) Primary500.copy(0.4f) else Color.White.copy(alpha = 0.05f))) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(w.name, style = MaterialTheme.typography.bodyMedium, color = Neutral100, modifier = Modifier.weight(1f))
                             Text(w.balance.formatToBDT(), style = MaterialTheme.typography.labelSmall, color = Neutral500)
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
                 }
-                Spacer(Modifier.height(20.dp))
-
-                Button(
-                    onClick = { amount.toDoubleOrNull()?.let { onConfirm(it, selectedWalletId) } },
-                    Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(NexTheme.radius.sm),
-                    colors = ButtonDefaults.buttonColors(containerColor = Primary500), enabled = amount.isNotEmpty()
-                ) { Text("Confirm", fontWeight = FontWeight.Bold) }
-                TextButton(onClick = onDismiss) { Text("Cancel", color = Neutral500) }
             }
+
+            Spacer(Modifier.height(4.dp))
+
+            com.nazrul.nextrack.core.ui.components.AppButton(
+                text = "Confirm Contribution",
+                onClick = { amount.toDoubleOrNull()?.let { onConfirm(it, selectedWalletId) } },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = amount.isNotEmpty()
+            )
+
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

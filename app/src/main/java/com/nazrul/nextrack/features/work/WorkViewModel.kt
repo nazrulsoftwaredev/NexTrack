@@ -19,7 +19,8 @@ data class WorkStats(
     val activeCount: Int = 0,
     val todayCount: Int = 0,
     val pendingCount: Int = 0,
-    val totalRevenue: Double = 0.0
+    val totalRevenue: Double = 0.0,
+    val totalProfit: Double = 0.0
 )
 
 @HiltViewModel
@@ -38,6 +39,21 @@ class WorkViewModel @Inject constructor(
     private val _selectedDate = MutableStateFlow(System.currentTimeMillis())
     val selectedDate: StateFlow<Long> = _selectedDate.asStateFlow()
 
+    val todayWorkLogs: StateFlow<List<WorkLog>> = _workLogs.map { logs ->
+        logs.filter { isToday(it.date) && it.status != "Completed" }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val upcomingWorkLogs: StateFlow<List<WorkLog>> = _workLogs.map { logs ->
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
+        }.timeInMillis
+        logs.filter { it.date > today && it.status != "Completed" }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeWorkLogs: StateFlow<List<WorkLog>> = _workLogs.map { logs ->
+        logs.filter { it.status == "In Progress" }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val filteredWorkLogs: StateFlow<List<WorkLog>> = combine(
         _workLogs,
         _selectedStatus,
@@ -53,8 +69,10 @@ class WorkViewModel @Inject constructor(
         val active = logs.count { it.status != "Completed" }
         val todayCount = logs.count { isToday(it.date) }
         val pending = logs.count { it.status == "Scheduled" }
-        val revenue = logs.filter { it.status == "Completed" }.sumOf { it.income }
-        WorkStats(active, todayCount, pending, revenue)
+        val completed = logs.filter { it.status == "Completed" }
+        val revenue = completed.sumOf { it.income }
+        val expenses = completed.sumOf { it.expense }
+        WorkStats(active, todayCount, pending, revenue, revenue - expenses)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WorkStats())
 
     private val _isLoading = MutableStateFlow(true)
@@ -145,6 +163,7 @@ class WorkViewModel @Inject constructor(
                     status = "Scheduled"
                 )
             )
+            com.nazrul.nextrack.core.ui.components.ToastChannel.work("Work added • $title")
         }
     }
 
@@ -154,6 +173,7 @@ class WorkViewModel @Inject constructor(
             updateWorkLogUseCase(updatedLog)
             if (newStatus == "Completed") {
                 automationManager.onWorkCompleted(updatedLog)
+                com.nazrul.nextrack.core.ui.components.ToastChannel.work("Work completed ✓")
             }
         }
     }
@@ -168,6 +188,20 @@ class WorkViewModel @Inject constructor(
             if (updatedLog.status == "Completed" && workLog.status != "Completed") {
                 automationManager.onWorkCompleted(updatedLog)
             }
+        }
+    }
+
+    fun deleteWorkLog(workLog: WorkLog) {
+        viewModelScope.launch {
+            workLogRepository.deleteWorkLog(workLog)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Work log deleted")
+        }
+    }
+
+    fun updateWorkLog(workLog: WorkLog) {
+        viewModelScope.launch {
+            updateWorkLogUseCase(workLog)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Work log updated")
         }
     }
 }

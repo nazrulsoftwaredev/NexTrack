@@ -61,6 +61,10 @@ class TransactionRepositoryImpl @Inject constructor(
         return source.map { list -> list.map { it.toModel() } }
     }
 
+    override fun getTransactionsByWorkLog(workLogId: Long): Flow<List<Transaction>> {
+        return dao.getTransactionsByWorkLog(workLogId).map { list -> list.map { it.toModel() } }
+    }
+
     override fun getTransactionsFilteredPaged(
         query: String?,
         categories: List<String>?,
@@ -123,7 +127,15 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun insertTransactionWithBalanceUpdate(transaction: Transaction) {
         val id = dao.insertTransactionWithBalanceUpdate(transaction.toEntity())
-        if (id > 0) syncTrigger.onDataChanged("transactions", id.toString(), transaction.copy(id = id).toSyncMap())
+        if (id > 0) {
+            syncTrigger.onDataChanged("transactions", id.toString(), transaction.copy(id = id).toSyncMap())
+        } else {
+            // Balance update failed but still insert the transaction for data integrity
+            val fallbackId = dao.insertTransaction(transaction.toEntity())
+            if (fallbackId > 0) {
+                syncTrigger.onDataChanged("transactions", fallbackId.toString(), transaction.copy(id = fallbackId).toSyncMap())
+            }
+        }
     }
 
     override suspend fun updateTransaction(transaction: Transaction) {

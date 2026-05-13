@@ -1,4 +1,3 @@
-
 package com.nazrul.nextrack.features.network
 
 import androidx.compose.animation.*
@@ -26,11 +25,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -46,10 +44,11 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import com.nazrul.nextrack.core.domain.model.NetworkCardUiModel
-import com.nazrul.nextrack.core.domain.model.NetworkMemberUiModel
 import com.nazrul.nextrack.core.ui.components.AppStatCard
 import com.nazrul.nextrack.core.ui.components.SkeletonLoader
+import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -65,13 +64,24 @@ fun NetworkScreen(
 
     val pagerState = rememberPagerState(pageCount = { 4 })
     val scope = rememberCoroutineScope()
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+
+    // Staggered entrance animation state
+    var showContent by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState) {
+        if (uiState is NetworkUiState.Success && !showContent) {
+            delay(50)
+            showContent = true
+        }
+    }
 
     Scaffold(
-        containerColor = NexTheme.colors.background,
+        containerColor = colors.background,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onNavigateToAddNetworkEntity,
-                containerColor = NexTheme.colors.primary,
+                containerColor = colors.primary,
                 contentColor = Color.White,
                 shape = CircleShape,
                 modifier = Modifier.padding(bottom = 80.dp)
@@ -80,111 +90,140 @@ fun NetworkScreen(
             }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = padding.calculateBottomPadding())
-        ) {
-            when (val state = uiState) {
-                is NetworkUiState.Loading -> LoadingState()
-                is NetworkUiState.Success -> {
-                    var cardsVisible by rememberSaveable { mutableStateOf(true) }
-                    
-                    val summaryListState = rememberLazyListState()
-                    val activeListState = rememberLazyListState()
-                    val recentListState = rememberLazyListState()
-                    val directoryListState = rememberLazyListState()
+        Box(modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+            // Layered radial glow background matching Dashboard
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(400.dp)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF1E3A8A).copy(alpha = 0.12f),
+                                Color.Transparent
+                            ),
+                            radius = 600f
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .align(Alignment.TopEnd)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF7C3AED).copy(alpha = 0.06f),
+                                Color.Transparent
+                            ),
+                            radius = 400f
+                        )
+                    )
+            )
 
-                    val nestedScrollConnection = remember {
-                        object : NestedScrollConnection {
-                            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                if (available.y < -15) {
-                                    if (cardsVisible) cardsVisible = false
-                                } else if (available.y > 15) {
-                                    if (!cardsVisible) cardsVisible = true
+            Column(modifier = Modifier.fillMaxSize()) {
+                when (val state = uiState) {
+                    is NetworkUiState.Loading -> LoadingState()
+                    is NetworkUiState.Success -> {
+                        var cardsVisible by rememberSaveable { mutableStateOf(true) }
+                        
+                        val summaryListState = rememberLazyListState()
+                        val activeListState = rememberLazyListState()
+                        val recentListState = rememberLazyListState()
+                        val directoryListState = rememberLazyListState()
+
+                        val nestedScrollConnection = remember {
+                            object : NestedScrollConnection {
+                                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                                    if (available.y < -15) {
+                                        if (cardsVisible) cardsVisible = false
+                                    } else if (available.y > 15) {
+                                        if (!cardsVisible) cardsVisible = true
+                                    }
+                                    return Offset.Zero
                                 }
-                                return Offset.Zero
                             }
                         }
-                    }
 
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .nestedScroll(nestedScrollConnection)
-                    ) {
-                        val kpiStats by viewModel.kpiStats.collectAsStateWithLifecycle()
-                        
-                        AnimatedVisibility(
-                            visible = cardsVisible,
-                            enter = expandVertically(animationSpec = tween(400)) + fadeIn(),
-                            exit = shrinkVertically(animationSpec = tween(400)) + fadeOut()
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .nestedScroll(nestedScrollConnection)
                         ) {
-                            NetworkKpiCards(
-                                stats = kpiStats,
-                                visible = true // Managed by AnimatedVisibility
-                            )
-                        }
-
-                        NetworkTabs(
-                            pagerState = pagerState,
-                            onTabSelected = { scope.launch { pagerState.animateScrollToPage(it) } }
-                        )
-
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.Top,
-                            beyondViewportPageCount = 1
-                        ) { page ->
-                            when (page) {
-                                0 -> {
-                                    val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
-                                    val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
-                                    val topCards by viewModel.topMembers.collectAsStateWithLifecycle()
-                                    
-                                    NetworkSummaryTab(
-                                        recentCards = recentCards,
-                                        activeCards = activeCards,
-                                        topCards = topCards,
-                                        listState = summaryListState,
-                                        onViewAllRecent = { scope.launch { pagerState.animateScrollToPage(2) } },
-                                        onViewAllActive = { scope.launch { pagerState.animateScrollToPage(1) } },
-                                        onOpenMember = onNavigateToMemberDetails
-                                    )
-                                }
-                                1 -> {
-                                    val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
-                                    NetworkListTab(
-                                        title = "Active Partnerships",
-                                        members = activeCards,
-                                        listState = activeListState,
-                                        onOpenMember = onNavigateToMemberDetails
-                                    )
-                                }
-                                2 -> {
-                                    val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
-                                    NetworkListTab(
-                                        title = "Recent Interactions",
-                                        members = recentCards,
-                                        listState = recentListState,
-                                        onOpenMember = onNavigateToMemberDetails
-                                    )
-                                }
-                                3 -> NetworkDirectoryTab(
-                                    membersPaged = membersPaged,
-                                    searchQuery = searchQuery,
-                                    listState = directoryListState,
-                                    onQueryChange = viewModel::onSearchQueryChange,
-                                    onOpenMember = onNavigateToMemberDetails
+                            val kpiStats by viewModel.kpiStats.collectAsStateWithLifecycle()
+                            
+                            StaggeredEntrance(visible = showContent && cardsVisible, index = 0) {
+                                NetworkKpiCards(
+                                    stats = kpiStats,
+                                    visible = true
                                 )
                             }
+
+                            StaggeredEntrance(visible = showContent, index = 1) {
+                                NetworkTabs(
+                                    pagerState = pagerState,
+                                    onTabSelected = { scope.launch { pagerState.animateScrollToPage(it) } }
+                                )
+                            }
+
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Top,
+                                beyondViewportPageCount = 1
+                            ) { page ->
+                                StaggeredEntrance(visible = showContent, index = 2) {
+                                    when (page) {
+                                        0 -> {
+                                            val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
+                                            val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
+                                            val topCards by viewModel.topMembers.collectAsStateWithLifecycle()
+                                            
+                                            NetworkSummaryTab(
+                                                recentCards = recentCards,
+                                                activeCards = activeCards,
+                                                topCards = topCards,
+                                                listState = summaryListState,
+                                                onViewAllRecent = { scope.launch { pagerState.animateScrollToPage(2) } },
+                                                onViewAllActive = { scope.launch { pagerState.animateScrollToPage(1) } },
+                                                onOpenMember = onNavigateToMemberDetails
+                                            )
+                                        }
+                                        1 -> {
+                                            val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
+                                            NetworkListTab(
+                                                title = "Active Partnerships",
+                                                members = activeCards,
+                                                listState = activeListState,
+                                                onOpenMember = onNavigateToMemberDetails
+                                            )
+                                        }
+                                        2 -> {
+                                            val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
+                                            NetworkListTab(
+                                                title = "Recent Interactions",
+                                                members = recentCards,
+                                                listState = recentListState,
+                                                onOpenMember = onNavigateToMemberDetails
+                                            )
+                                        }
+                                        3 -> NetworkDirectoryTab(
+                                            membersPaged = membersPaged,
+                                            searchQuery = searchQuery,
+                                            listState = directoryListState,
+                                            onQueryChange = viewModel::onSearchQueryChange,
+                                            onOpenMember = onNavigateToMemberDetails
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-                }
-                is NetworkUiState.Error -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(text = "Error: ${state.message}", color = NexTheme.colors.error)
+                    is NetworkUiState.Error -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(text = "Error: ${state.message}", color = colors.error)
+                        }
                     }
                 }
             }
@@ -205,7 +244,7 @@ fun NetworkKpiCards(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = spacing.screenPadding)
-            .padding(top = spacing.screenPadding),
+            .padding(top = spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.gridGap)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)) {
@@ -252,7 +291,7 @@ fun NetworkTabs(pagerState: PagerState, onTabSelected: (Int) -> Unit) {
     Surface(
         modifier = Modifier
             .padding(horizontal = NexTheme.spacing.screenPadding, vertical = NexTheme.spacing.sm)
-            .padding(top = NexTheme.spacing.md)
+            .padding(top = NexTheme.spacing.sm)
             .fillMaxWidth()
             .height(48.dp),
         color = NexTheme.colors.surfaceVariant.copy(alpha = 0.3f),
@@ -338,7 +377,7 @@ fun NetworkSummaryTab(
                 color = NexTheme.colors.textPrimary,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(NexTheme.colors.background)
+                    .background(NexTheme.colors.background.copy(alpha = 0.95f))
                     .padding(horizontal = NexTheme.spacing.screenPadding, vertical = NexTheme.spacing.sm)
             )
         }
@@ -355,7 +394,7 @@ fun NetworkSummaryTab(
                 onViewAll = onViewAllActive,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(NexTheme.colors.background)
+                    .background(NexTheme.colors.background.copy(alpha = 0.95f))
                     .padding(horizontal = NexTheme.spacing.screenPadding, vertical = NexTheme.spacing.sm)
             )
         }

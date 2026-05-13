@@ -37,6 +37,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     }
 
     object Transfer : Screen("transfer", "Transfer", Icons.Default.SwapHoriz)
+    object WalletActivity : Screen("wallet_activity", "Activity", Icons.Default.Receipt)
 
     // Modal routes
     object AddWork : Screen("add_work/{date}", "New Project", Icons.Default.Add) {
@@ -56,6 +57,14 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object MemberDetails : Screen("member_details/{memberId}", "Member Details", Icons.Default.Person) {
         fun createRoute(memberId: Long) = "member_details/$memberId"
     }
+
+    object ProjectDetails : Screen("project_details/{projectId}", "Project Progress", Icons.Default.Route) {
+        fun createRoute(projectId: Long) = "project_details/$projectId"
+    }
+
+    object Items : Screen("items", "Items", Icons.Default.Inventory2)
+    object WorkflowSettings : Screen("workflow_settings", "Workflows", Icons.Default.Route)
+    object Profile : Screen("profile", "Profile", Icons.Default.Person)
 }
 
 val bottomNavItems = listOf(
@@ -71,5 +80,8 @@ val profileHubItems = listOf(
     Screen.Work,
     Screen.Goals,
     Screen.Dues,
+    Screen.Items,
+    Screen.WorkflowSettings,
+    Screen.Profile,
     Screen.Backup
 )

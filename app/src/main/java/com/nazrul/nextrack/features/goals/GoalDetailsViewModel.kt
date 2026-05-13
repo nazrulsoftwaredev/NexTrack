@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.Goal
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.repository.GoalRepository
 import com.nazrul.nextrack.core.domain.usecase.goal.AddGoalContributionUseCase
 import com.nazrul.nextrack.core.domain.usecase.goal.GetGoalUseCase
 import com.nazrul.nextrack.core.domain.usecase.transaction.GetTransactionsUseCase
@@ -28,7 +29,8 @@ class GoalDetailsViewModel @Inject constructor(
     private val getGoalUseCase: GetGoalUseCase,
     private val getTransactionsUseCase: GetTransactionsUseCase,
     private val getWalletsUseCase: GetWalletsUseCase,
-    private val addGoalContributionUseCase: AddGoalContributionUseCase
+    private val addGoalContributionUseCase: AddGoalContributionUseCase,
+    private val goalRepository: GoalRepository
 ) : ViewModel() {
 
     private val goalId: Long = checkNotNull(savedStateHandle["goalId"])
@@ -70,9 +72,24 @@ class GoalDetailsViewModel @Inject constructor(
     fun contribute(amount: Double, walletId: Long) {
         viewModelScope.launch {
             addGoalContributionUseCase(goalId, amount, walletId)
-            // Reload to show update. In a real app, combine would handle this if GetGoalUseCase returned a Flow.
             val goal = getGoalUseCase(goalId)
             _uiState.update { it.copy(goal = goal) }
+        }
+    }
+
+    fun deleteGoal(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            _uiState.value.goal?.let { goalRepository.deleteGoal(it) }
+            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Goal deleted")
+            onDeleted()
+        }
+    }
+
+    fun updateGoal(goal: Goal) {
+        viewModelScope.launch {
+            goalRepository.updateGoal(goal)
+            _uiState.update { it.copy(goal = goal) }
+            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Goal updated")
         }
     }
 }

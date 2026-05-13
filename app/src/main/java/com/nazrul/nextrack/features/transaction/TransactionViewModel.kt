@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -26,7 +27,8 @@ class TransactionViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val addTransactionUseCase: AddTransactionUseCase,
     private val getWalletsUseCase: GetWalletsUseCase,
-    private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase
+    private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
+    private val itemRepository: com.nazrul.nextrack.core.domain.repository.ItemRepository
 ) : ViewModel() {
 
     val transactions: Flow<PagingData<Transaction>> = Pager(
@@ -42,6 +44,9 @@ class TransactionViewModel @Inject constructor(
 
     private val _networkEntities = MutableStateFlow<List<NetworkEntity>>(emptyList())
     val networkEntities: StateFlow<List<NetworkEntity>> = _networkEntities.asStateFlow()
+
+    val items: StateFlow<List<com.nazrul.nextrack.core.domain.model.Item>> = itemRepository.getAllItems()
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         loadData()
@@ -78,6 +83,11 @@ class TransactionViewModel @Inject constructor(
                     note = note,
                     date = System.currentTimeMillis()
                 )
+            )
+            com.nazrul.nextrack.core.ui.components.ToastChannel.show(
+                "$type added • ৳$amount",
+                if (type == "Income") com.nazrul.nextrack.core.ui.components.ToastType.INCOME
+                else com.nazrul.nextrack.core.ui.components.ToastType.EXPENSE
             )
         }
     }

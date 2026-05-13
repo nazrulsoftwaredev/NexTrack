@@ -1,0 +1,105 @@
+package com.nazrul.nextrack.core.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nazrul.nextrack.core.ui.theme.*
+
+data class LongPressAction(
+    val label: String,
+    val icon: ImageVector,
+    val color: Color = Neutral200,
+    val destructive: Boolean = false,
+    val onClick: () -> Unit
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LongPressActionSheet(
+    title: String,
+    subtitle: String? = null,
+    actions: List<LongPressAction>,
+    onDismiss: () -> Unit
+) {
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(top = 8.dp, bottom = 24.dp)
+                .navigationBarsPadding()
+        ) {
+            // Header
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100, maxLines = 1)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Neutral500, modifier = Modifier.padding(top = 2.dp))
+            }
+
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = Neutral750)
+            Spacer(Modifier.height(8.dp))
+
+            // Actions
+            actions.forEach { action ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { action.onClick() }
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        action.icon, null,
+                        tint = if (action.destructive) Error500 else action.color,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        action.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (action.destructive) Error500 else Neutral100,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeleteConfirmDialog(
+    title: String = "Delete",
+    message: String = "Are you sure? This action cannot be undone.",
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Neutral850,
+        shape = RoundedCornerShape(NexTheme.radius.xl),
+        title = { Text(title, color = Neutral100, fontWeight = FontWeight.Bold) },
+        text = { Text(message, color = Neutral400) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Delete", color = Error500, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = Neutral400) }
+        }
+    )
+}

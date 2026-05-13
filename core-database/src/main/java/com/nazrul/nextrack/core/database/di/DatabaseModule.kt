@@ -139,6 +139,119 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_22_23 = object : Migration(22, 23) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `items` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `price` REAL NOT NULL,
+                    `category` TEXT NOT NULL DEFAULT '',
+                    `createdAt` INTEGER NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_items_name` ON `items` (`name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_items_category` ON `items` (`category`)")
+        }
+    }
+
+    private val MIGRATION_21_22 = object : Migration(21, 22) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Recreate work_logs without FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `work_logs_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `networkEntityId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL DEFAULT '', `category` TEXT NOT NULL, `location` TEXT NOT NULL DEFAULT '', `date` INTEGER NOT NULL, `startTime` INTEGER, `endTime` INTEGER, `income` REAL NOT NULL DEFAULT 0.0, `advancePaid` REAL NOT NULL DEFAULT 0.0, `expense` REAL NOT NULL DEFAULT 0.0, `workerCost` REAL NOT NULL DEFAULT 0.0, `equipmentCost` REAL NOT NULL DEFAULT 0.0, `transportCost` REAL NOT NULL DEFAULT 0.0, `status` TEXT NOT NULL, `priority` TEXT NOT NULL DEFAULT 'Medium', `progress` INTEGER NOT NULL DEFAULT 0, `notes` TEXT NOT NULL DEFAULT '')")
+            db.execSQL("INSERT INTO `work_logs_new` SELECT * FROM `work_logs`")
+            db.execSQL("DROP TABLE `work_logs`")
+            db.execSQL("ALTER TABLE `work_logs_new` RENAME TO `work_logs`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_networkEntityId` ON `work_logs` (`networkEntityId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_date` ON `work_logs` (`date`)")
+
+            // Recreate dues without FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `dues_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `networkEntityId` INTEGER NOT NULL, `type` TEXT NOT NULL, `totalAmount` REAL NOT NULL, `dueDate` INTEGER NOT NULL, `status` TEXT NOT NULL, `notes` TEXT NOT NULL DEFAULT '')")
+            db.execSQL("INSERT INTO `dues_new` SELECT * FROM `dues`")
+            db.execSQL("DROP TABLE `dues`")
+            db.execSQL("ALTER TABLE `dues_new` RENAME TO `dues`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_networkEntityId` ON `dues` (`networkEntityId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_dueDate` ON `dues` (`dueDate`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_type` ON `dues` (`type`)")
+
+            // Recreate due_payments without FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `due_payments_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dueId` INTEGER NOT NULL, `walletId` INTEGER NOT NULL, `amount` REAL NOT NULL, `paidAt` INTEGER NOT NULL, `note` TEXT)")
+            db.execSQL("INSERT INTO `due_payments_new` SELECT * FROM `due_payments`")
+            db.execSQL("DROP TABLE `due_payments`")
+            db.execSQL("ALTER TABLE `due_payments_new` RENAME TO `due_payments`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_due_payments_dueId` ON `due_payments` (`dueId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_due_payments_walletId` ON `due_payments` (`walletId`)")
+
+            // Recreate due_items without FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `due_items_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dueId` INTEGER NOT NULL, `name` TEXT NOT NULL, `quantity` REAL NOT NULL DEFAULT 1.0, `unitPrice` REAL NOT NULL, `addedAt` INTEGER NOT NULL, `isPaid` INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("INSERT INTO `due_items_new` SELECT * FROM `due_items`")
+            db.execSQL("DROP TABLE `due_items`")
+            db.execSQL("ALTER TABLE `due_items_new` RENAME TO `due_items`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_due_items_dueId` ON `due_items` (`dueId`)")
+
+            // Recreate transactions without FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `transactions_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `walletId` INTEGER NOT NULL, `networkEntityId` INTEGER, `workLogId` INTEGER, `amount` REAL NOT NULL, `fee` REAL NOT NULL DEFAULT 0.0, `balanceAfter` REAL, `merchant` TEXT, `date` INTEGER NOT NULL, `category` TEXT NOT NULL, `note` TEXT NOT NULL DEFAULT '', `type` TEXT NOT NULL, `transactionId` TEXT)")
+            db.execSQL("INSERT INTO `transactions_new` SELECT `id`, `walletId`, `networkEntityId`, `workLogId`, `amount`, `fee`, `balanceAfter`, `merchant`, `date`, `category`, `note`, `type`, `transactionId` FROM `transactions`")
+            db.execSQL("DROP TABLE `transactions`")
+            db.execSQL("ALTER TABLE `transactions_new` RENAME TO `transactions`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId` ON `transactions` (`walletId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_networkEntityId` ON `transactions` (`networkEntityId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_workLogId` ON `transactions` (`workLogId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_date` ON `transactions` (`date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_category` ON `transactions` (`category`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type` ON `transactions` (`type`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_amount` ON `transactions` (`amount`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type_date` ON `transactions` (`type`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId_date` ON `transactions` (`walletId`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_category_date` ON `transactions` (`category`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_amount_date` ON `transactions` (`amount`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId_amount_date_type` ON `transactions` (`walletId`, `amount`, `date`, `type`)")
+            // Rebuild FTS
+            db.execSQL("DROP TABLE IF EXISTS `transactions_fts`")
+            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `transactions_fts` USING FTS4(`note`, `category`, `merchant`, content=`transactions`)")
+            db.execSQL("INSERT INTO transactions_fts(transactions_fts) VALUES('rebuild')")
+        }
+    }
+
+    private val MIGRATION_23_24 = object : Migration(23, 24) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `workflow_templates` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, 
+                    `name` TEXT NOT NULL, 
+                    `category` TEXT NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_workflow_templates_category` ON `workflow_templates` (`category`)")
+
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `workflow_steps` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, 
+                    `templateId` INTEGER NOT NULL, 
+                    `title` TEXT NOT NULL, 
+                    `description` TEXT NOT NULL DEFAULT '', 
+                    `stepOrder` INTEGER NOT NULL,
+                    FOREIGN KEY(`templateId`) REFERENCES `workflow_templates`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workflow_steps_templateId` ON `workflow_steps` (`templateId`)")
+
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `work_log_steps` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, 
+                    `workLogId` INTEGER NOT NULL, 
+                    `title` TEXT NOT NULL, 
+                    `description` TEXT NOT NULL DEFAULT '', 
+                    `stepOrder` INTEGER NOT NULL, 
+                    `isCompleted` INTEGER NOT NULL DEFAULT 0, 
+                    `completedAt` INTEGER,
+                    FOREIGN KEY(`workLogId`) REFERENCES `work_logs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_log_steps_workLogId` ON `work_log_steps` (`workLogId`)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -149,7 +262,11 @@ object DatabaseModule {
             AppDatabase::class.java,
             "nextrack_db"
         )
-            .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21)
+            .addMigrations(
+                MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, 
+                MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, 
+                MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24
+            )
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
@@ -189,4 +306,13 @@ object DatabaseModule {
 
     @Provides
     fun providePendingSyncDao(database: AppDatabase): PendingSyncDao = database.pendingSyncDao()
+
+    @Provides
+    fun provideItemDao(database: AppDatabase): ItemDao = database.itemDao()
+
+    @Provides
+    fun provideWorkflowDao(database: AppDatabase): WorkflowDao = database.workflowDao()
+
+    @Provides
+    fun provideWorkLogStepDao(database: AppDatabase): WorkLogStepDao = database.workLogStepDao()
 }

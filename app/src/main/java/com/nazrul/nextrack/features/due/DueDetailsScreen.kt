@@ -4,12 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -21,13 +19,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.*
-import com.nazrul.nextrack.core.ui.components.AppBottomSheet
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.features.common.AddDueItemModal
 import com.nazrul.nextrack.features.common.DueItemDetailModal
 import com.nazrul.nextrack.features.common.RecordPaymentModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
@@ -42,6 +39,7 @@ fun DueDetailsScreen(
     val due by viewModel.due.collectAsState()
     val person by viewModel.person.collectAsState()
     val wallets by viewModel.wallets.collectAsState()
+    val userItems by viewModel.userItems.collectAsState()
     var showPaymentModal by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showAddItemSheet by remember { mutableStateOf(false) }
@@ -83,7 +81,7 @@ fun DueDetailsScreen(
                         ) {
                             Icon(Icons.Default.AddBox, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Add Item", color = Neutral200)
+                            Text("Add Items", color = Neutral200)
                         }
 
                         Button(
@@ -215,12 +213,20 @@ fun DueDetailsScreen(
     }
 
     if (showPaymentModal && due != null) RecordPaymentModal(due!!, wallets, { showPaymentModal = false }) { wId, amt -> viewModel.recordPayment(amt, wId); showPaymentModal = false }
-    if (showAddItemSheet) AddItemSheet(onDismiss = { showAddItemSheet = false }) { name, qty, price, date -> viewModel.addItem(name, qty, price, date); showAddItemSheet = false }
-    if (showDeleteDialog) AlertDialog(
-        onDismissRequest = { showDeleteDialog = false }, containerColor = Neutral850,
-        title = { Text("Delete Due?", color = Neutral100) }, text = { Text("This cannot be undone.", color = Neutral300) },
-        confirmButton = { TextButton(onClick = { viewModel.deleteDue(); showDeleteDialog = false; onBack() }, colors = ButtonDefaults.textButtonColors(contentColor = Error400)) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
+    if (showAddItemSheet) AddDueItemModal(
+        items = userItems,
+        onDismiss = { showAddItemSheet = false },
+        onConfirm = { selections, date ->
+            viewModel.addItems(selections, date)
+            showAddItemSheet = false
+        },
+        onCreateItem = { name, price, category -> viewModel.createItem(name, price, category) }
+    )
+    if (showDeleteDialog) com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog(
+        title = "Delete Due?",
+        message = "This will permanently delete this due and all its items. This cannot be undone.",
+        onConfirm = { viewModel.deleteDue(); showDeleteDialog = false; onBack() },
+        onDismiss = { showDeleteDialog = false }
     )
     if (selectedItemForDetails != null) DueItemDetailModal(item = selectedItemForDetails!!, onDismiss = { selectedItemForDetails = null })
 }
@@ -324,103 +330,6 @@ fun SummaryColumn(label: String, value: String) {
     Column {
         Text(label, style = MaterialTheme.typography.labelSmall, color = Neutral500)
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100)
-    }
-}
-
-// ─── Add Item Sheet ─────────────────────────────────────────────────────────────
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AddItemSheet(onDismiss: () -> Unit, onAdd: (String, Double, Double, Long) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var quantity by remember { mutableStateOf("1") }
-    var price by remember { mutableStateOf("") }
-    var selectedDate by remember { mutableStateOf(System.currentTimeMillis()) }
-    var showDatePicker by remember { mutableStateOf(false) }
-
-    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDate)
-
-    AppBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Add Item", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Neutral100)
-            
-            OutlinedTextField(
-                value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(),
-                label = { Text("Item name") }, placeholder = { Text("e.g. Rice, Oil, Sugar") },
-                shape = RoundedCornerShape(NexTheme.radius.sm), singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Neutral700, focusedBorderColor = Primary500)
-            )
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = quantity, onValueChange = { quantity = it }, modifier = Modifier.weight(1f),
-                    label = { Text("Qty") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(NexTheme.radius.sm), singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Neutral700, focusedBorderColor = Primary500)
-                )
-                OutlinedTextField(
-                    value = price, onValueChange = { price = it }, modifier = Modifier.weight(2f),
-                    label = { Text("Unit Price (৳)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(NexTheme.radius.sm), singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Neutral700, focusedBorderColor = Primary500)
-                )
-            }
-
-            // Date Picker Trigger
-            OutlinedCard(
-                onClick = { showDatePicker = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(NexTheme.radius.sm),
-                colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.dp, Neutral700)
-            ) {
-                Row(
-                    Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Default.CalendarToday, null, tint = Primary400, modifier = Modifier.size(20.dp))
-                    Column {
-                        Text("Date", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                        Text(selectedDate.toReadableDate(), style = MaterialTheme.typography.bodyMedium, color = Neutral200)
-                    }
-                }
-            }
-
-            val qty = quantity.toDoubleOrNull() ?: 0.0
-            val unitPrice = price.toDoubleOrNull() ?: 0.0
-            if (qty > 0 && unitPrice > 0) {
-                Text("Total: ${(qty * unitPrice).formatToBDT()}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Primary400)
-            }
-
-            Button(
-                onClick = { if (name.isNotBlank() && qty > 0 && unitPrice > 0) onAdd(name.trim(), qty, unitPrice, selectedDate) },
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(NexTheme.radius.sm),
-                enabled = name.isNotBlank() && qty > 0 && unitPrice > 0,
-                colors = ButtonDefaults.buttonColors(containerColor = Primary500)
-            ) {
-                Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp))
-                Text("Add Item", fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-
-    if (showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    selectedDate = datePickerState.selectedDateMillis ?: System.currentTimeMillis()
-                    showDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
     }
 }
 

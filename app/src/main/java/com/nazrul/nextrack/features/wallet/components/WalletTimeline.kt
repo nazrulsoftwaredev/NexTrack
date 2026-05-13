@@ -21,6 +21,7 @@ import androidx.paging.LoadState
 fun WalletTimeline(
     transactions: LazyPagingItems<TransactionUiModel>,
     onTransactionClick: (com.nazrul.nextrack.core.domain.model.Transaction) -> Unit,
+    onTransactionLongPress: (com.nazrul.nextrack.core.domain.model.Transaction) -> Unit = {},
     modifier: Modifier = Modifier,
     collapsedHeaders: Set<String> = emptySet(),
     onHeaderClick: (String) -> Unit = {},
@@ -53,7 +54,8 @@ fun WalletTimeline(
                     if (!collapsedHeaders.contains(title)) {
                         WalletTransactionItem(
                             transaction = item.transaction,
-                            onClick = { onTransactionClick(item.transaction) }
+                            onClick = { onTransactionClick(item.transaction) },
+                            onLongPress = { onTransactionLongPress(item.transaction) }
                         )
                     }
                 }

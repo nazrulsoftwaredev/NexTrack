@@ -13,6 +13,7 @@ object FirestoreConstants {
     const val DUE_PAYMENTS = "due_payments"
     const val TIMELINE = "timeline"
     const val GOALS = "goals"
+    const val ITEMS = "items"
     const val NOTIFICATIONS = "notifications"
     const val ANALYTICS = "analytics"
 

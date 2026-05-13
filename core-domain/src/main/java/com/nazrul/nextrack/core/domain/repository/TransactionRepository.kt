@@ -15,6 +15,7 @@ interface TransactionRepository {
     fun getAllTransactionsPaged(): PagingSource<Int, Transaction>
     fun getRecentTransactions(limit: Int): Flow<List<Transaction>>
     fun getTransactionsByWallet(walletId: Long, limit: Int? = null): Flow<List<Transaction>>
+    fun getTransactionsByWorkLog(workLogId: Long): Flow<List<Transaction>>
     fun getTransactionsFilteredPaged(
         query: String? = null,
         categories: List<String>? = null,

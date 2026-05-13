@@ -64,30 +64,17 @@ fun FloatingBottomBar(
     ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = Neutral950.copy(alpha = 0.75f),
+            color = Neutral950,
             shadowElevation = 0.dp,
             tonalElevation = 0.dp
         ) {
-            // Subtle top-edge gradient for glass feel
-            Box(
-                modifier = Modifier.background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.04f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = 20f
-                    )
-                )
+            Row(
+                modifier = Modifier
+                    .height(58.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .height(58.dp)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
                     items.take(2).forEach { item ->
                         DockNavItem(
                             item = item,
@@ -103,11 +90,7 @@ fun FloatingBottomBar(
                             .padding(horizontal = 6.dp)
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Primary500, Primary400)
-                                )
-                            )
+                            .background(Primary500)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -130,7 +113,6 @@ fun FloatingBottomBar(
             }
         }
     }
-}
 
 @Composable
 private fun DockNavItem(

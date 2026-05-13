@@ -20,17 +20,15 @@ import androidx.compose.ui.unit.sp
 fun OfflineBadge(isOffline: Boolean, modifier: Modifier = Modifier) {
     AnimatedVisibility(
         visible = isOffline,
-        enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
-        modifier = modifier
+        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        modifier = modifier.padding(bottom = 80.dp)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFFE53935))
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+                .background(Color(0xFFE53935), RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 Icons.Default.CloudOff,
@@ -40,7 +38,7 @@ fun OfflineBadge(isOffline: Boolean, modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                "You're offline • Changes saved locally",
+                "Offline • Saved locally",
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium

@@ -32,12 +32,14 @@ class GoalsViewModel @Inject constructor(
     fun addGoal(title: String, targetAmount: Double, deadline: Long? = null) {
         viewModelScope.launch {
             addGoalUseCase(Goal(title = title, targetAmount = targetAmount, deadline = deadline))
+            com.nazrul.nextrack.core.ui.components.ToastChannel.goal("Goal created • $title")
         }
     }
 
     fun contributeToGoal(goalId: Long, amount: Double, walletId: Long) {
         viewModelScope.launch {
             addGoalContributionUseCase(goalId, amount, walletId)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.goal("Contributed ৳$amount")
         }
     }
 }

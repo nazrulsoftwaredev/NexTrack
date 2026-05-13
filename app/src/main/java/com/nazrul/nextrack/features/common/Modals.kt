@@ -1,22 +1,12 @@
 package com.nazrul.nextrack.features.common
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -25,58 +15,36 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.nazrul.nextrack.core.domain.model.Due
-import com.nazrul.nextrack.core.domain.model.DueItem
-import com.nazrul.nextrack.core.domain.model.DueType
-import com.nazrul.nextrack.core.domain.model.NetworkEntity
-import com.nazrul.nextrack.core.domain.model.Transaction
-import com.nazrul.nextrack.core.domain.model.Wallet
-import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.domain.model.*
+import com.nazrul.nextrack.core.domain.model.Item
 import com.nazrul.nextrack.core.ui.components.AppBottomSheet
+import com.nazrul.nextrack.core.ui.components.PremiumSearchInput
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
 import com.nazrul.nextrack.core.ui.components.AppTextField
-import com.nazrul.nextrack.core.ui.theme.Error
-import com.nazrul.nextrack.core.ui.theme.Primary
-import com.nazrul.nextrack.core.ui.theme.Success
-import com.nazrul.nextrack.core.ui.theme.Surface
-import com.nazrul.nextrack.core.ui.theme.Warning
+import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -730,27 +698,47 @@ fun AddWalletModal(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddDueModal(
+fun AddReceivableModal(
     networkEntities: List<NetworkEntity>,
     onDismiss: () -> Unit,
-    onConfirm: (networkEntityId: Long, amount: Double, dueDate: Long, type: DueType, notes: String) -> Unit
+    onConfirm: (networkEntityId: Long, amount: Double, dueDate: Long, notes: String) -> Unit
 ) {
     AppBottomSheet(onDismissRequest = onDismiss) {
         AddDueContent(
-            networkEntities = networkEntities, onDismiss = onDismiss, onConfirm = onConfirm
+            title = "Who owes you?",
+            networkEntities = networkEntities,
+            onDismiss = onDismiss,
+            onConfirm = { id, amt, date, notes -> onConfirm(id, amt, date, notes) }
         )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddDueContent(
+fun AddPayableModal(
     networkEntities: List<NetworkEntity>,
     onDismiss: () -> Unit,
-    onConfirm: (networkEntityId: Long, amount: Double, dueDate: Long, type: DueType, notes: String) -> Unit
+    onConfirm: (networkEntityId: Long, amount: Double, dueDate: Long, notes: String) -> Unit
+) {
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        AddDueContent(
+            title = "Who do you owe?",
+            networkEntities = networkEntities,
+            onDismiss = onDismiss,
+            onConfirm = { id, amt, date, notes -> onConfirm(id, amt, date, notes) }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddDueContent(
+    title: String,
+    networkEntities: List<NetworkEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (networkEntityId: Long, amount: Double, dueDate: Long, notes: String) -> Unit
 ) {
     var step by remember { mutableIntStateOf(1) }
-    var selectedType by remember { mutableStateOf(DueType.Receivable) }
     var selectedEntity by remember { mutableStateOf<NetworkEntity?>(null) }
     var amount by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
@@ -785,61 +773,110 @@ fun AddDueContent(
         modifier = Modifier
             .fillMaxWidth()
             .padding(24.dp)
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .imePadding(),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Text(
-            text = when (step) {
-                1 -> if (selectedType == DueType.Receivable) "Who owes you?" else "Who do you owe?"
-                2 -> "How much?"
-                3 -> "What is this for?"
-                else -> if (selectedType == DueType.Receivable) "When will they pay?" else "When will you pay?"
-            },
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = when (step) {
+                    1 -> title
+                    2 -> "How much?"
+                    3 -> "What is this for?"
+                    else -> "When is the deadline?"
+                },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White.copy(alpha = 0.6f))
+            }
+        }
 
         when (step) {
             1 -> {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(
-                            DueType.Receivable to "Receivable", DueType.Payable to "Payable"
-                        ).forEach { (type, label) ->
-                            val isSelected = selectedType == type
-                            Surface(
-                                onClick = { selectedType = type },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) Primary.copy(alpha = 0.2f) else Color.White.copy(
-                                    alpha = 0.05f
-                                ),
-                                border = if (isSelected) BorderStroke(1.dp, Primary) else null,
-                                modifier = Modifier.weight(1f)
+                    var clientQuery by remember { mutableStateOf("") }
+                    var showClientSuggestions by remember { mutableStateOf(false) }
+                    val filteredEntities = remember(clientQuery, networkEntities) {
+                        if (clientQuery.isBlank()) networkEntities.take(5)
+                        else networkEntities.filter { it.name.contains(clientQuery, ignoreCase = true) }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Select Person",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White.copy(alpha = 0.6f)
+                        )
+
+                        if (selectedEntity == null) {
+                            PremiumSearchInput(
+                                value = clientQuery,
+                                onValueChange = { clientQuery = it; showClientSuggestions = true },
+                                placeholder = "Type to search...",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            AnimatedVisibility(
+                                visible = showClientSuggestions && filteredEntities.isNotEmpty(),
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically()
                             ) {
-                                Text(
-                                    text = label,
-                                    modifier = Modifier.padding(12.dp),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    color = if (isSelected) Primary else Color.White
-                                )
+                                SuggestionContainer {
+                                    LazyColumn {
+                                        items(filteredEntities) { entity ->
+                                            SuggestionRow(
+                                                title = entity.name,
+                                                subtitle = "Contact",
+                                                icon = Icons.Default.Person,
+                                                color = Primary,
+                                                onClick = {
+                                                    selectedEntity = entity
+                                                    showClientSuggestions = false
+                                                    clientQuery = ""
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Primary.copy(alpha = 0.1f),
+                                border = BorderStroke(1.dp, Primary.copy(alpha = 0.2f)),
+                                modifier = Modifier.fillMaxWidth().clickable { selectedEntity = null }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.Person, null, tint = Primary)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        selectedEntity!!.name,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(
+                                        Icons.Default.Close,
+                                        null,
+                                        tint = Color.White.copy(alpha = 0.5f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
-
-                    AppDropdown(
-                        label = "Select Person",
-                        options = networkEntities,
-                        selectedOption = selectedEntity,
-                        onOptionSelected = { selectedEntity = it },
-                        optionToString = { it.name },
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
             }
 
@@ -883,7 +920,7 @@ fun AddDueContent(
                         Icon(Icons.Default.CalendarToday, contentDescription = null, tint = Primary)
                         Column {
                             Text(
-                                text = if (selectedType == DueType.Receivable) "Expected Payment Date" else "Planned Payment Date",
+                                text = "Expected Date",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.6f)
                             )
@@ -919,7 +956,7 @@ fun AddDueContent(
                     else {
                         val amt = amount.toDoubleOrNull() ?: 0.0
                         selectedEntity?.let {
-                            onConfirm(it.id, amt, dueDate, selectedType, notes)
+                            onConfirm(it.id, amt, dueDate, notes)
                         }
                     }
                 }, modifier = Modifier.weight(1f), enabled = when (step) {
@@ -932,6 +969,438 @@ fun AddDueContent(
 
         Spacer(modifier = Modifier.height(24.dp))
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddDueItemModal(
+    items: List<Item> = emptyList(),
+    onDismiss: () -> Unit,
+    onConfirm: (items: List<DueItemSelection>, date: Long) -> Unit,
+    onCreateItem: (name: String, price: Double, category: String) -> Unit
+) {
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        AddDueItemContent(
+            items = items,
+            onDismiss = onDismiss,
+            onConfirm = onConfirm,
+            onCreateItem = onCreateItem
+        )
+    }
+}
+
+data class DueItemSelection(
+    val item: Item,
+    val quantity: Double
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddDueItemContent(
+    items: List<Item> = emptyList(),
+    onDismiss: () -> Unit,
+    onConfirm: (items: List<DueItemSelection>, date: Long) -> Unit,
+    onCreateItem: (name: String, price: Double, category: String) -> Unit
+) {
+    var selectedDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showCreateItemDialog by remember { mutableStateOf(false) }
+
+    // State for the items being added to the due
+    val selectedItems = remember { mutableStateListOf<DueItemSelection>() }
+    
+    // State for the current item being searched/added
+    var searchQuery by remember { mutableStateOf("") }
+    var currentItem by remember { mutableStateOf<Item?>(null) }
+    var currentQuantity by remember { mutableStateOf("1") }
+    var isSearchFocused by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+
+    val createdItems = remember { mutableStateListOf<Item>() }
+    val availableItems = (items + createdItems)
+        .distinctBy { item ->
+            item.name.trim().lowercase(Locale.getDefault()) to
+                item.price to
+                item.category.trim().lowercase(Locale.getDefault())
+        }
+        .sortedBy { it.name.lowercase(Locale.getDefault()) }
+
+    val filteredSuggestions = remember(searchQuery, availableItems) {
+        if (searchQuery.isBlank()) availableItems.take(5)
+        else availableItems.filter { 
+            it.name.contains(searchQuery, ignoreCase = true) || 
+            it.category.contains(searchQuery, ignoreCase = true) 
+        }.take(10)
+    }
+
+    val groupedSuggestions = remember(filteredSuggestions) {
+        filteredSuggestions.groupBy { it.category.ifBlank { "General" } }
+    }
+
+    val totalAmount = selectedItems.sumOf { it.item.price * it.quantity }
+    val dateFormat = remember { SimpleDateFormat("dd MMMM, yyyy", Locale.getDefault()) }
+
+    if (showCreateItemDialog) {
+        CreateItemDialog(
+            onDismiss = { showCreateItemDialog = false },
+            onSave = { name, price, category ->
+                val newItem = Item(
+                    id = System.nanoTime(),
+                    name = name.trim(),
+                    price = price,
+                    category = category.trim()
+                )
+                createdItems.add(newItem)
+                currentItem = newItem
+                searchQuery = newItem.name
+                onCreateItem(newItem.name, newItem.price, newItem.category)
+                showCreateItemDialog = false
+            }
+        )
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDate)
+        DatePickerDialog(onDismissRequest = { showDatePicker = false }, confirmButton = {
+            TextButton(onClick = {
+                datePickerState.selectedDateMillis?.let { selectedDate = it }
+                showDatePicker = false
+            }) { Text("OK") }
+        }, dismissButton = {
+            TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+        }) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Add Due Items",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White.copy(alpha = 0.6f))
+            }
+        }
+
+        // 1. Added Items List (Top)
+        if (selectedItems.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(20.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(20.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Added Items",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NexTheme.colors.primary,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        text = "${selectedItems.size} items",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.4f)
+                    )
+                }
+                
+                selectedItems.forEachIndexed { index, selection ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .background(Success400.copy(alpha = 0.1f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                selection.item.name.take(1).uppercase(),
+                                color = Success400,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = selection.item.name,
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${selection.quantity.toInt()} x ${selection.item.price.formatToBDT()}",
+                                color = Color.White.copy(alpha = 0.5f),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        Text(
+                            text = (selection.quantity * selection.item.price).formatToBDT(),
+                            color = Success400,
+                            fontWeight = FontWeight.Black,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        IconButton(
+                            onClick = { selectedItems.removeAt(index) },
+                            modifier = Modifier.size(32.dp).padding(start = 4.dp)
+                        ) {
+                            Icon(Icons.Default.RemoveCircleOutline, null, tint = Error400.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = Color.White.copy(alpha = 0.05f))
+                
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Total Amount", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelLarge)
+                    Text(totalAmount.formatToBDT(), color = Success400, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+        }
+
+        // 2. Add Another Item Section
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = "Add Another Item",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.6f),
+                modifier = Modifier.padding(start = 4.dp)
+            )
+
+            // Search Box
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    PremiumSearchInput(
+                        value = searchQuery,
+                        onValueChange = { 
+                            searchQuery = it
+                            if (currentItem?.name != it) currentItem = null
+                        },
+                        placeholder = "Type item name...",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isSearchFocused = it.isFocused },
+                        brandColor = Primary
+                    )
+
+                    AnimatedVisibility(
+                        visible = isSearchFocused && groupedSuggestions.isNotEmpty() && currentItem == null,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                        modifier = Modifier.zIndex(10f)
+                    ) {
+                        SuggestionContainer {
+                            LazyColumn {
+                                groupedSuggestions.forEach { (category, suggestions) ->
+                                    item {
+                                        Text(
+                                            category,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Primary,
+                                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    items(suggestions) { item ->
+                                        SuggestionRow(
+                                            title = item.name,
+                                            subtitle = item.price.formatToBDT(),
+                                            icon = Icons.Rounded.Category,
+                                            color = Color.White.copy(alpha = 0.7f),
+                                            onClick = {
+                                                currentItem = item
+                                                searchQuery = item.name
+                                                focusManager.clearFocus()
+                                            }
+                                        )
+                                    }
+                                }
+                                item {
+                                    TextButton(
+                                        onClick = { showCreateItemDialog = true },
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                                    ) {
+                                        Icon(Icons.Default.AddCircle, null, modifier = Modifier.size(18.dp), tint = Primary)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Create New Preset", color = Primary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Quantity and Add Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                AppTextField(
+                    value = currentQuantity,
+                    onValueChange = { if (it.isEmpty() || it.all { ch -> ch.isDigit() || ch == '.' }) currentQuantity = it },
+                    label = "Quantity",
+                    placeholder = "1",
+                    modifier = Modifier.weight(0.35f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+
+                AppButton(
+                    text = "Add to List",
+                    onClick = {
+                        currentItem?.let { item ->
+                            val qty = currentQuantity.toDoubleOrNull() ?: 1.0
+                            selectedItems.add(DueItemSelection(item, qty))
+                            // Reset input
+                            currentItem = null
+                            searchQuery = ""
+                            currentQuantity = "1"
+                        }
+                    },
+                    modifier = Modifier.weight(0.65f).height(56.dp),
+                    enabled = currentItem != null && currentQuantity.isNotEmpty(),
+                    containerColor = Primary.copy(alpha = 0.15f),
+                    contentColor = Primary
+                )
+            }
+        }
+
+        // 3. Date Selection
+        Surface(
+            onClick = { showDatePicker = true },
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White.copy(alpha = 0.04f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(Icons.Default.CalendarToday, contentDescription = null, tint = Primary)
+                Column {
+                    Text(
+                        text = "Expected Deadline",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.6f)
+                    )
+                    Text(
+                        text = dateFormat.format(Date(selectedDate)),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // 4. Final Action Button
+        AppButton(
+            text = "Save All Items",
+            onClick = {
+                if (selectedItems.isNotEmpty()) {
+                    onConfirm(selectedItems.toList(), selectedDate)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(60.dp),
+            enabled = selectedItems.isNotEmpty()
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateItemDialog(
+    onDismiss: () -> Unit,
+    onSave: (name: String, price: Double, category: String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    val canSave = name.isNotBlank() && price.toDoubleOrNull() != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Neutral850,
+        title = {
+            Text("Create New Item", color = Color.White, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = "Item name",
+                    placeholder = "Rice, Oil, Cigarettes...",
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                AppTextField(
+                    value = price,
+                    onValueChange = {
+                        if (it.isEmpty() || it.all { ch -> ch.isDigit() || ch == '.' }) price = it
+                    },
+                    label = "Unit price (৳)",
+                    placeholder = "0.00",
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+
+                AppTextField(
+                    value = category,
+                    onValueChange = { category = it },
+                    label = "Category (optional)",
+                    placeholder = "Groceries, Bills...",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { price.toDoubleOrNull()?.let { onSave(name.trim(), it, category.trim()) } },
+                enabled = canSave
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1066,6 +1535,219 @@ private fun QuickAmountButton(
                 color = Color.White,
                 fontWeight = FontWeight.Bold
             )
+        }
+    }
+}
+
+@Composable
+private fun SuggestionContainer(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .zIndex(10f),
+        shape = RoundedCornerShape(16.dp),
+        color = Neutral800,
+        tonalElevation = 8.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+    ) {
+        Box(modifier = Modifier.heightIn(max = 200.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SuggestionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.5f)
+            )
+        }
+        Icon(
+            Icons.Default.NorthWest,
+            null,
+            tint = Color.White.copy(alpha = 0.3f),
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddProjectExpenseModal(
+    wallets: List<Wallet>,
+    onDismiss: () -> Unit,
+    onConfirm: (amount: Double, category: String, walletId: Long, note: String) -> Unit
+) {
+    var amount by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Materials") }
+    var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
+    var note by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        delay(300)
+        focusRequester.requestFocus()
+    }
+
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text("Record Project Expense", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+
+            AppTextField(
+                value = amount,
+                onValueChange = { if (it.all { ch -> ch.isDigit() || ch == '.' }) amount = it },
+                label = "Amount (৳)",
+                placeholder = "0.00",
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+
+            AppTextField(
+                value = category,
+                onValueChange = { category = it },
+                label = "Expense Category",
+                placeholder = "Materials, Fuel, etc.",
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Paid From", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(wallets) { wallet ->
+                        WalletSmallCard(wallet = wallet, isSelected = selectedWallet?.id == wallet.id, onClick = { selectedWallet = wallet })
+                    }
+                }
+            }
+
+            AppTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = "Note (Optional)",
+                placeholder = "Add details...",
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            AppButton(
+                text = "Record Expense",
+                onClick = {
+                    val amt = amount.toDoubleOrNull() ?: 0.0
+                    selectedWallet?.let { onConfirm(amt, category, it.id, note) }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = amount.isNotEmpty() && selectedWallet != null
+            )
+            
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CloseProjectModal(
+    wallets: List<Wallet>,
+    onDismiss: () -> Unit,
+    onConfirm: (finalCost: Double, walletId: Long) -> Unit
+) {
+    var finalCost by remember { mutableStateOf("") }
+    var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
+
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text("Finish & Close Project", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Enter any final additional costs to complete the project tracking.", style = MaterialTheme.typography.bodyMedium, color = Neutral400)
+
+            AppTextField(
+                value = finalCost,
+                onValueChange = { if (it.all { ch -> ch.isDigit() || ch == '.' }) finalCost = it },
+                label = "Final Additional Cost (৳)",
+                placeholder = "0.00",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Pay Costs From", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(wallets) { wallet ->
+                        WalletSmallCard(wallet = wallet, isSelected = selectedWallet?.id == wallet.id, onClick = { selectedWallet = wallet })
+                    }
+                }
+            }
+
+            val total = finalCost.toDoubleOrNull() ?: 0.0
+            
+            Surface(
+                color = Error400.copy(alpha = 0.1f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Error400.copy(alpha = 0.2f))
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Final Payment", color = Color.White)
+                    Text(total.formatToBDT(), color = Error400, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            AppButton(
+                text = "Finish Project",
+                onClick = {
+                    val f = finalCost.toDoubleOrNull() ?: 0.0
+                    selectedWallet?.let { onConfirm(f, it.id) }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = selectedWallet != null
+            )
+            
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }

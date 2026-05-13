@@ -49,17 +49,8 @@ class AnalyticsViewModel @Inject constructor(
     private val _selectedTrendIndex = MutableStateFlow(-1)
 
     val uiState: StateFlow<AnalyticsUiState> = combine(
-        _selectedRange, _isBalanceVisible, _showExpenseTrend, _selectedTrendIndex
-    ) { range, visible, showExpense, trendIdx ->
-        arrayOf(range, visible, showExpense, trendIdx)
-    }.flatMapLatest { arr ->
-        val range = arr[0] as TimeRange
-        val isVisible = arr[1] as Boolean
-        val showExpense = arr[2] as Boolean
-        val trendIdx = arr[3] as Int
-        val (start, end) = getRangeTimestamps(range)
-
-        combine(
+        _selectedRange.flatMapLatest { range ->
+            val (start, end) = getRangeTimestamps(range)
             combine(
                 analyticsEngine.getFinancialStats(start, end),
                 analyticsEngine.getIncomeTrend(start, end),
@@ -68,25 +59,29 @@ class AnalyticsViewModel @Inject constructor(
                 analyticsEngine.getTopClients()
             ) { stats, trend, trendData, categories, clients ->
                 AnalyticsData(stats, trend, trendData, categories, clients)
-            },
-            walletRepository.getAllWallets()
-        ) { data, wallets ->
-            AnalyticsUiState(
-                selectedRange = range,
-                financialStats = data.stats,
-                incomeTrends = data.trend,
-                trendData = data.trendData,
-                categoryDistribution = data.categories,
-                topClients = data.clients,
-                wallets = wallets,
-                isBalanceVisible = isVisible,
-                showExpenseTrend = showExpense,
-                selectedTrendIndex = trendIdx,
-                isLoading = false
-            )
-        }.onStart {
-            emit(AnalyticsUiState(isLoading = true, selectedRange = range, isBalanceVisible = isVisible))
-        }
+            }.combine(walletRepository.getAllWallets()) { data, wallets ->
+                data to wallets
+            }
+        },
+        _selectedRange,
+        _isBalanceVisible,
+        _showExpenseTrend,
+        _selectedTrendIndex
+    ) { dataWithWallets, range, isVisible, showExpense, trendIdx ->
+        val (data, wallets) = dataWithWallets
+        AnalyticsUiState(
+            selectedRange = range,
+            financialStats = data.stats,
+            incomeTrends = data.trend,
+            trendData = data.trendData,
+            categoryDistribution = data.categories,
+            topClients = data.clients,
+            wallets = wallets,
+            isBalanceVisible = isVisible,
+            showExpenseTrend = showExpense,
+            selectedTrendIndex = trendIdx,
+            isLoading = false
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

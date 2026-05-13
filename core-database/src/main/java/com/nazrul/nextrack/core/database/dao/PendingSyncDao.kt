@@ -18,6 +18,9 @@ interface PendingSyncDao {
     @Delete
     suspend fun delete(action: PendingSyncActionEntity)
 
+    @Query("DELETE FROM pending_sync_actions WHERE collection = :collection AND documentId = :documentId")
+    suspend fun deleteByCollectionAndDocId(collection: String, documentId: String)
+
     @Query("DELETE FROM pending_sync_actions")
     suspend fun clearAll()
 }

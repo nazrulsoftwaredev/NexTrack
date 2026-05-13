@@ -3,7 +3,8 @@ package com.nazrul.nextrack.features.wallet.data
 data class WalletFilter(
     val query: String = "",
     val categories: Set<String> = emptySet(),
-    val dateRange: DateRange? = null,
+    val startDate: Long? = null,
+    val endDate: Long? = null,
     val transactionTypes: Set<String> = emptySet(),
     val walletIds: Set<Long> = emptySet(),
     val minAmount: Double? = null,
@@ -25,9 +26,3 @@ enum class TransactionViewType {
     EXPENSE,
     TRANSFER
 }
-
-data class DateRange(
-    val start: Long,
-    val end: Long,
-    val label: String
-)
