@@ -420,7 +420,15 @@ fun ModernAgendaCard(
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(NexTheme.colors.success.copy(alpha = 0.5f))
+                                .background(NexTheme.colors.success.copy(alpha = 0.8f))
+                        )
+                    } else if (workLog.status == "In Progress") {
+                        Spacer(modifier = Modifier.width(NexTheme.spacing.xs))
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(NexTheme.colors.primary.copy(alpha = 0.8f))
                         )
                     }
                 }
@@ -620,14 +628,19 @@ fun MonthGridView(
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        repeat(minOf(logs.size, 3)) {
+                                        logs.take(3).forEach { log ->
+                                            val dotColor = when (log.status) {
+                                                "Completed" -> NexTheme.colors.success
+                                                "In Progress" -> primaryColor
+                                                else -> Color(0xFFFFA500)
+                                            }
                                             Box(
                                                 modifier = Modifier
                                                     .size(4.dp)
                                                     .clip(CircleShape)
                                                     .background(
                                                         if (isSelected) Color.White.copy(0.8f)
-                                                        else primaryColor.copy(0.8f)
+                                                        else dotColor.copy(0.8f)
                                                     )
                                             )
                                         }

@@ -55,14 +55,13 @@ class WorkflowRepositoryImpl @Inject constructor(
 
     override suspend fun insertWorkLogSteps(steps: List<WorkLogStep>) {
         workLogStepDao.insertSteps(steps.map { it.toEntity() })
-        // Sync each step (or bulk sync if supported, but here individually for simplicity)
-        steps.forEach { step ->
-             syncTrigger.onDataChanged("work_log_steps", "${step.workLogId}_${step.order}", mapOf(
-                 "workLogId" to step.workLogId,
-                 "title" to step.title,
-                 "order" to step.order,
-                 "isCompleted" to step.isCompleted
-             ))
+        // Batch sync all steps as a single document
+        if (steps.isNotEmpty()) {
+            val workLogId = steps.first().workLogId
+            syncTrigger.onDataChanged("work_log_steps", "${workLogId}_batch", mapOf(
+                "workLogId" to workLogId,
+                "steps" to steps.map { mapOf("title" to it.title, "order" to it.order, "isCompleted" to it.isCompleted) }
+            ))
         }
     }
 
@@ -75,6 +74,22 @@ class WorkflowRepositoryImpl @Inject constructor(
             "isCompleted" to step.isCompleted,
             "completedAt" to step.completedAt
         ))
+    }
+
+    override suspend fun insertWorkLogStep(step: WorkLogStep): Long {
+        val id = workLogStepDao.insertStep(step.toEntity())
+        syncTrigger.onDataChanged("work_log_steps", "${step.workLogId}_${step.order}", mapOf(
+            "workLogId" to step.workLogId,
+            "title" to step.title,
+            "order" to step.order,
+            "isCompleted" to step.isCompleted
+        ))
+        return id
+    }
+
+    override suspend fun deleteWorkLogStep(step: WorkLogStep) {
+        workLogStepDao.deleteStep(step.toEntity())
+        syncTrigger.onDataDeleted("work_log_steps", "${step.workLogId}_${step.order}")
     }
 
     override suspend fun deleteStepsForWorkLog(workLogId: Long) {

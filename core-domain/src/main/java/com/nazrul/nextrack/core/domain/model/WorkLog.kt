@@ -16,8 +16,14 @@ data class WorkLog(
     val workerCost: Double = 0.0,
     val equipmentCost: Double = 0.0,
     val transportCost: Double = 0.0,
+    val paidAmount: Double = 0.0,
     val status: String,
     val priority: String = "Medium",
     val progress: Int = 0,
     val notes: String = ""
-)
+) {
+    val remainingPayment: Double get() = income - paidAmount
+    val paymentProgress: Float get() = if (income > 0) (paidAmount / income).toFloat().coerceIn(0f, 1f) else 0f
+    val netProfit: Double get() = paidAmount - expense
+    val isFullyPaid: Boolean get() = income > 0 && paidAmount >= income
+}

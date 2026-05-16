@@ -47,6 +47,17 @@ interface WorkLogDao {
     @Update
     suspend fun updateWorkLog(workLog: WorkLogEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertWorkLogIgnore(workLog: WorkLogEntity): Long
+
+    @Transaction
+    suspend fun upsertWorkLog(workLog: WorkLogEntity) {
+        val id = insertWorkLogIgnore(workLog)
+        if (id == -1L) {
+            updateWorkLog(workLog)
+        }
+    }
+
     @Delete
     suspend fun deleteWorkLog(workLog: WorkLogEntity)
 }

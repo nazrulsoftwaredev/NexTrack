@@ -19,7 +19,8 @@ import javax.inject.Singleton
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
-    private val localDataCleaner: LocalDataCleaner
+    private val localDataCleaner: LocalDataCleaner,
+    private val firestoreSyncRepository: com.nazrul.nextrack.core.domain.repository.FirestoreSyncRepository
 ) : AuthRepository {
 
     override val authState: Flow<AuthState> = callbackFlow {
@@ -69,11 +70,37 @@ class AuthRepositoryImpl @Inject constructor(
         Result.success(Unit)
     } catch (e: Exception) { Result.failure(e) }
 
-    override suspend fun deleteAccount(): Result<Unit> = try {
-        withContext(NonCancellable) { localDataCleaner.clearAll() }
-        firebaseAuth.currentUser?.delete()?.await()
-        Result.success(Unit)
-    } catch (e: Exception) { Result.failure(e) }
+    override suspend fun deleteAccount(): Result<Unit> {
+        return try {
+            // 1. Delete all Firestore data while still authenticated
+            // Optimized to be faster in FirestoreSyncRepositoryImpl
+            val firestoreResult = firestoreSyncRepository.deleteAllUserData()
+            if (firestoreResult.isFailure) {
+                return Result.failure(
+                    firestoreResult.exceptionOrNull() ?: Exception("Failed to delete cloud data")
+                )
+            }
+
+            // 2. Delete Firebase Auth account
+            // This may throw FirebaseAuthRecentLoginRequiredException if the user has not logged in recently
+            firebaseAuth.currentUser?.delete()?.await()
+
+            // 3. Clear local database and stop workers (only if Auth deletion succeeded)
+            withContext(NonCancellable) {
+                localDataCleaner.clearAll()
+            }
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Timber.e(e, "Account deletion failed")
+            val message = when (e) {
+                is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException ->
+                    "Sensitive operations require recent login. Please sign out and sign in again before deleting your account."
+                else -> e.message ?: "Unknown error occurred"
+            }
+            Result.failure(Exception(message))
+        }
+    }
 
     private fun com.google.firebase.auth.FirebaseUser.toDomainUser() = User(
         uid = uid,

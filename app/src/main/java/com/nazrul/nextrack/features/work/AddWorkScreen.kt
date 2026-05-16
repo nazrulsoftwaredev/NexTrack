@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,9 +30,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
@@ -76,7 +79,6 @@ fun AddWorkScreen(
     var showClientSuggestions by remember { mutableStateOf(false) }
     var showCategorySuggestions by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
-    val titleFocus = remember { FocusRequester() }
 
     val dateFormat = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
 
@@ -123,10 +125,12 @@ fun AddWorkScreen(
                 Button(
                     onClick = {
                         selectedClient?.let { client ->
+                            val finalCategory = if (selectedCategory.isNotEmpty()) selectedCategory 
+                                              else categoryQuery.trim().ifEmpty { "Other" }
                             viewModel.saveWork(
                                 networkEntityId = client.id, title = title,
-                                category = selectedCategory.ifEmpty { "Other" }, description = "",
-                                status = "Scheduled", location = location, priority = priority,
+                                category = finalCategory, description = "",
+                                status = "Pending", location = "", priority = "Medium",
                                 income = budget.toDoubleOrNull() ?: 0.0, advancePaid = advance.toDoubleOrNull() ?: 0.0,
                                 workerCost = 0.0, equipmentCost = 0.0, transportCost = 0.0, progress = 0, notes = ""
                             )
@@ -178,11 +182,11 @@ fun AddWorkScreen(
             // Category
             SmartCategoryField(categoryQuery, selectedCategory, filteredCategories, showCategorySuggestions,
                 onValueChange = { categoryQuery = it; showCategorySuggestions = true },
-                onSelectCategory = { selectedCategory = it; categoryQuery = ""; showCategorySuggestions = false; titleFocus.requestFocus() },
+                onSelectCategory = { selectedCategory = it; categoryQuery = ""; showCategorySuggestions = false },
                 onRemoveCategory = { selectedCategory = "" })
 
             // Title
-            PremiumField(value = title, onValueChange = { title = it }, placeholder = "Project title", icon = Icons.Default.Work, modifier = Modifier.focusRequester(titleFocus))
+            PremiumField(value = title, onValueChange = { title = it }, placeholder = "Project title", icon = Icons.Default.Work)
 
             // Priority
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,8 +211,8 @@ fun AddWorkScreen(
 
             // Financial
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                PremiumField(value = budget, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) budget = it }, placeholder = "Budget", icon = Icons.Default.AttachMoney, modifier = Modifier.weight(1f))
-                PremiumField(value = advance, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) advance = it }, placeholder = "Advance", icon = Icons.Default.Payments, modifier = Modifier.weight(1f))
+                PremiumField(value = budget, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) budget = it }, placeholder = "Budget", icon = Icons.Default.AttachMoney, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                PremiumField(value = advance, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) advance = it }, placeholder = "Advance", icon = Icons.Default.Payments, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
             }
 
             RemainingBalanceCard(remaining)
@@ -246,34 +250,84 @@ private fun SmartCategoryField(value: String, selectedCategory: String, suggesti
 @Composable
 private fun SmartInlineField(value: String, placeholder: String, icon: ImageVector, chipText: String?, chipColor: Color, onValueChange: (String) -> Unit, onRemoveChip: (() -> Unit)?) {
     val colors = NexTheme.colors
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.surface.copy(alpha = 0.75f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))) {
+    val focusRequester = remember { FocusRequester() }
+    
+    Surface(
+        shape = RoundedCornerShape(24.dp), 
+        color = colors.surface.copy(alpha = 0.75f), 
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
+        onClick = { focusRequester.requestFocus() }
+    ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = colors.textMuted)
             Spacer(Modifier.width(10.dp))
-            BasicTextField(value = value, onValueChange = onValueChange, singleLine = true, textStyle = TextStyle(color = colors.textPrimary), modifier = Modifier.weight(1f), decorationBox = { inner ->
-                Box {
-                    if (value.isEmpty()) {
-                        if (!chipText.isNullOrEmpty()) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(chipText, color = colors.textPrimary, style = MaterialTheme.typography.bodyLarge)
-                                if (onRemoveChip != null) Icon(Icons.Default.Close, "Remove", Modifier.size(18.dp).clickable { onRemoveChip() }, tint = chipColor)
-                            }
-                        } else Text(placeholder, color = colors.textMuted)
+            Box(Modifier.weight(1f)) {
+                if (value.isEmpty() && !chipText.isNullOrEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(chipText, color = colors.textPrimary, style = MaterialTheme.typography.bodyLarge)
+                        if (onRemoveChip != null) Icon(Icons.Default.Close, "Remove", Modifier.size(18.dp).clickable { onRemoveChip() }, tint = chipColor)
                     }
-                    inner()
+                } else {
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = true,
+                        textStyle = TextStyle(color = colors.textPrimary, fontSize = MaterialTheme.typography.bodyLarge.fontSize),
+                        cursorBrush = SolidColor(colors.primary),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                        decorationBox = { inner ->
+                            Box {
+                                if (value.isEmpty()) {
+                                    Text(placeholder, color = colors.textMuted, style = MaterialTheme.typography.bodyLarge)
+                                }
+                                inner()
+                            }
+                        }
+                    )
                 }
-            })
+            }
         }
     }
 }
 
 @Composable
-private fun PremiumField(value: String, onValueChange: (String) -> Unit, placeholder: String, icon: ImageVector, modifier: Modifier = Modifier) {
+private fun PremiumField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
     val colors = NexTheme.colors
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surface.copy(alpha = 0.75f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))) {
+    val focusRequester = remember { FocusRequester() }
+    Surface(
+        modifier = modifier.fillMaxWidth(), 
+        shape = RoundedCornerShape(24.dp), 
+        color = colors.surface.copy(alpha = 0.75f), 
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
+        onClick = { focusRequester.requestFocus() }
+    ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = colors.textMuted); Spacer(Modifier.width(12.dp))
-            BasicTextField(value = value, onValueChange = onValueChange, singleLine = true, textStyle = TextStyle(color = colors.textPrimary), modifier = Modifier.fillMaxWidth(), decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, color = colors.textMuted); inner() } })
+            Icon(icon, null, tint = colors.textMuted)
+            Spacer(Modifier.width(12.dp))
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(color = colors.textPrimary, fontSize = MaterialTheme.typography.bodyLarge.fontSize),
+                cursorBrush = SolidColor(colors.primary),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                decorationBox = { inner ->
+                    Box {
+                        if (value.isEmpty()) {
+                            Text(placeholder, color = colors.textMuted, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        inner()
+                    }
+                }
+            )
         }
     }
 }

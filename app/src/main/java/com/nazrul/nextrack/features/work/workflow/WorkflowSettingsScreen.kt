@@ -39,6 +39,7 @@ fun WorkflowSettingsScreen(
     var editingTemplate by remember { mutableStateOf<WorkflowTemplate?>(null) }
     var templateToDelete by remember { mutableStateOf<WorkflowTemplate?>(null) }
     var longPressedTemplate by remember { mutableStateOf<WorkflowTemplate?>(null) }
+    var viewingTemplate by remember { mutableStateOf<WorkflowTemplate?>(null) }
 
     Scaffold(
         containerColor = NexTheme.colors.background,
@@ -72,6 +73,7 @@ fun WorkflowSettingsScreen(
                 items(templates, key = { it.id }) { template ->
                     WorkflowCard(
                         template = template,
+                        onClick = { viewingTemplate = template },
                         onLongPress = { longPressedTemplate = template }
                     )
                 }
@@ -124,11 +126,15 @@ fun WorkflowSettingsScreen(
             onDismiss = { longPressedTemplate = null }
         )
     }
+
+    viewingTemplate?.let { template ->
+        WorkflowDetailSheet(template = template, onDismiss = { viewingTemplate = null })
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun WorkflowCard(template: WorkflowTemplate, onLongPress: () -> Unit) {
+private fun WorkflowCard(template: WorkflowTemplate, onClick: () -> Unit, onLongPress: () -> Unit) {
     val haptic = rememberHaptic()
     Surface(
         shape = RoundedCornerShape(NexTheme.radius.lg),
@@ -136,7 +142,7 @@ private fun WorkflowCard(template: WorkflowTemplate, onLongPress: () -> Unit) {
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)),
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = {}, onLongClick = { haptic.heavy(); onLongPress() })
+            .combinedClickable(onClick = onClick, onLongClick = { haptic.heavy(); onLongPress() })
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -223,5 +229,47 @@ private fun EmptyWorkflowsState(onAdd: () -> Unit) {
         Text("Create templates to track project milestones", style = MaterialTheme.typography.bodySmall, color = Neutral500)
         Spacer(Modifier.height(24.dp))
         AppButton(text = "Create Workflow", onClick = onAdd)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WorkflowDetailSheet(template: WorkflowTemplate, onDismiss: () -> Unit) {
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text(template.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Neutral100)
+                    Text(template.category, style = MaterialTheme.typography.labelMedium, color = NexTheme.colors.primary)
+                }
+                Surface(color = NexTheme.colors.primary.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp)) {
+                    Text("${template.steps.size} steps", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = NexTheme.colors.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+
+            template.steps.sortedBy { it.order }.forEachIndexed { index, step ->
+                Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
+                    Surface(color = NexTheme.colors.primary.copy(alpha = 0.12f), shape = CircleShape, modifier = Modifier.size(28.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(step.title, style = MaterialTheme.typography.bodyLarge, color = Neutral100, fontWeight = FontWeight.Medium)
+                        if (step.description.isNotBlank()) {
+                            Text(step.description, style = MaterialTheme.typography.bodySmall, color = Neutral500)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }

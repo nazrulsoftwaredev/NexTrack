@@ -198,7 +198,7 @@ fun NexTrackAppShell(
                         AppTopBar(title = "Calendar", subtitle = "Schedule view", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
                         CalendarScreen(
                             onAddWorkLog = { date -> navController.navigate(Screen.AddWork.createRoute(date)) },
-                            onOpenLog = { /* navigate to details if implemented */ }
+                            onOpenLog = { id -> navController.navigate(Screen.ProjectDetails.createRoute(id)) }
                         )
                     }
                 }
@@ -245,7 +245,17 @@ fun NexTrackAppShell(
                     popEnterTransition = { Animations.slideInFromLeft },
                     popExitTransition = { Animations.slideOutToRight }
                 ) {
-                    ProjectDetailsScreen(onBack = { navController.popBackStack() })
+                    ProjectDetailsScreen(onBack = { navController.popBackStack() }, onNavigateToEdit = { id -> navController.navigate(Screen.EditProject.createRoute(id)) })
+                }
+                composable(
+                    Screen.EditProject.route,
+                    arguments = listOf(navArgument("projectId") { type = NavType.LongType }),
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
+                ) {
+                    com.nazrul.nextrack.features.work.details.EditProjectScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Screen.Goals.route) {
                     Column(Modifier.fillMaxSize()) {

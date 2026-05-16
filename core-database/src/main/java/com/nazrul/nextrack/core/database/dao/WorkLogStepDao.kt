@@ -12,8 +12,14 @@ interface WorkLogStepDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSteps(steps: List<WorkLogStepEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStep(step: WorkLogStepEntity): Long
+
     @Update
     suspend fun updateStep(step: WorkLogStepEntity)
+
+    @Delete
+    suspend fun deleteStep(step: WorkLogStepEntity)
 
     @Query("DELETE FROM work_log_steps WHERE workLogId = :workLogId")
     suspend fun deleteStepsForWorkLog(workLogId: Long)

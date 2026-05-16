@@ -14,6 +14,7 @@ interface FirestoreSyncRepository {
     suspend fun backupToFirestore(): Result<Unit>
     suspend fun restoreFromFirestore(): Result<Unit>
     suspend fun initialSync(): Result<Unit>
+    suspend fun deleteAllUserData(): Result<Unit>
     fun startRealtimeSync()
     fun stopRealtimeSync()
 }

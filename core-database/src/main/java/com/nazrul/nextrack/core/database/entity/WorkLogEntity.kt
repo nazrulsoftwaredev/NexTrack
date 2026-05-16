@@ -28,6 +28,7 @@ data class WorkLogEntity(
     val workerCost: Double = 0.0,
     val equipmentCost: Double = 0.0,
     val transportCost: Double = 0.0,
+    val paidAmount: Double = 0.0,
     val status: String,
     val priority: String = "Medium",
     val progress: Int = 0,

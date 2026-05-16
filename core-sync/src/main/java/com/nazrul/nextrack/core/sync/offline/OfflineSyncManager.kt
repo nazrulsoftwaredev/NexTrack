@@ -65,22 +65,19 @@ class OfflineSyncManager @Inject constructor(
         )
         pendingSyncDao.insert(entity)
         Timber.d("SyncQueue: Queued $collection/$documentId")
-        // Then try to push immediately if online
-        if (connectivityObserver.getCurrentStatus()) {
-            try {
-                val docRef = firestore.collection("users").document(uid)
-                    .collection(collection).document(documentId)
-                docRef.set(cleanData).await()
-                // Wait for server confirmation to ensure data actually reaches Firestore
-                firestore.waitForPendingWrites().await()
-                // Success - remove from queue
-                pendingSyncDao.deleteByCollectionAndDocId(collection, documentId)
-                Timber.d("SyncQueue: Pushed $collection/$documentId to server")
-            } catch (e: Exception) {
-                Timber.e(e, "SyncQueue: Push failed for $collection/$documentId")
+        // Push in background - don't block the caller
+        scope.launch {
+            if (connectivityObserver.getCurrentStatus()) {
+                try {
+                    val docRef = firestore.collection("users").document(uid)
+                        .collection(collection).document(documentId)
+                    docRef.set(cleanData).await()
+                    pendingSyncDao.deleteByCollectionAndDocId(collection, documentId)
+                    Timber.d("SyncQueue: Pushed $collection/$documentId to server")
+                } catch (e: Exception) {
+                    Timber.e(e, "SyncQueue: Push failed for $collection/$documentId")
+                }
             }
-        } else {
-            Timber.d("SyncQueue: Offline, $collection/$documentId will push later")
         }
     }
 

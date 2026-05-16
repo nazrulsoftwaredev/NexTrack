@@ -87,11 +87,16 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Error500),
-            border = ButtonDefaults.outlinedButtonBorder(true).copy(brush = androidx.compose.ui.graphics.SolidColor(Error500))
+            border = ButtonDefaults.outlinedButtonBorder(true).copy(brush = androidx.compose.ui.graphics.SolidColor(Error500)),
+            enabled = !uiState.isDeleting && !uiState.isSaving
         ) {
-            Icon(Icons.Default.DeleteForever, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Delete Account", fontWeight = FontWeight.SemiBold)
+            if (uiState.isDeleting) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = Error500, strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Default.DeleteForever, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Delete Account", fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 

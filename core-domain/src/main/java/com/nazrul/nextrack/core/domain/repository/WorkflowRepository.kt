@@ -15,6 +15,8 @@ interface WorkflowRepository {
     // Project Steps
     fun getStepsForWorkLog(workLogId: Long): Flow<List<WorkLogStep>>
     suspend fun insertWorkLogSteps(steps: List<WorkLogStep>)
+    suspend fun insertWorkLogStep(step: WorkLogStep): Long
     suspend fun updateWorkLogStep(step: WorkLogStep)
+    suspend fun deleteWorkLogStep(step: WorkLogStep)
     suspend fun deleteStepsForWorkLog(workLogId: Long)
 }

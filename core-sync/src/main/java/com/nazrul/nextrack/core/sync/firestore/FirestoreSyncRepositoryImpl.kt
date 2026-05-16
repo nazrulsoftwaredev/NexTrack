@@ -11,6 +11,9 @@ import com.nazrul.nextrack.core.domain.repository.SyncStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -154,9 +157,9 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             scope.launch {
                 snapshot.documents.forEach { doc ->
                     val entity = doc.toWorkLogEntity()
-                    try { database.workLogDao().insertWorkLog(entity) }
+                    try { database.workLogDao().upsertWorkLog(entity) }
                     catch (_: Exception) {
-                        pendingInserts.add(PendingInsert(action = { database.workLogDao().insertWorkLog(entity) }))
+                        pendingInserts.add(PendingInsert(action = { database.workLogDao().upsertWorkLog(entity) }))
                     }
                 }
                 if (pendingInserts.isNotEmpty()) schedulePendingRetry()
@@ -330,6 +333,38 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun deleteAllUserData(): Result<Unit> {
+        val uid = firebaseAuth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("Not authenticated"))
+        return try {
+            val userDoc = firestore.collection(FirestoreConstants.USERS_COLLECTION).document(uid)
+            val collections = listOf(
+                FirestoreConstants.WALLETS, FirestoreConstants.TRANSACTIONS,
+                FirestoreConstants.NETWORK_ENTITIES, FirestoreConstants.WORK_LOGS,
+                FirestoreConstants.DUES, FirestoreConstants.DUE_ITEMS,
+                FirestoreConstants.DUE_PAYMENTS, FirestoreConstants.TIMELINE,
+                FirestoreConstants.GOALS, FirestoreConstants.ITEMS,
+                FirestoreConstants.NOTIFICATIONS, FirestoreConstants.ANALYTICS,
+                FirestoreConstants.METADATA
+            )
+
+            coroutineScope {
+                collections.map { col ->
+                    async {
+                        deleteCollection(userDoc.collection(col))
+                    }
+                }.awaitAll()
+            }
+
+            userDoc.delete().await()
+            Timber.d("All Firestore user data deleted for $uid")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to delete Firestore user data")
+            Result.failure(e)
+        }
+    }
+
     private suspend fun downloadAllInOrder() {
         safeDownload("wallets") { downloadWallets() }
         safeDownload("network_entities") { downloadNetworkEntities() }
@@ -495,7 +530,7 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.WORK_LOGS).get().await()
         Timber.d("Firestore work_logs: ${docs.size()} documents")
         docs.forEach { doc ->
-            try { database.workLogDao().insertWorkLog(doc.toWorkLogEntity()) }
+            try { database.workLogDao().upsertWorkLog(doc.toWorkLogEntity()) }
             catch (e: Exception) { Timber.w(e, "Failed to insert work log ${doc.id}") }
         }
     }
@@ -577,7 +612,13 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
 
     private suspend fun deleteCollection(col: com.google.firebase.firestore.CollectionReference) {
         val docs = col.get().await()
-        docs.forEach { it.reference.delete().await() }
+        if (docs.isEmpty) return
+        
+        docs.documents.chunked(500).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
     }
 
     private suspend fun updateSyncMetadata(uid: String) {

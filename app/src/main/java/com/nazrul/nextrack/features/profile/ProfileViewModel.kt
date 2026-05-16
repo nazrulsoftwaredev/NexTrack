@@ -15,7 +15,8 @@ data class ProfileUiState(
     val displayName: String = "",
     val email: String = "",
     val photoUrl: String? = null,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    val isDeleting: Boolean = false
 )
 
 @HiltViewModel
@@ -52,11 +53,16 @@ class ProfileViewModel @Inject constructor(
 
     fun deleteAccount(onDeleted: () -> Unit) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isSaving = true)
+            _uiState.value = _uiState.value.copy(isDeleting = true)
             authRepository.deleteAccount()
-                .onSuccess { ToastChannel.delete("Account deleted"); onDeleted() }
-                .onFailure { ToastChannel.error("Failed: ${it.message}") }
-            _uiState.value = _uiState.value.copy(isSaving = false)
+                .onSuccess {
+                    ToastChannel.delete("Account deleted")
+                    onDeleted()
+                }
+                .onFailure {
+                    ToastChannel.error(it.message ?: "Failed to delete account")
+                }
+            _uiState.value = _uiState.value.copy(isDeleting = false)
         }
     }
 }

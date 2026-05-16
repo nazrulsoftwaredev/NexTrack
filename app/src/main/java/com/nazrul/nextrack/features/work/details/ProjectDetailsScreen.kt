@@ -1,8 +1,10 @@
 package com.nazrul.nextrack.features.work.details
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,12 +25,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.model.WorkLogStep
+import com.nazrul.nextrack.core.domain.model.Due
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.AddProjectExpenseModal
@@ -37,10 +40,20 @@ import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.text.SimpleDateFormat
 import java.util.*
 
+private fun statusColor(status: String): Color = when (status) {
+    "Pending" -> Color(0xFFFFA500)
+    "Confirmed" -> Color(0xFF4ECDC4)
+    "In Progress" -> Color(0xFF6C9FFF)
+    "Completed" -> Color(0xFF4CAF50)
+    "Cancelled" -> Color(0xFFE53935)
+    else -> Color(0xFF9E9E9E)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectDetailsScreen(
     onBack: () -> Unit,
+    onNavigateToEdit: ((Long) -> Unit)? = null,
     viewModel: ProjectDetailsViewModel = hiltViewModel()
 ) {
     val project by viewModel.project.collectAsState()
@@ -48,66 +61,50 @@ fun ProjectDetailsScreen(
     val steps by viewModel.steps.collectAsState()
     val transactions by viewModel.projectTransactions.collectAsState()
     val wallets by viewModel.wallets.collectAsState()
+    val projectDues by viewModel.projectDues.collectAsState()
 
-    var showDeleteDialog by remember { mutableStateOf(false) }
     var showExpenseModal by remember { mutableStateOf(false) }
     var showCloseModal by remember { mutableStateOf(false) }
+    var showPaymentModal by remember { mutableStateOf(false) }
+    var showAddStepDialog by remember { mutableStateOf(false) }
+    var editingStep by remember { mutableStateOf<WorkLogStep?>(null) }
+    var deletingStep by remember { mutableStateOf<WorkLogStep?>(null) }
+    var showEditSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { viewModel.showFinishModal.collect { showCloseModal = true } }
 
     val colors = NexTheme.colors
 
     Scaffold(
-        containerColor = NexTheme.colors.background,
+        containerColor = colors.background,
         topBar = {
             AppTopBar(
                 title = "Project Tracker",
                 subtitle = project?.category ?: "Details",
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200)
-                    }
-                },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200) } },
                 actions = {
-                    IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(Icons.Default.Delete, null, tint = Error400)
-                    }
+                    IconButton(onClick = { if (onNavigateToEdit != null) project?.let { onNavigateToEdit(it.id) } else showEditSheet = true }) { Icon(Icons.Default.Edit, null, tint = Neutral300) }
+                    IconButton(onClick = { showEditSheet = true }) { Icon(Icons.Default.MoreVert, null, tint = Neutral300) }
                 }
             )
         },
         bottomBar = {
             project?.let { p ->
-                if (p.status != "Completed") {
-                    Surface(
-                        color = colors.surface.copy(alpha = 0.95f),
-                        tonalElevation = 8.dp,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                                .navigationBarsPadding(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { showExpenseModal = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Primary400.copy(alpha = 0.3f))
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Add Expense", color = Primary400)
+                if (p.status != "Completed" && p.status != "Cancelled") {
+                    Surface(color = colors.surface.copy(alpha = 0.95f), tonalElevation = 8.dp, border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!p.isFullyPaid) {
+                                OutlinedButton(onClick = { showPaymentModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Success400.copy(alpha = 0.3f))) {
+                                    Icon(Icons.Default.Payments, null, modifier = Modifier.size(16.dp), tint = Success400); Spacer(Modifier.width(4.dp)); Text("Payment", color = Success400, style = MaterialTheme.typography.labelMedium)
+                                }
                             }
-
-                            Button(
-                                onClick = { showCloseModal = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Success400)
-                            ) {
-                                Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(18.dp), tint = Color.Black)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Finish Project", fontWeight = FontWeight.Bold, color = Color.Black)
+                            OutlinedButton(onClick = { showExpenseModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Primary400.copy(alpha = 0.3f))) {
+                                Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, modifier = Modifier.size(16.dp), tint = Primary400); Spacer(Modifier.width(4.dp)); Text("Expense", color = Primary400, style = MaterialTheme.typography.labelMedium)
+                            }
+                            if (p.progress >= 100 || steps.isEmpty()) {
+                                Button(onClick = { showCloseModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Success400)) {
+                                    Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp), tint = Color.Black); Spacer(Modifier.width(4.dp)); Text("Finish", fontWeight = FontWeight.Bold, color = Color.Black, style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }
@@ -117,54 +114,45 @@ fun ProjectDetailsScreen(
     ) { padding ->
         project?.let { p ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                // Glow Background
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(NexTheme.colors.primary.copy(alpha = 0.1f), Color.Transparent)
-                            )
-                        )
-                )
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    item { ProjectHeaderCard(p) }
+                    item { ClientCard(client) }
+                    item { FinancialCard(p, transactions) }
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
-                ) {
-                    // 1. Progress Header
-                    item {
-                        ProjectHeaderCard(p)
-                    }
-
-                    // 2. Client Info
-                    item {
-                        ClientCard(client)
-                    }
-
-                    // 3. Financial Summary
-                    item {
-                        FinancialCard(p, transactions)
-                    }
-
-                    // 4. Workflow Stepper
-                    if (steps.isNotEmpty()) {
-                        item {
-                            Text("Project Milestones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100)
-                        }
-                        items(steps, key = { it.id }) { step ->
-                            val isLast = step == steps.last()
-                            WorkflowStepItem(
-                                step = step,
-                                isLast = isLast,
-                                onToggle = { viewModel.toggleStep(step) }
-                            )
-                        }
+                    // Milestones section
+                    if (p.status == "Pending" || p.status == "Cancelled") {
+                        item { PendingCard(p.status) }
                     } else {
                         item {
-                            EmptyWorkflowState()
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Project Milestones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100)
+                                IconButton(onClick = { showAddStepDialog = true }) { Icon(Icons.Default.AddCircleOutline, null, tint = colors.primary) }
+                            }
+                        }
+                        if (steps.isNotEmpty()) {
+                            items(steps, key = { it.id }) { step ->
+                                WorkflowStepItem(step, step == steps.last(), onToggle = { viewModel.toggleStep(step) }, onEdit = { editingStep = step }, onDelete = { deletingStep = step })
+                            }
+                        } else {
+                            item { EmptyWorkflowState() }
+                        }
+                    }
+
+                    // Linked Dues
+                    if (projectDues.isNotEmpty()) {
+                        item { Text("Linked Dues", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100) }
+                        items(projectDues, key = { it.id }) { due ->
+                            Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Warning400.copy(alpha = 0.05f), border = BorderStroke(1.dp, Warning400.copy(alpha = 0.1f)), modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Flag, null, tint = Warning400, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Receivable", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Neutral200)
+                                        Text("Due: ${due.remainingAmount.formatToBDT()}", style = MaterialTheme.typography.labelSmall, color = Neutral400)
+                                    }
+                                    Text(due.totalAmount.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Warning400)
+                                }
+                            }
                         }
                     }
 
@@ -174,270 +162,237 @@ fun ProjectDetailsScreen(
         }
     }
 
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            containerColor = Neutral850,
-            title = { Text("Delete Project?", color = Neutral100) },
-            text = { Text("This will permanently remove this project and all tracking data.", color = Neutral300) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.deleteProject(); onBack() }) {
-                    Text("Delete", color = Error500)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel", color = Neutral400)
-                }
-            }
-        )
-    }
-
-    if (showExpenseModal) {
-        AddProjectExpenseModal(
-            wallets = wallets,
-            onDismiss = { showExpenseModal = false },
-            onConfirm = { amt, cat, wId, note ->
-                viewModel.addExpense(amt, cat, wId, note)
-                showExpenseModal = false
-            }
-        )
-    }
-
-    if (showCloseModal) {
-        CloseProjectModal(
-            wallets = wallets,
-            onDismiss = { showCloseModal = false },
-            onConfirm = { finalCost, wId ->
-                viewModel.finishProject(finalCost, wId)
-                showCloseModal = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextrack.core.domain.model.Transaction>) {
-    val totalExpense = transactions.sumOf { it.amount }
-    
-    Surface(
-        shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = Neutral850.copy(alpha = 0.4f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(20.dp)) {
-            Text("Financial Summary", style = MaterialTheme.typography.labelMedium, color = Neutral400)
-            Spacer(Modifier.height(12.dp))
-            
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("Budget", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                    Text(project.income.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Success400)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Total Expense", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                    Text(totalExpense.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Error400)
-                }
-            }
-            
-            if (transactions.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
-                Spacer(Modifier.height(12.dp))
-                
-                transactions.take(3).forEach { txn ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(txn.category, style = MaterialTheme.typography.bodySmall, color = Neutral300)
-                        Text(txn.amount.formatToBDT(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Neutral200)
-                    }
-                }
-                
-                if (transactions.size > 3) {
-                    Text("+ ${transactions.size - 3} more expenses", style = MaterialTheme.typography.labelSmall, color = Neutral500, modifier = Modifier.padding(top = 4.dp))
-                }
-            }
-        }
-    }
+    // Dialogs
+    if (showExpenseModal) { AddProjectExpenseModal(wallets = wallets, onDismiss = { showExpenseModal = false }, onConfirm = { a, c, w, n -> viewModel.addExpense(a, c, w, n); showExpenseModal = false }) }
+    if (showCloseModal) { CloseProjectModal(wallets = wallets, onDismiss = { showCloseModal = false }, onConfirm = { f, w, markDue, _ -> viewModel.finishProject(f, w, markDue); showCloseModal = false }) }
+    if (showPaymentModal) { RecordPaymentModal(wallets = wallets, remaining = project?.remainingPayment ?: 0.0, onDismiss = { showPaymentModal = false }, onConfirm = { a, w, n -> viewModel.recordPayment(a, w, n); showPaymentModal = false }) }
+    if (showAddStepDialog) { StepDialog(title = "Add Milestone", onDismiss = { showAddStepDialog = false }, onConfirm = { t, d -> viewModel.addStep(t, d); showAddStepDialog = false }) }
+    editingStep?.let { s -> StepDialog(title = "Edit Milestone", initialTitle = s.title, initialDescription = s.description, onDismiss = { editingStep = null }, onConfirm = { t, d -> viewModel.editStep(s, t, d); editingStep = null }) }
+    deletingStep?.let { s -> AlertDialog(onDismissRequest = { deletingStep = null }, containerColor = Neutral850, title = { Text("Delete Milestone?", color = Neutral100) }, text = { Text("Remove \"${s.title}\"?", color = Neutral300) }, confirmButton = { TextButton(onClick = { viewModel.deleteStep(s); deletingStep = null }) { Text("Delete", color = Error500) } }, dismissButton = { TextButton(onClick = { deletingStep = null }) { Text("Cancel", color = Neutral400) } }) }
+    if (showEditSheet) { project?.let { p -> EditProjectSheet(p, onDismiss = { showEditSheet = false }, onStatusChange = { viewModel.updateStatus(it); showEditSheet = false }, onDelete = { viewModel.deleteProject(); onBack() }) } }
 }
 
 @Composable
 private fun ProjectHeaderCard(project: WorkLog) {
-    Surface(
-        shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = Neutral850.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    val sColor = statusColor(project.status)
+    Surface(shape = RoundedCornerShape(NexTheme.radius.xl), color = Neutral850.copy(alpha = 0.6f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text(project.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Neutral100)
-                    Text(project.category, style = MaterialTheme.typography.labelMedium, color = NexTheme.colors.primary)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(project.category, style = MaterialTheme.typography.labelMedium, color = NexTheme.colors.primary)
+                        Surface(color = sColor.copy(alpha = 0.12f), shape = RoundedCornerShape(6.dp)) {
+                            Text(project.status, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = sColor, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
-                Surface(
-                    color = Success400.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = "৳${project.income.toInt()}",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        color = Success400,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                Surface(color = Success400.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp)) {
+                    Text("৳${project.income.toInt()}", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Success400, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
             }
-            
             Spacer(Modifier.height(24.dp))
-            
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Completion Progress", style = MaterialTheme.typography.labelSmall, color = Neutral400)
-                Text("${project.progress}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = NexTheme.colors.primary)
+                Text("${project.progress}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = sColor)
             }
-            
             Spacer(Modifier.height(8.dp))
-            
-            LinearProgressIndicator(
-                progress = { project.progress / 100f },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                color = NexTheme.colors.primary,
-                trackColor = Color.White.copy(alpha = 0.05f)
-            )
+            LinearProgressIndicator(progress = { project.progress / 100f }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = sColor, trackColor = Color.White.copy(alpha = 0.05f))
         }
     }
 }
 
 @Composable
 private fun ClientCard(client: NetworkEntity?) {
-    Surface(
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = Color.White.copy(alpha = 0.03f),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(NexTheme.colors.primary.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
+    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.03f), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(NexTheme.colors.primary.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Person, null, tint = NexTheme.colors.primary)
             }
-            
             Spacer(Modifier.width(16.dp))
-            
             Column(Modifier.weight(1f)) {
                 Text(client?.name ?: "Unknown Client", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Neutral100)
                 Text(client?.phone ?: "No phone number", style = MaterialTheme.typography.labelSmall, color = Neutral400)
             }
-            
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = { /* Call */ }) {
-                    Icon(Icons.Default.Call, null, tint = Neutral300, modifier = Modifier.size(20.dp))
+            IconButton(onClick = {}) { Icon(Icons.Default.Call, null, tint = Neutral300, modifier = Modifier.size(20.dp)) }
+            IconButton(onClick = {}) { Icon(Icons.AutoMirrored.Filled.Chat, null, tint = Neutral300, modifier = Modifier.size(20.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextrack.core.domain.model.Transaction>) {
+    val expenses = transactions.filter { it.type == "Expense" }
+    val payments = transactions.filter { it.type == "Income" }
+    val totalExpense = expenses.sumOf { it.amount }
+
+    Surface(shape = RoundedCornerShape(NexTheme.radius.xl), color = Neutral850.copy(alpha = 0.4f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp)) {
+            Text("Financial Summary", style = MaterialTheme.typography.labelMedium, color = Neutral400)
+            Spacer(Modifier.height(12.dp))
+
+            // Net Profit
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("Net Profit", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    Text(project.netProfit.formatToBDT(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = if (project.netProfit >= 0) Success400 else Error400)
                 }
-                IconButton(onClick = { /* Chat */ }) {
-                    Icon(Icons.AutoMirrored.Filled.Chat, null, tint = Neutral300, modifier = Modifier.size(20.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Budget", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    Text(project.income.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral200)
+                }
+            }
+
+            // Payment progress
+            if (project.income > 0) {
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Payment", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    Text("${(project.paymentProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (project.isFullyPaid) Success400 else Warning400)
+                }
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(progress = { project.paymentProgress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = if (project.isFullyPaid) Success400 else Warning400, trackColor = Color.White.copy(alpha = 0.05f))
+            }
+
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+            Spacer(Modifier.height(12.dp))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column { Text("Received", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(project.paidAmount.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Success400) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Remaining", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(project.remainingPayment.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Warning400) }
+                Column(horizontalAlignment = Alignment.End) { Text("Expenses", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(totalExpense.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Error400) }
+            }
+
+            if (payments.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+                Spacer(Modifier.height(12.dp))
+                payments.take(4).forEach { txn ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(txn.date)), style = MaterialTheme.typography.labelSmall, color = Neutral400)
+                        Text(txn.amount.formatToBDT(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Success400)
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun WorkflowStepItem(
-    step: WorkLogStep,
-    isLast: Boolean,
-    onToggle: () -> Unit
-) {
+private fun WorkflowStepItem(step: WorkLogStep, isLast: Boolean, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val tint = if (step.isCompleted) Success400 else Neutral600
-    
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onToggle() }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(32.dp)
-        ) {
-            Icon(
-                imageVector = if (step.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(24.dp)
-            )
-            if (!isLast) {
-                Box(
-                    modifier = Modifier
-                        .width(2.dp)
-                        .height(48.dp)
-                        .background(tint.copy(alpha = 0.2f))
-                )
+    var showMenu by remember { mutableStateOf(false) }
+
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { showMenu = true }).padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(32.dp)) {
+            Icon(if (step.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, tint = tint, modifier = Modifier.size(24.dp))
+            if (!isLast) { Box(Modifier.width(2.dp).height(48.dp).background(tint.copy(alpha = 0.2f))) }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f).padding(bottom = 24.dp)) {
+            Text(step.title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (step.isCompleted) FontWeight.Medium else FontWeight.Normal, color = if (step.isCompleted) Neutral100 else Neutral400)
+            if (step.description.isNotBlank()) { Text(step.description, style = MaterialTheme.typography.labelSmall, color = Neutral500) }
+            if (step.isCompleted && step.completedAt != null) {
+                Text("Completed on ${SimpleDateFormat("MMM dd, h:mm a", Locale.getDefault()).format(Date(step.completedAt!!))}", style = MaterialTheme.typography.labelSmall, color = Success400.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp))
             }
         }
-        
-        Spacer(Modifier.width(16.dp))
-        
-        Column(Modifier.weight(1f).padding(bottom = 24.dp)) {
-            Text(
-                text = step.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (step.isCompleted) FontWeight.Medium else FontWeight.Normal,
-                color = if (step.isCompleted) Neutral100 else Neutral400
-            )
-            if (step.description.isNotBlank()) {
-                Text(step.description, style = MaterialTheme.typography.labelSmall, color = Neutral500)
+        Box {
+            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(text = { Text("Edit") }, onClick = { showMenu = false; onEdit() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                DropdownMenuItem(text = { Text("Delete", color = Error400) }, onClick = { showMenu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null, tint = Error400) })
             }
-            if (step.isCompleted && step.completedAt != null) {
-                val completedTime = step.completedAt!!
-                val dateStr = remember(completedTime) {
-                    SimpleDateFormat("MMM dd, h:mm a", Locale.getDefault()).format(Date(completedTime))
-                }
-                Text(
-                    "Completed on $dateStr",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Success400.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+        }
+    }
+}
+
+@Composable
+private fun PendingCard(status: String) {
+    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.02f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.HourglassEmpty, null, modifier = Modifier.size(48.dp), tint = Warning400.copy(alpha = 0.6f))
+            Spacer(Modifier.height(16.dp))
+            Text(if (status == "Pending") "Confirm this project to start tracking milestones" else "This project has been cancelled", color = Neutral400, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
     }
 }
 
 @Composable
 private fun EmptyWorkflowState() {
-    Surface(
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = Color.White.copy(alpha = 0.02f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.02f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Default.Route, null, modifier = Modifier.size(48.dp), tint = Neutral700)
             Spacer(Modifier.height(16.dp))
             Text("No milestones defined", color = Neutral400, style = MaterialTheme.typography.bodyMedium)
             Text("Set up a workflow for this category in settings", color = Neutral500, style = MaterialTheme.typography.labelSmall)
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditProjectSheet(project: WorkLog, onDismiss: () -> Unit, onStatusChange: (String) -> Unit, onDelete: () -> Unit) {
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Neutral850) {
+        Column(Modifier.padding(24.dp).navigationBarsPadding()) {
+            Text("Project Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Neutral100)
+            Spacer(Modifier.height(20.dp))
+            if (project.status == "Pending") {
+                Text("Set Status", style = MaterialTheme.typography.labelMedium, color = Neutral400)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(onClick = { onStatusChange("Confirmed") }, shape = RoundedCornerShape(12.dp), color = Color(0xFF4ECDC4).copy(alpha = 0.1f), border = BorderStroke(1.dp, Color(0xFF4ECDC4).copy(alpha = 0.2f)), modifier = Modifier.weight(1f)) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) { Icon(Icons.Default.ThumbUp, null, tint = Color(0xFF4ECDC4), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Confirm", color = Color(0xFF4ECDC4), fontWeight = FontWeight.Bold) }
+                    }
+                    Surface(onClick = { onStatusChange("Cancelled") }, shape = RoundedCornerShape(12.dp), color = Error400.copy(alpha = 0.1f), border = BorderStroke(1.dp, Error400.copy(alpha = 0.2f)), modifier = Modifier.weight(1f)) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) { Icon(Icons.Default.Cancel, null, tint = Error400, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Cancel", color = Error400, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+                Spacer(Modifier.height(16.dp))
+            }
+            Surface(onClick = { showDeleteConfirm = true }, shape = RoundedCornerShape(12.dp), color = Error400.copy(alpha = 0.06f), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.DeleteForever, null, tint = Error400); Spacer(Modifier.width(12.dp)); Text("Delete Project", color = Error400, fontWeight = FontWeight.SemiBold) }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+    if (showDeleteConfirm) {
+        AlertDialog(onDismissRequest = { showDeleteConfirm = false }, containerColor = Neutral850, title = { Text("Delete Project?", color = Neutral100) }, text = { Text("This will permanently remove this project and all data.", color = Neutral300) },
+            confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDismiss(); onDelete() }) { Text("Delete", color = Error500) } },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel", color = Neutral400) } })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecordPaymentModal(wallets: List<com.nazrul.nextrack.core.domain.model.Wallet>, remaining: Double, onDismiss: () -> Unit, onConfirm: (Double, Long, String) -> Unit) {
+    var amount by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var selectedWalletId by remember { mutableStateOf(wallets.firstOrNull()?.id ?: 0L) }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Neutral850) {
+        Column(Modifier.padding(24.dp).navigationBarsPadding()) {
+            Text("Record Payment", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Neutral100)
+            if (remaining > 0) Text("Remaining: ৳${remaining.toInt()}", style = MaterialTheme.typography.labelMedium, color = Warning400)
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(value = amount, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) amount = it }, label = { Text("Amount") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            if (wallets.size > 1) { Spacer(Modifier.height(10.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { wallets.take(4).forEach { w -> FilterChip(selected = selectedWalletId == w.id, onClick = { selectedWalletId = w.id }, label = { Text(w.name, style = MaterialTheme.typography.labelSmall) }) } } }
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = { amount.toDoubleOrNull()?.let { onConfirm(it, selectedWalletId, note) } }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp), enabled = (amount.toDoubleOrNull() ?: 0.0) > 0) { Text("Record Payment", fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable
+private fun StepDialog(title: String, initialTitle: String = "", initialDescription: String = "", onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+    var stepTitle by remember { mutableStateOf(initialTitle) }
+    var stepDesc by remember { mutableStateOf(initialDescription) }
+    AlertDialog(onDismissRequest = onDismiss, containerColor = Neutral850, title = { Text(title, color = Neutral100) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { OutlinedTextField(value = stepTitle, onValueChange = { stepTitle = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true); OutlinedTextField(value = stepDesc, onValueChange = { stepDesc = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true) } },
+        confirmButton = { TextButton(onClick = { if (stepTitle.isNotBlank()) onConfirm(stepTitle, stepDesc) }, enabled = stepTitle.isNotBlank()) { Text("Save", color = NexTheme.colors.primary) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Neutral400) } })
 }

@@ -60,7 +60,8 @@ class WorkLogRepositoryImpl @Inject constructor(
         "date" to date, "startTime" to startTime, "endTime" to endTime,
         "income" to income, "advancePaid" to advancePaid, "expense" to expense,
         "workerCost" to workerCost, "equipmentCost" to equipmentCost,
-        "transportCost" to transportCost, "status" to status, "priority" to priority,
+        "transportCost" to transportCost, "paidAmount" to paidAmount,
+        "status" to status, "priority" to priority,
         "progress" to progress, "notes" to notes
     )
 }

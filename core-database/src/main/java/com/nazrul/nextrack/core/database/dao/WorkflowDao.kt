@@ -19,11 +19,11 @@ interface WorkflowDao {
     @Query("SELECT * FROM workflow_templates")
     fun getAllTemplates(): Flow<List<WorkflowTemplateWithSteps>>
 
-    @Query("SELECT * FROM workflow_templates WHERE category = :category LIMIT 1")
+    @Query("SELECT * FROM workflow_templates WHERE LOWER(category) = LOWER(:category) LIMIT 1")
     suspend fun getTemplateEntityByCategory(category: String): WorkflowTemplateEntity?
 
     @Transaction
-    @Query("SELECT * FROM workflow_templates WHERE category = :category LIMIT 1")
+    @Query("SELECT * FROM workflow_templates WHERE LOWER(category) = LOWER(:category) LIMIT 1")
     suspend fun getTemplateWithStepsByCategory(category: String): WorkflowTemplateWithSteps?
 
     suspend fun getTemplateByCategory(category: String): com.nazrul.nextrack.core.domain.model.WorkflowTemplate? {

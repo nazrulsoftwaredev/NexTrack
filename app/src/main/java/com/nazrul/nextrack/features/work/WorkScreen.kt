@@ -1,333 +1,356 @@
 package com.nazrul.nextrack.features.work
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
-import com.nazrul.nextrack.core.ui.components.SkeletonLoader
-import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
-import com.nazrul.nextrack.features.dashboard.components.SectionHeader
-import kotlinx.coroutines.delay
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkScreen(
     onNavigateToAddWork: (Long) -> Unit = {},
     onNavigateToProjectDetails: (Long) -> Unit = {},
     viewModel: WorkViewModel = hiltViewModel()
 ) {
-    val todayWork by viewModel.todayWorkLogs.collectAsState()
-    val upcomingWork by viewModel.upcomingWorkLogs.collectAsState()
-    val activeWork by viewModel.activeWorkLogs.collectAsState()
+    val filteredLogs by viewModel.filteredWorkLogs.collectAsState()
     val stats by viewModel.stats.collectAsState()
+    val categoryEarnings by viewModel.categoryEarnings.collectAsState()
+    val statusCounts by viewModel.statusCounts.collectAsState()
+    val selectedStatus by viewModel.selectedStatus.collectAsState()
     val clients by viewModel.clients.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showEarnings by remember { mutableStateOf(false) }
 
-    // Staggered entrance animation state
-    var showContent by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(isLoading) {
-        if (!isLoading && !showContent) {
-            delay(50)
-            showContent = true
+    // Filter by search
+    val displayLogs = remember(filteredLogs, searchQuery) {
+        if (searchQuery.isBlank()) filteredLogs
+        else filteredLogs.filter {
+            it.title.contains(searchQuery, true) || it.category.contains(searchQuery, true)
         }
     }
 
-    Scaffold(
-        containerColor = colors.background,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onNavigateToAddWork(System.currentTimeMillis()) },
-                containerColor = colors.primary,
-                contentColor = Color.White,
-                shape = CircleShape,
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(bottom = 80.dp),
-                icon = { Icon(Icons.Default.Add, "Add") },
-                text = { Text("New Project", fontWeight = FontWeight.Bold) }
-            )
+    // Infinite scroll: render 50 initially, load more as user scrolls
+    var visibleCount by remember { mutableIntStateOf(50) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(selectedStatus, searchQuery) { visibleCount = 50 }
+
+    // Auto-load more when near bottom
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisible >= visibleCount - 5 && visibleCount < displayLogs.size
         }
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            // Layered radial glow background
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(400.dp)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFF1E3A8A).copy(alpha = 0.12f),
-                                Color.Transparent
-                            ),
-                            radius = 600f
-                        )
-                    )
-            )
+    }
+    LaunchedEffect(shouldLoadMore) { if (shouldLoadMore) visibleCount += 50 }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 160.dp),
-                verticalArrangement = Arrangement.spacedBy(spacing.none)
-            ) {
-                item { Spacer(Modifier.height(spacing.lg)) }
+    Scaffold(containerColor = NexTheme.colors.background) { padding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+            contentPadding = PaddingValues(bottom = 100.dp)
+        ) {
+            // Compact Stats Row
+            item { CompactStats(stats) }
 
-                // 1. Command Center Hero
+            // Search Bar
+            item { SearchBar(searchQuery) { searchQuery = it } }
+
+            // Status Tabs (sticky feel via LazyRow)
+            item { StatusTabs(selectedStatus, statusCounts) { viewModel.setStatusFilter(it) } }
+
+            // Collapsible Category Earnings
+            if (categoryEarnings.isNotEmpty() && selectedStatus == "All") {
                 item {
-                    StaggeredEntrance(visible = showContent, index = 0) {
-                        WorkHeroCard(stats)
-                    }
-                }
-
-                item { Spacer(Modifier.height(spacing.sectionGap)) }
-
-                // 2. Today's Focus
-                if (todayWork.isNotEmpty()) {
-                    item {
-                        StaggeredEntrance(visible = showContent, index = 1) {
-                            SectionHeader(title = "Today's Focus", modifier = Modifier.padding(horizontal = spacing.xs))
+                    Surface(
+                        onClick = { showEarnings = !showEarnings },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        color = Color.Transparent
+                    ) {
+                        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (showEarnings) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Neutral500, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Category Earnings", style = MaterialTheme.typography.labelMedium, color = Neutral400)
+                            Spacer(Modifier.weight(1f))
+                            Text("${categoryEarnings.size} categories", style = MaterialTheme.typography.labelSmall, color = Neutral600)
                         }
                     }
-                    items(todayWork, key = { "today_${it.id}" }) { log ->
-                        val client = clients.find { it.id == log.networkEntityId }
-                        StaggeredEntrance(visible = showContent, index = 2) {
-                            CommandWorkCard(
-                                log = log,
-                                client = client,
-                                onClick = { onNavigateToProjectDetails(log.id) }
-                            )
-                        }
-                    }
-                    item { Spacer(Modifier.height(spacing.sectionGap)) }
                 }
+                if (showEarnings) {
+                    items(categoryEarnings.take(8)) { item ->
+                        EarningRow(item)
+                    }
+                }
+            }
 
-                // 3. Active Projects (Horizontal)
-                if (activeWork.isNotEmpty()) {
-                    item {
-                        StaggeredEntrance(visible = showContent, index = 3) {
-                            SectionHeader(title = "In Progress", modifier = Modifier.padding(horizontal = spacing.xs))
-                        }
+            // Count header
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${displayLogs.size} projects", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    if (searchQuery.isNotBlank()) {
+                        Text("filtered", style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.primary)
                     }
-                    item {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = spacing.screenPadding),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(activeWork, key = { "active_${it.id}" }) { log ->
-                                ActiveProjectMiniCard(
-                                    log = log,
-                                    onClick = { onNavigateToProjectDetails(log.id) }
-                                )
-                            }
-                        }
-                    }
-                    item { Spacer(Modifier.height(spacing.sectionGap)) }
                 }
+            }
 
-                // 4. Upcoming
-                item {
-                    StaggeredEntrance(visible = showContent, index = 4) {
-                        SectionHeader(title = "Upcoming Queue", modifier = Modifier.padding(horizontal = spacing.xs))
-                    }
-                }
-                
-                if (isLoading) {
-                    items(3) {
-                        SkeletonLoader(Modifier.fillMaxWidth().height(100.dp).padding(spacing.lg))
-                    }
-                } else if (upcomingWork.isEmpty()) {
-                    item {
-                        EmptyQueueState()
-                    }
-                } else {
-                    items(upcomingWork, key = { "upcoming_${it.id}" }) { log ->
-                        val client = clients.find { it.id == log.networkEntityId }
-                        CommandWorkCard(
-                            log = log,
-                            client = client,
-                            onClick = { onNavigateToProjectDetails(log.id) }
-                        )
-                    }
+            // Project List
+            if (isLoading) {
+                items(8) { ProjectCardSkeleton() }
+            } else if (displayLogs.isEmpty()) {
+                item { EmptyState(selectedStatus, searchQuery) }
+            } else {
+                items(displayLogs.take(visibleCount), key = { it.id }) { log ->
+                    val client = clients.find { it.id == log.networkEntityId }
+                    ProjectRow(log, client) { onNavigateToProjectDetails(log.id) }
                 }
             }
         }
     }
 }
 
+// ─── Compact Stats ──────────────────────────────────────────────────────────────
+
 @Composable
-fun WorkHeroCard(stats: WorkStats) {
-    val spacing = NexTheme.spacing
-    val colors = NexTheme.colors
+private fun CompactStats(stats: WorkStats) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Profit card
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(14.dp),
+            color = (if (stats.totalProfit >= 0) Success400 else Error400).copy(alpha = 0.08f),
+            border = BorderStroke(1.dp, (if (stats.totalProfit >= 0) Success400 else Error400).copy(alpha = 0.12f))
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Profit", style = MaterialTheme.typography.labelSmall, color = Neutral400)
+                Text(stats.totalProfit.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = if (stats.totalProfit >= 0) Success400 else Error400)
+            }
+        }
+        // Revenue card
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(14.dp),
+            color = Primary400.copy(alpha = 0.06f),
+            border = BorderStroke(1.dp, Primary400.copy(alpha = 0.1f))
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Revenue", style = MaterialTheme.typography.labelSmall, color = Neutral400)
+                Text(stats.totalRevenue.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100)
+            }
+        }
+        // Count card
+        Surface(
+            modifier = Modifier.weight(0.6f),
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White.copy(alpha = 0.03f)
+        ) {
+            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${stats.activeCount}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Primary400)
+                Text("Active", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+            }
+        }
+    }
+}
+
+// ─── Search ─────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = spacing.screenPadding),
-        shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = colors.background.copy(alpha = 0.42f),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White.copy(alpha = 0.03f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
     ) {
-        Box(
-            modifier = Modifier.background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        colors.primary.copy(alpha = 0.15f),
-                        Color.Transparent
-                    ),
-                    radius = 800f
-                )
-            ).padding(spacing.xxl)
-        ) {
-            Column {
-                Text(
-                    text = "Project Profit",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textSecondary
-                )
-                Spacer(modifier = Modifier.height(spacing.xs))
-                Text(
-                    text = "৳${stats.totalProfit.toInt()}",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = Success400,
-                    fontWeight = FontWeight.Black
-                )
-
-                Spacer(modifier = Modifier.height(spacing.xxl))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    MetricInfo(label = "Revenue", value = "৳${stats.totalRevenue.toInt()}", color = Neutral100)
-                    MetricInfo(label = "Active", value = stats.activeCount.toString(), color = Primary400)
-                    MetricInfo(label = "Pending", value = stats.pendingCount.toString(), color = Warning400)
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Search, null, tint = Neutral600, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            BasicTextField(
+                value = query, onValueChange = onQueryChange, singleLine = true,
+                textStyle = TextStyle(color = Neutral200),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search projects...", color = Neutral600, style = MaterialTheme.typography.bodyMedium); inner() } }
+            )
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(20.dp)) {
+                    Icon(Icons.Default.Close, null, tint = Neutral500, modifier = Modifier.size(16.dp))
                 }
             }
         }
     }
 }
 
+// ─── Status Tabs ────────────────────────────────────────────────────────────────
+
 @Composable
-private fun MetricInfo(label: String, value: String, color: Color) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.SemiBold)
+private fun StatusTabs(selected: String, counts: Map<String, Int>, onSelect: (String) -> Unit) {
+    val tabs = listOf("All", "Pending", "Confirmed", "In Progress", "Completed", "Cancelled")
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(vertical = 6.dp)
+    ) {
+        items(tabs) { tab ->
+            val isSelected = selected == tab
+            val count = counts[tab] ?: 0
+            if (count > 0 || tab == "All") {
+                val tabColor = getTabColor(tab)
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onSelect(tab) },
+                    label = { Text(if (tab == "All") "All" else "$count", style = MaterialTheme.typography.labelSmall) },
+                    leadingIcon = if (tab != "All") {{ Box(Modifier.size(6.dp).clip(CircleShape).background(tabColor)) }} else null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = tabColor.copy(alpha = 0.12f),
+                        selectedLabelColor = tabColor,
+                        containerColor = Color.White.copy(alpha = 0.02f),
+                        labelColor = Neutral500
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true, selected = isSelected,
+                        borderColor = Color.Transparent,
+                        selectedBorderColor = tabColor.copy(alpha = 0.2f)
+                    )
+                )
+            }
+        }
     }
 }
 
+private fun getTabColor(tab: String): Color = when (tab) {
+    "Pending" -> Color(0xFFFFA500)
+    "Confirmed" -> Color(0xFF4ECDC4)
+    "In Progress" -> Color(0xFF6C9FFF)
+    "Completed" -> Color(0xFF4CAF50)
+    "Cancelled" -> Color(0xFFE53935)
+    else -> Color(0xFF9E9E9E)
+}
+
+// ─── Earning Row ────────────────────────────────────────────────────────────────
+
 @Composable
-private fun CommandWorkCard(
-    log: WorkLog,
-    client: NetworkEntity?,
-    onClick: () -> Unit
-) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    
+private fun EarningRow(item: CategoryEarning) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(item.category, style = MaterialTheme.typography.bodySmall, color = Neutral300, modifier = Modifier.weight(1f))
+        Text("${item.projectCount}", style = MaterialTheme.typography.labelSmall, color = Neutral600)
+        Spacer(Modifier.width(16.dp))
+        Text(item.netProfit.formatToBDT(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (item.netProfit >= 0) Success400 else Error400)
+    }
+}
+
+// ─── Project Row (Dense, scannable) ─────────────────────────────────────────────
+
+@Composable
+private fun ProjectRow(log: WorkLog, client: NetworkEntity?, onClick: () -> Unit) {
+    val statusColor = getTabColor(log.status)
+    val netProfit = log.paidAmount - log.expense
+
     Surface(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = spacing.screenPadding, vertical = 6.dp),
-        color = colors.surface.copy(alpha = 0.3f),
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(10.dp)
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Priority Indicator
-            Box(
-                modifier = Modifier
-                    .size(4.dp, 32.dp)
-                    .clip(CircleShape)
-                    .background(if (log.priority == "Emergency") Error400 else colors.primary.copy(alpha = 0.3f))
-            )
-            
-            Spacer(Modifier.width(16.dp))
-            
-            Column(Modifier.weight(1f)) {
-                Text(log.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1)
-                Text("${client?.name ?: "Unknown"} • ${log.category}", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-            }
-            
-            Column(horizontalAlignment = Alignment.End) {
-                val profit = log.income - log.expense
-                Text("৳${profit.toInt()}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Black, color = if (profit >= 0) Success400 else Error400)
-                Text(SimpleDateFormat("MMM dd", Locale.getDefault()).format(Date(log.date)), style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-            }
-            
+            // Status indicator
+            Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
             Spacer(Modifier.width(12.dp))
-            Icon(Icons.Default.ChevronRight, null, tint = colors.textMuted.copy(alpha = 0.5f), modifier = Modifier.size(16.dp))
+
+            // Main content
+            Column(Modifier.weight(1f)) {
+                Text(log.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Neutral100, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(client?.name ?: "—", style = MaterialTheme.typography.labelSmall, color = Neutral500, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 100.dp))
+                    Text(" · ", color = Neutral700)
+                    Text(log.category, style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    if (log.income > 0 && !log.isFullyPaid) {
+                        Text(" · ", color = Neutral700)
+                        Text("${(log.paymentProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = Warning400)
+                    }
+                }
+            }
+
+            // Amount + date
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    if (netProfit != 0.0) netProfit.formatToBDT() else log.income.formatToBDT(),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (netProfit > 0) Success400 else if (netProfit < 0) Error400 else Neutral300
+                )
+                Text(formatRelativeDate(log.date), style = MaterialTheme.typography.labelSmall, color = Neutral600)
+            }
         }
     }
 }
 
-@Composable
-private fun ActiveProjectMiniCard(log: WorkLog, onClick: () -> Unit) {
-    val colors = NexTheme.colors
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.width(160.dp),
-        color = colors.primary.copy(alpha = 0.08f),
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.15f))
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(log.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { log.progress / 100f },
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                color = colors.primary,
-                trackColor = colors.primary.copy(alpha = 0.1f)
-            )
-            Spacer(Modifier.height(8.dp))
-            Text("${log.progress}% Complete", style = MaterialTheme.typography.labelSmall, color = colors.primary, fontWeight = FontWeight.Bold)
-        }
+private fun formatRelativeDate(timestamp: Long): String {
+    val now = System.currentTimeMillis()
+    val diff = now - timestamp
+    val days = diff / 86400000
+    return when {
+        days == 0L -> "Today"
+        days == 1L -> "Yesterday"
+        days < 7 -> "${days}d ago"
+        days < 30 -> "${days / 7}w ago"
+        days < 365 -> SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(timestamp))
+        else -> SimpleDateFormat("MMM yy", Locale.getDefault()).format(Date(timestamp))
     }
 }
 
+// ─── Skeleton & Empty ───────────────────────────────────────────────────────────
+
 @Composable
-private fun EmptyQueueState() {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(Icons.Outlined.CheckCircle, null, tint = NexTheme.colors.textMuted.copy(alpha = 0.3f), modifier = Modifier.size(48.dp))
+private fun ProjectCardSkeleton() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).height(48.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.015f)))
+}
+
+@Composable
+private fun EmptyState(status: String, query: String) {
+    Column(Modifier.fillMaxWidth().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(if (query.isNotBlank()) Icons.Default.SearchOff else Icons.Default.FolderOpen, null, tint = Neutral700, modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(12.dp))
-        Text("Queue is clear", color = NexTheme.colors.textMuted, style = MaterialTheme.typography.bodySmall)
+        Text(
+            when {
+                query.isNotBlank() -> "No results for \"$query\""
+                status == "All" -> "No projects yet"
+                else -> "No $status projects"
+            },
+            color = Neutral500, style = MaterialTheme.typography.bodySmall
+        )
     }
 }

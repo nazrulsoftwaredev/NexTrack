@@ -1688,10 +1688,11 @@ fun AddProjectExpenseModal(
 fun CloseProjectModal(
     wallets: List<Wallet>,
     onDismiss: () -> Unit,
-    onConfirm: (finalCost: Double, walletId: Long) -> Unit
+    onConfirm: (finalCost: Double, walletId: Long, markAsDue: Boolean, dueAmount: Double) -> Unit
 ) {
     var finalCost by remember { mutableStateOf("") }
     var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
+    var markAsDue by remember { mutableStateOf(false) }
 
     AppBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -1704,19 +1705,19 @@ fun CloseProjectModal(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Text("Finish & Close Project", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Enter any final additional costs to complete the project tracking.", style = MaterialTheme.typography.bodyMedium, color = Neutral400)
+            Text(if (markAsDue) "Enter the amount the customer still owes you." else "Enter the amount the customer paid you for this project.", style = MaterialTheme.typography.bodyMedium, color = Neutral400)
 
             AppTextField(
                 value = finalCost,
                 onValueChange = { if (it.all { ch -> ch.isDigit() || ch == '.' }) finalCost = it },
-                label = "Final Additional Cost (৳)",
+                label = if (markAsDue) "Due Amount (৳)" else "Payment Received (৳)",
                 placeholder = "0.00",
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Pay Costs From", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
+                Text("Receive Into", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(wallets) { wallet ->
                         WalletSmallCard(wallet = wallet, isSelected = selectedWallet?.id == wallet.id, onClick = { selectedWallet = wallet })
@@ -1727,21 +1728,28 @@ fun CloseProjectModal(
             val total = finalCost.toDoubleOrNull() ?: 0.0
             
             Surface(
-                color = Error400.copy(alpha = 0.1f),
+                color = (if (markAsDue) Warning400 else Success400).copy(alpha = 0.1f),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Error400.copy(alpha = 0.2f))
+                border = BorderStroke(1.dp, (if (markAsDue) Warning400 else Success400).copy(alpha = 0.2f))
             ) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Final Payment", color = Color.White)
-                    Text(total.formatToBDT(), color = Error400, fontWeight = FontWeight.Bold)
+                    Text(if (markAsDue) "Due Amount" else "Payment Amount", color = Color.White)
+                    Text(total.formatToBDT(), color = if (markAsDue) Warning400 else Success400, fontWeight = FontWeight.Bold)
                 }
+            }
+
+            // Mark as Due option
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = markAsDue, onCheckedChange = { markAsDue = it })
+                Spacer(Modifier.width(8.dp))
+                Text("Mark remaining as Due", style = MaterialTheme.typography.bodyMedium, color = Neutral200)
             }
 
             AppButton(
                 text = "Finish Project",
                 onClick = {
                     val f = finalCost.toDoubleOrNull() ?: 0.0
-                    selectedWallet?.let { onConfirm(f, it.id) }
+                    selectedWallet?.let { onConfirm(f, it.id, markAsDue, f) }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = selectedWallet != null
