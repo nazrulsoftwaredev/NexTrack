@@ -8,6 +8,7 @@ data class Due(
     val dueDate: Long,
     val status: String,
     val notes: String = "",
+    val workLogId: Long? = null,
     val paymentHistory: List<DuePayment> = emptyList(),
     val items: List<DueItem> = emptyList()
 ) {

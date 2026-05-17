@@ -269,6 +269,9 @@ object DatabaseModule {
             // FTS table for full-text search
             db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `work_logs_fts` USING FTS4(`title`, `notes`, `category`, `location`, content=`work_logs`)")
             db.execSQL("INSERT INTO work_logs_fts(work_logs_fts) VALUES('rebuild')")
+            // Add workLogId to dues for linking due payments back to projects
+            db.execSQL("ALTER TABLE dues ADD COLUMN workLogId INTEGER DEFAULT NULL")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_workLogId` ON `dues` (`workLogId`)")
         }
     }
 

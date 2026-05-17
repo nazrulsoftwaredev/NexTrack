@@ -18,6 +18,7 @@ fun DueEntity.toModel(payments: List<DuePayment> = emptyList(), items: List<DueI
         dueDate = dueDate,
         status = status,
         notes = notes,
+        workLogId = workLogId,
         paymentHistory = payments,
         items = items
     )
@@ -31,7 +32,8 @@ fun Due.toEntity(): DueEntity {
         totalAmount = totalAmount,
         dueDate = dueDate,
         status = status,
-        notes = notes
+        notes = notes,
+        workLogId = workLogId
     )
 }
 

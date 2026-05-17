@@ -208,7 +208,8 @@ class ProjectDetailsViewModel @Inject constructor(
                         totalAmount = finalCost,
                         dueDate = System.currentTimeMillis() + 30L * 86400000L,
                         status = "Pending",
-                        notes = "Due from project: ${current.title}"
+                        notes = "Due from project: ${current.title}",
+                        workLogId = projectId
                     )
                     dueRepository.insertDue(due)
                 } else if (finalCost > 0) {

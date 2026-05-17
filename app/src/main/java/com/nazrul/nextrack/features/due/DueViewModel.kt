@@ -3,6 +3,7 @@ package com.nazrul.nextrack.features.due
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.*
+import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import com.nazrul.nextrack.core.domain.usecase.due.AddDueUseCase
 import com.nazrul.nextrack.core.domain.usecase.due.GetDuesUseCase
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntitiesUseCase
@@ -22,7 +23,8 @@ class DueViewModel @Inject constructor(
     private val getWalletsUseCase: GetWalletsUseCase,
     private val addTransactionUseCase: AddTransactionUseCase,
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase,
-    private val dueRepository: com.nazrul.nextrack.core.domain.repository.DueRepository
+    private val dueRepository: com.nazrul.nextrack.core.domain.repository.DueRepository,
+    private val workLogRepository: WorkLogRepository
 ) : ViewModel() {
 
     private val _dues = MutableStateFlow<List<Due>>(emptyList())
@@ -136,6 +138,15 @@ class DueViewModel @Inject constructor(
                     content = "Amount: ৳$amount ${if (isFullyPaid) "(Fully Paid)" else ""}",
                     type = "DUE"
                 )
+
+                // Update linked project's paidAmount when due is collected
+                if (due.workLogId != null && due.type == DueType.Receivable) {
+                    val project = workLogRepository.getWorkLogById(due.workLogId!!)
+                    if (project != null) {
+                        workLogRepository.updateWorkLog(project.copy(paidAmount = project.paidAmount + amount))
+                    }
+                }
+
                 com.nazrul.nextrack.core.ui.components.ToastChannel.due("Payment recorded • ৳$amount")
             } catch (e: Exception) {
                 com.nazrul.nextrack.core.ui.components.ToastChannel.error("Payment failed")

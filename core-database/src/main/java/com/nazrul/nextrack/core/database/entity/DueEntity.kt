@@ -9,7 +9,8 @@ import androidx.room.PrimaryKey
     indices = [
         Index("networkEntityId"),
         Index("dueDate"),
-        Index("type")
+        Index("type"),
+        Index("workLogId")
     ]
 )
 data class DueEntity(
@@ -20,5 +21,6 @@ data class DueEntity(
     val totalAmount: Double,
     val dueDate: Long,
     val status: String,
-    val notes: String = ""
+    val notes: String = "",
+    val workLogId: Long? = null
 )

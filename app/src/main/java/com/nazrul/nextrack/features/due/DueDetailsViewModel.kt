@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.domain.repository.DueRepository
 import com.nazrul.nextrack.core.domain.repository.ItemRepository
+import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntityByIdUseCase
 import com.nazrul.nextrack.core.domain.usecase.timeline.AddTimelineEntryUseCase
 import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
@@ -24,7 +25,8 @@ class DueDetailsViewModel @Inject constructor(
     private val getWalletsUseCase: GetWalletsUseCase,
     private val addTransactionUseCase: AddTransactionUseCase,
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase,
-    private val itemRepository: ItemRepository
+    private val itemRepository: ItemRepository,
+    private val workLogRepository: WorkLogRepository
 ) : ViewModel() {
 
     private val dueId: Long = checkNotNull(savedStateHandle["dueId"])
@@ -156,6 +158,14 @@ class DueDetailsViewModel @Inject constructor(
                 content = "Amount: ৳$amount ${if (isFullyPaid) "(Fully Paid)" else ""}",
                 type = "DUE"
             )
+
+            // Update linked project's paidAmount when due is collected
+            if (currentDue.workLogId != null && currentDue.type == DueType.Receivable) {
+                val project = workLogRepository.getWorkLogById(currentDue.workLogId!!)
+                if (project != null) {
+                    workLogRepository.updateWorkLog(project.copy(paidAmount = project.paidAmount + amount))
+                }
+            }
         }
     }
 
