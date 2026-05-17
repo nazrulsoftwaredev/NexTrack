@@ -8,7 +8,12 @@ import androidx.room.PrimaryKey
     tableName = "work_logs",
     indices = [
         Index("networkEntityId"),
-        Index("date")
+        Index("date"),
+        Index("status"),
+        Index("category"),
+        Index("priority"),
+        Index("status", "date"),
+        Index("networkEntityId", "date")
     ]
 )
 data class WorkLogEntity(

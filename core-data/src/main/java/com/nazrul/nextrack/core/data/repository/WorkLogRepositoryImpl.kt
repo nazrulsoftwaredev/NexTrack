@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.data.repository
 
+import androidx.paging.PagingSource
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.WorkLogDao
@@ -36,6 +37,52 @@ class WorkLogRepositoryImpl @Inject constructor(
     override fun getWorkLogsByDateRange(start: Long, end: Long): Flow<List<WorkLog>> {
         return dao.getWorkLogsByDateRange(start, end).map { list -> list.map { it.toModel() } }
     }
+
+    override fun getWorkLogsFilteredPaged(
+        status: String?,
+        category: String?,
+        clientId: Long?,
+        fromDate: Long?,
+        toDate: Long?,
+        minIncome: Double?,
+        maxIncome: Double?,
+        search: String?,
+        sortBy: String
+    ): PagingSource<Int, WorkLog> {
+        val delegate = dao.getWorkLogsFilteredPaged(status, category, clientId, fromDate, toDate, minIncome, maxIncome, search, sortBy)
+        return object : PagingSource<Int, WorkLog>() {
+            override fun getRefreshKey(state: androidx.paging.PagingState<Int, WorkLog>): Int? = null
+            override suspend fun load(params: LoadParams<Int>): LoadResult<Int, WorkLog> {
+                return when (val result = delegate.load(params)) {
+                    is LoadResult.Page -> LoadResult.Page(result.data.map { it.toModel() }, result.prevKey, result.nextKey)
+                    is LoadResult.Error -> LoadResult.Error(result.throwable)
+                    is LoadResult.Invalid -> LoadResult.Invalid()
+                }
+            }
+        }
+    }
+
+    override fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLog> {
+        val delegate = dao.searchWorkLogsFts(query)
+        return object : PagingSource<Int, WorkLog>() {
+            override fun getRefreshKey(state: androidx.paging.PagingState<Int, WorkLog>): Int? = null
+            override suspend fun load(params: LoadParams<Int>): LoadResult<Int, WorkLog> {
+                return when (val result = delegate.load(params)) {
+                    is LoadResult.Page -> LoadResult.Page(result.data.map { it.toModel() }, result.prevKey, result.nextKey)
+                    is LoadResult.Error -> LoadResult.Error(result.throwable)
+                    is LoadResult.Invalid -> LoadResult.Invalid()
+                }
+            }
+        }
+    }
+
+    override fun getStatusCounts(): Flow<Map<String, Int>> {
+        return dao.getStatusCounts().map { list -> list.associate { it.status to it.count } }
+    }
+
+    override fun getTotalProfit(): Flow<Double?> = dao.getTotalProfit()
+
+    override fun getTotalCount(): Flow<Int> = dao.getTotalCount()
 
     override suspend fun insertWorkLog(workLog: WorkLog): Long {
         val id = dao.insertWorkLog(workLog.toEntity())

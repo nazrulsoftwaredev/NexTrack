@@ -258,6 +258,20 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_25_26 = object : Migration(25, 26) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // New indexes for enterprise-scale queries
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_status` ON `work_logs` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_category` ON `work_logs` (`category`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_priority` ON `work_logs` (`priority`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_status_date` ON `work_logs` (`status`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_networkEntityId_date` ON `work_logs` (`networkEntityId`, `date`)")
+            // FTS table for full-text search
+            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `work_logs_fts` USING FTS4(`title`, `notes`, `category`, `location`, content=`work_logs`)")
+            db.execSQL("INSERT INTO work_logs_fts(work_logs_fts) VALUES('rebuild')")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -272,7 +286,7 @@ object DatabaseModule {
                 MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, 
                 MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, 
                 MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
-                MIGRATION_24_25
+                MIGRATION_24_25, MIGRATION_25_26
             )
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {

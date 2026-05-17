@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.domain.repository
 
+import androidx.paging.PagingSource
 import com.nazrul.nextrack.core.domain.model.ClientInsight
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import kotlinx.coroutines.flow.Flow
@@ -13,4 +14,22 @@ interface WorkLogRepository {
     suspend fun insertWorkLog(workLog: WorkLog): Long
     suspend fun updateWorkLog(workLog: WorkLog)
     suspend fun deleteWorkLog(workLog: WorkLog)
+
+    // Enterprise paged queries
+    fun getWorkLogsFilteredPaged(
+        status: String? = null,
+        category: String? = null,
+        clientId: Long? = null,
+        fromDate: Long? = null,
+        toDate: Long? = null,
+        minIncome: Double? = null,
+        maxIncome: Double? = null,
+        search: String? = null,
+        sortBy: String = "DATE_DESC"
+    ): PagingSource<Int, WorkLog>
+
+    fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLog>
+    fun getStatusCounts(): Flow<Map<String, Int>>
+    fun getTotalProfit(): Flow<Double?>
+    fun getTotalCount(): Flow<Int>
 }

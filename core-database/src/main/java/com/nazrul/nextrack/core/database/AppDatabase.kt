@@ -20,13 +20,14 @@ import com.nazrul.nextrack.core.database.entity.*
         GoalEntity::class,
         NetworkEntityFts::class,
         TransactionFts::class,
+        WorkLogFts::class,
         PendingSyncActionEntity::class,
         ItemEntity::class,
         WorkflowTemplateEntity::class,
         WorkflowStepEntity::class,
         WorkLogStepEntity::class
     ],
-    version = 25,
+    version = 26,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

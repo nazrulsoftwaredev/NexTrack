@@ -124,8 +124,7 @@ class SmsTransactionImporterTest {
 
         val result = importer.importNewMessages()
 
-        // DBBL SMS without account number in body won't match any wallet by account number
-        // so it gets skipped (no default wallet fallback)
-        assertEquals(0, result.importedCount)
+        // DBBL SMS falls back to first available wallet when no account match
+        assertEquals(1, result.importedCount)
     }
 }

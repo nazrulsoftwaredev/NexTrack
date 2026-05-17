@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.database.dao
 
+import androidx.paging.PagingSource
 import androidx.room.*
 import com.nazrul.nextrack.core.database.entity.WorkLogEntity
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,56 @@ interface WorkLogDao {
 
     @Query("SELECT category, COUNT(*) as count, SUM(income) as total FROM work_logs WHERE date BETWEEN :start AND :end AND status = 'COMPLETED' GROUP BY category ORDER BY total DESC")
     fun getCategoryAnalytics(start: Long, end: Long): Flow<List<WorkLogCategoryResult>>
+
+    // --- Enterprise paged queries ---
+
+    @Query("""
+        SELECT * FROM work_logs
+        WHERE (:status IS NULL OR status = :status)
+        AND (:category IS NULL OR category = :category)
+        AND (:clientId IS NULL OR networkEntityId = :clientId)
+        AND (:fromDate IS NULL OR date >= :fromDate)
+        AND (:toDate IS NULL OR date <= :toDate)
+        AND (:minIncome IS NULL OR income >= :minIncome)
+        AND (:maxIncome IS NULL OR income <= :maxIncome)
+        AND (:search IS NULL OR title LIKE '%' || :search || '%' OR category LIKE '%' || :search || '%')
+        ORDER BY
+            CASE WHEN :sortBy = 'DATE_DESC' THEN date END DESC,
+            CASE WHEN :sortBy = 'DATE_ASC' THEN date END ASC,
+            CASE WHEN :sortBy = 'INCOME_DESC' THEN income END DESC,
+            CASE WHEN :sortBy = 'INCOME_ASC' THEN income END ASC,
+            date DESC
+    """)
+    fun getWorkLogsFilteredPaged(
+        status: String? = null,
+        category: String? = null,
+        clientId: Long? = null,
+        fromDate: Long? = null,
+        toDate: Long? = null,
+        minIncome: Double? = null,
+        maxIncome: Double? = null,
+        search: String? = null,
+        sortBy: String = "DATE_DESC"
+    ): PagingSource<Int, WorkLogEntity>
+
+    @Query("""
+        SELECT work_logs.* FROM work_logs
+        JOIN work_logs_fts ON work_logs.rowid = work_logs_fts.rowid
+        WHERE work_logs_fts MATCH :query
+        ORDER BY work_logs.date DESC
+    """)
+    fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLogEntity>
+
+    // --- DB-level stats ---
+
+    @Query("SELECT status, COUNT(*) as count FROM work_logs GROUP BY status")
+    fun getStatusCounts(): Flow<List<StatusCountResult>>
+
+    @Query("SELECT SUM(income - expense - workerCost - equipmentCost - transportCost) FROM work_logs WHERE status = 'Completed'")
+    fun getTotalProfit(): Flow<Double?>
+
+    @Query("SELECT COUNT(*) FROM work_logs")
+    fun getTotalCount(): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkLog(workLog: WorkLogEntity): Long
@@ -61,6 +112,11 @@ interface WorkLogDao {
     @Delete
     suspend fun deleteWorkLog(workLog: WorkLogEntity)
 }
+
+data class StatusCountResult(
+    val status: String,
+    val count: Int
+)
 
 data class WorkLogCategoryResult(
     val category: String,
