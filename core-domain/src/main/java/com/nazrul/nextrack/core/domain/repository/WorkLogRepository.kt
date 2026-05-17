@@ -32,4 +32,13 @@ interface WorkLogRepository {
     fun getStatusCounts(): Flow<Map<String, Int>>
     fun getTotalProfit(): Flow<Double?>
     fun getTotalCount(): Flow<Int>
+
+    // Smart chips
+    fun getOverdueCount(today: Long): Flow<Int>
+    fun getTodayCount(todayStart: Long, todayEnd: Long): Flow<Int>
+    fun getUnpaidTotal(): Flow<Double?>
+    fun getEmergencyCount(): Flow<Int>
+
+    // Upcoming
+    fun getUpcomingWorkLogs(fromDate: Long, limit: Int = 20): Flow<List<WorkLog>>
 }

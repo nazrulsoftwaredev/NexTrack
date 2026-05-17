@@ -78,6 +78,23 @@ interface WorkLogDao {
     @Query("SELECT COUNT(*) FROM work_logs")
     fun getTotalCount(): Flow<Int>
 
+    // Smart chip queries
+    @Query("SELECT COUNT(*) FROM work_logs WHERE status NOT IN ('Completed','Cancelled') AND date < :today")
+    fun getOverdueCount(today: Long): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM work_logs WHERE date BETWEEN :todayStart AND :todayEnd AND status NOT IN ('Completed','Cancelled')")
+    fun getTodayCount(todayStart: Long, todayEnd: Long): Flow<Int>
+
+    @Query("SELECT SUM(income - paidAmount) FROM work_logs WHERE income > paidAmount AND status = 'Completed'")
+    fun getUnpaidTotal(): Flow<Double?>
+
+    @Query("SELECT COUNT(*) FROM work_logs WHERE priority = 'High' AND status NOT IN ('Completed','Cancelled')")
+    fun getEmergencyCount(): Flow<Int>
+
+    // Upcoming radar
+    @Query("SELECT * FROM work_logs WHERE date >= :fromDate AND status NOT IN ('Completed','Cancelled') ORDER BY date ASC LIMIT :limit")
+    fun getUpcomingWorkLogs(fromDate: Long, limit: Int = 20): Flow<List<WorkLogEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkLog(workLog: WorkLogEntity): Long
 

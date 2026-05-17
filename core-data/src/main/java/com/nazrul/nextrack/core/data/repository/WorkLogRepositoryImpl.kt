@@ -84,6 +84,18 @@ class WorkLogRepositoryImpl @Inject constructor(
 
     override fun getTotalCount(): Flow<Int> = dao.getTotalCount()
 
+    override fun getOverdueCount(today: Long): Flow<Int> = dao.getOverdueCount(today)
+
+    override fun getTodayCount(todayStart: Long, todayEnd: Long): Flow<Int> = dao.getTodayCount(todayStart, todayEnd)
+
+    override fun getUnpaidTotal(): Flow<Double?> = dao.getUnpaidTotal()
+
+    override fun getEmergencyCount(): Flow<Int> = dao.getEmergencyCount()
+
+    override fun getUpcomingWorkLogs(fromDate: Long, limit: Int): Flow<List<WorkLog>> {
+        return dao.getUpcomingWorkLogs(fromDate, limit).map { list -> list.map { it.toModel() } }
+    }
+
     override suspend fun insertWorkLog(workLog: WorkLog): Long {
         val id = dao.insertWorkLog(workLog.toEntity())
         val saved = workLog.copy(id = id)

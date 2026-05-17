@@ -33,6 +33,9 @@ import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import com.nazrul.nextrack.features.work.components.CompactProjectRow
+import com.nazrul.nextrack.features.work.components.SmartChips
+import com.nazrul.nextrack.features.work.components.UpcomingRadar
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -48,6 +51,13 @@ fun WorkScreen(
     val statusCounts by viewModel.statusCounts.collectAsState()
     val selectedStatus by viewModel.selectedStatus.collectAsState()
     val clients by viewModel.clients.collectAsState()
+
+    // Smart chip data
+    val overdueCount by viewModel.overdueCount.collectAsState()
+    val todayCount by viewModel.todayCount.collectAsState()
+    val unpaidTotal by viewModel.unpaidTotal.collectAsState()
+    val emergencyCount by viewModel.emergencyCount.collectAsState()
+    val upcomingWork by viewModel.upcomingWork.collectAsState()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showEarnings by remember { mutableStateOf(false) }
@@ -66,6 +76,30 @@ fun WorkScreen(
                 SearchBar(searchQuery) { query ->
                     searchQuery = query
                     viewModel.setSearch(query)
+                }
+            }
+
+            // Smart attention chips
+            item {
+                SmartChips(
+                    overdueCount = overdueCount,
+                    todayCount = todayCount,
+                    unpaidTotal = unpaidTotal,
+                    emergencyCount = emergencyCount,
+                    onOverdueClick = { viewModel.setStatusFilter("All") /* TODO: overdue filter */ },
+                    onTodayClick = { viewModel.setStatusFilter("All") /* TODO: today filter */ },
+                    onUnpaidClick = { viewModel.setStatusFilter("Completed") },
+                    onEmergencyClick = { viewModel.setStatusFilter("All") /* TODO: priority filter */ }
+                )
+            }
+
+            // Upcoming work radar
+            if (upcomingWork.isNotEmpty() && selectedStatus == "All" && searchQuery.isBlank()) {
+                item {
+                    UpcomingRadar(
+                        workLogs = upcomingWork,
+                        onWorkClick = { onNavigateToProjectDetails(it.id) }
+                    )
                 }
             }
 
@@ -120,7 +154,7 @@ fun WorkScreen(
             ) { index ->
                 val log = pagedItems[index] ?: return@items
                 val client = clients.find { it.id == log.networkEntityId }
-                ProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) })
+                CompactProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) })
             }
 
             // Append loading

@@ -19,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.*
 import javax.inject.Inject
 
 data class WorkStats(
@@ -82,6 +83,25 @@ class WorkViewModel @Inject constructor(
     // DB-level stats (no in-memory computation)
     val statusCounts: StateFlow<Map<String, Int>> = workLogRepository.getStatusCounts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    // Smart chip data
+    private val todayStart = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    private val todayEnd = todayStart + 86400000L
+
+    val overdueCount: StateFlow<Int> = workLogRepository.getOverdueCount(todayStart)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    val todayCount: StateFlow<Int> = workLogRepository.getTodayCount(todayStart, todayEnd)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    val unpaidTotal: StateFlow<Double> = workLogRepository.getUnpaidTotal().map { it ?: 0.0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+    val emergencyCount: StateFlow<Int> = workLogRepository.getEmergencyCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    // Upcoming work radar
+    val upcomingWork: StateFlow<List<com.nazrul.nextrack.core.domain.model.WorkLog>> = workLogRepository.getUpcomingWorkLogs(todayStart)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val stats: StateFlow<WorkStats> = combine(
         workLogRepository.getStatusCounts(),
