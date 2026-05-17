@@ -36,6 +36,14 @@ import com.nazrul.nextrack.features.dashboard.formatToBDT
 import com.nazrul.nextrack.features.work.components.CompactProjectRow
 import com.nazrul.nextrack.features.work.components.SmartChips
 import com.nazrul.nextrack.features.work.components.UpcomingRadar
+import com.nazrul.nextrack.features.work.components.ActiveFilterPills
+import com.nazrul.nextrack.features.work.components.ViewModeToggle
+import com.nazrul.nextrack.features.work.components.WorkFilterSheet
+import com.nazrul.nextrack.features.work.components.WorkTableHeader
+import com.nazrul.nextrack.features.work.components.WorkTableRow
+import com.nazrul.nextrack.features.work.components.WorkViewMode
+import com.nazrul.nextrack.features.work.data.WorkFilter
+import com.nazrul.nextrack.features.work.data.WorkSortType
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -61,6 +69,9 @@ fun WorkScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showEarnings by remember { mutableStateOf(false) }
+    var viewMode by rememberSaveable { mutableStateOf(WorkViewMode.COMPACT) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+    val filter by viewModel.filter.collectAsState()
 
     val listState = rememberLazyListState()
 
@@ -130,12 +141,26 @@ fun WorkScreen(
 
             // Count header
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("${pagedItems.itemCount} projects", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                    if (searchQuery.isNotBlank()) {
-                        Text("filtered", style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ViewModeToggle(current = viewMode, onModeChange = { viewMode = it })
+                        Surface(onClick = { showFilterSheet = true }, shape = RoundedCornerShape(8.dp), color = Neutral750) {
+                            Text("Filter", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = Neutral400)
+                        }
                     }
                 }
+            }
+
+            // Active filter pills
+            item {
+                ActiveFilterPills(
+                    filter = filter,
+                    onRemoveStatus = { viewModel.setStatusFilter("All") },
+                    onRemoveDate = { viewModel.setDateRange(null, null) },
+                    onRemoveSort = { viewModel.setSort(WorkSortType.DATE_DESC) },
+                    onClearAll = { viewModel.clearFilters() }
+                )
             }
 
             // Paged Project List
@@ -148,13 +173,21 @@ fun WorkScreen(
                 item { EmptyState(selectedStatus, searchQuery) }
             }
 
+            // Table header (sticky)
+            if (viewMode == WorkViewMode.TABLE && pagedItems.itemCount > 0) {
+                item { WorkTableHeader() }
+            }
+
             items(
                 count = pagedItems.itemCount,
                 key = pagedItems.itemKey { it.id }
             ) { index ->
                 val log = pagedItems[index] ?: return@items
                 val client = clients.find { it.id == log.networkEntityId }
-                CompactProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) })
+                when (viewMode) {
+                    WorkViewMode.COMPACT -> CompactProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) })
+                    WorkViewMode.TABLE -> WorkTableRow(log, client, onClick = { onNavigateToProjectDetails(log.id) })
+                }
             }
 
             // Append loading
@@ -166,6 +199,18 @@ fun WorkScreen(
                 }
             }
         }
+    }
+
+    if (showFilterSheet) {
+        WorkFilterSheet(
+            currentFilter = filter,
+            onApply = { newFilter ->
+                newFilter.status?.let { viewModel.setStatusFilter(it) } ?: viewModel.setStatusFilter("All")
+                viewModel.setSort(newFilter.sortBy)
+                viewModel.setDateRange(newFilter.fromDate, newFilter.toDate)
+            },
+            onDismiss = { showFilterSheet = false }
+        )
     }
 }
 
