@@ -26,6 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.ui.theme.*
@@ -39,38 +42,17 @@ fun WorkScreen(
     onNavigateToProjectDetails: (Long) -> Unit = {},
     viewModel: WorkViewModel = hiltViewModel()
 ) {
-    val filteredLogs by viewModel.filteredWorkLogs.collectAsState()
+    val pagedItems = viewModel.pagedWorkLogs.collectAsLazyPagingItems()
     val stats by viewModel.stats.collectAsState()
     val categoryEarnings by viewModel.categoryEarnings.collectAsState()
     val statusCounts by viewModel.statusCounts.collectAsState()
     val selectedStatus by viewModel.selectedStatus.collectAsState()
     val clients by viewModel.clients.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showEarnings by remember { mutableStateOf(false) }
 
-    // Filter by search
-    val displayLogs = remember(filteredLogs, searchQuery) {
-        if (searchQuery.isBlank()) filteredLogs
-        else filteredLogs.filter {
-            it.title.contains(searchQuery, true) || it.category.contains(searchQuery, true)
-        }
-    }
-
-    // Infinite scroll: render 50 initially, load more as user scrolls
-    var visibleCount by remember { mutableIntStateOf(50) }
     val listState = rememberLazyListState()
-    LaunchedEffect(selectedStatus, searchQuery) { visibleCount = 50 }
-
-    // Auto-load more when near bottom
-    val shouldLoadMore by remember {
-        derivedStateOf {
-            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisible >= visibleCount - 5 && visibleCount < displayLogs.size
-        }
-    }
-    LaunchedEffect(shouldLoadMore) { if (shouldLoadMore) visibleCount += 50 }
 
     Scaffold(containerColor = NexTheme.colors.background) { padding ->
         LazyColumn(
@@ -78,16 +60,17 @@ fun WorkScreen(
             modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
             contentPadding = PaddingValues(bottom = 100.dp)
         ) {
-            // Compact Stats Row
             item { CompactStats(stats) }
 
-            // Search Bar
-            item { SearchBar(searchQuery) { searchQuery = it } }
+            item {
+                SearchBar(searchQuery) { query ->
+                    searchQuery = query
+                    viewModel.setSearch(query)
+                }
+            }
 
-            // Status Tabs (sticky feel via LazyRow)
             item { StatusTabs(selectedStatus, statusCounts) { viewModel.setStatusFilter(it) } }
 
-            // Collapsible Category Earnings
             if (categoryEarnings.isNotEmpty() && selectedStatus == "All") {
                 item {
                     Surface(
@@ -114,22 +97,38 @@ fun WorkScreen(
             // Count header
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${displayLogs.size} projects", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    Text("${pagedItems.itemCount} projects", style = MaterialTheme.typography.labelSmall, color = Neutral500)
                     if (searchQuery.isNotBlank()) {
                         Text("filtered", style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.primary)
                     }
                 }
             }
 
-            // Project List
-            if (isLoading) {
-                items(8) { ProjectCardSkeleton() }
-            } else if (displayLogs.isEmpty()) {
+            // Paged Project List
+            when (pagedItems.loadState.refresh) {
+                is LoadState.Loading -> items(6) { ProjectCardSkeleton() }
+                else -> {}
+            }
+
+            if (pagedItems.itemCount == 0 && pagedItems.loadState.refresh is LoadState.NotLoading) {
                 item { EmptyState(selectedStatus, searchQuery) }
-            } else {
-                items(displayLogs.take(visibleCount), key = { it.id }) { log ->
-                    val client = clients.find { it.id == log.networkEntityId }
-                    ProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) })
+            }
+
+            items(
+                count = pagedItems.itemCount,
+                key = pagedItems.itemKey { it.id }
+            ) { index ->
+                val log = pagedItems[index] ?: return@items
+                val client = clients.find { it.id == log.networkEntityId }
+                ProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) })
+            }
+
+            // Append loading
+            if (pagedItems.loadState.append is LoadState.Loading) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(24.dp), color = NexTheme.colors.primary, strokeWidth = 2.dp)
+                    }
                 }
             }
         }

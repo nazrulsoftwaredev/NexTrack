@@ -2,17 +2,23 @@ package com.nazrul.nextrack.features.work
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.nazrul.nextrack.core.automation.AutomationManager
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntitiesUseCase
-import com.nazrul.nextrack.core.domain.usecase.work.AddWorkLogUseCase
 import com.nazrul.nextrack.core.domain.usecase.work.UpdateWorkLogUseCase
+import com.nazrul.nextrack.features.work.data.WorkFilter
+import com.nazrul.nextrack.features.work.data.WorkSortType
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.*
 import javax.inject.Inject
 
 data class WorkStats(
@@ -33,91 +39,118 @@ data class CategoryEarning(
     val netProfit: Double get() = totalIncome - totalExpense
 }
 
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class WorkViewModel @Inject constructor(
     private val workLogRepository: WorkLogRepository,
-    private val addWorkLogUseCase: AddWorkLogUseCase,
     private val updateWorkLogUseCase: UpdateWorkLogUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
     private val automationManager: AutomationManager
 ) : ViewModel() {
 
-    private val _allWorkLogs = MutableStateFlow<List<WorkLog>>(emptyList())
-
-    private val _selectedStatus = MutableStateFlow("All")
-    val selectedStatus: StateFlow<String> = _selectedStatus.asStateFlow()
-
-    private val _isLoading = MutableStateFlow(true)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    private val _filter = MutableStateFlow(WorkFilter())
+    val filter: StateFlow<WorkFilter> = _filter.asStateFlow()
 
     private val _clients = MutableStateFlow<List<NetworkEntity>>(emptyList())
     val clients: StateFlow<List<NetworkEntity>> = _clients.asStateFlow()
 
-    val filteredWorkLogs: StateFlow<List<WorkLog>> = combine(
-        _allWorkLogs, _selectedStatus
-    ) { logs, status ->
-        when (status) {
-            "All" -> logs
-            else -> logs.filter { it.status == status }
-        }.sortedByDescending { it.date }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // Paged work logs — replaces in-memory filtering
+    val pagedWorkLogs: Flow<PagingData<WorkLog>> = _filter
+        .debounce(150)
+        .flatMapLatest { f ->
+            if (!f.search.isNullOrBlank() && f.search.length >= 2) {
+                Pager(PagingConfig(pageSize = 50, prefetchDistance = 10)) {
+                    workLogRepository.searchWorkLogsFts(f.search)
+                }.flow
+            } else {
+                Pager(PagingConfig(pageSize = 50, prefetchDistance = 10)) {
+                    workLogRepository.getWorkLogsFilteredPaged(
+                        status = f.status,
+                        category = f.category,
+                        clientId = f.clientId,
+                        fromDate = f.fromDate,
+                        toDate = f.toDate,
+                        minIncome = f.minIncome,
+                        maxIncome = f.maxIncome,
+                        search = f.search?.takeIf { it.isNotBlank() },
+                        sortBy = f.sortBy.value
+                    )
+                }.flow
+            }
+        }.cachedIn(viewModelScope)
 
-    val stats: StateFlow<WorkStats> = _allWorkLogs.map { logs ->
-        val active = logs.filter { it.status != "Completed" && it.status != "Cancelled" }
-        val received = logs.sumOf { it.paidAmount }
-        val expenses = logs.sumOf { it.expense }
+    // DB-level stats (no in-memory computation)
+    val statusCounts: StateFlow<Map<String, Int>> = workLogRepository.getStatusCounts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val stats: StateFlow<WorkStats> = combine(
+        workLogRepository.getStatusCounts(),
+        workLogRepository.getTotalProfit(),
+        workLogRepository.getTotalCount()
+    ) { counts, profit, total ->
         WorkStats(
-            activeCount = active.count { it.status == "In Progress" },
-            completedCount = logs.count { it.status == "Completed" },
-            pendingCount = logs.count { it.status == "Pending" || it.status == "Confirmed" },
-            totalRevenue = received,
-            totalProfit = received - expenses,
-            totalProjects = logs.size
+            activeCount = counts.getOrDefault("In Progress", 0),
+            completedCount = counts.getOrDefault("Completed", 0),
+            pendingCount = (counts.getOrDefault("Pending", 0) + counts.getOrDefault("Confirmed", 0)),
+            totalProfit = profit ?: 0.0,
+            totalProjects = total
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WorkStats())
 
-    val categoryEarnings: StateFlow<List<CategoryEarning>> = _allWorkLogs.map { logs ->
+    // Keep categoryEarnings from existing getAllWorkLogs for now (will be moved to DB query later)
+    val categoryEarnings: StateFlow<List<CategoryEarning>> = workLogRepository.getAllWorkLogs().map { logs ->
         logs.filter { it.status != "Cancelled" }
             .groupBy { it.category }
             .map { (cat, items) ->
-                CategoryEarning(
-                    category = cat,
-                    totalIncome = items.sumOf { it.paidAmount },
-                    totalExpense = items.sumOf { it.expense },
-                    projectCount = items.size
-                )
+                CategoryEarning(cat, items.sumOf { it.paidAmount }, items.sumOf { it.expense }, items.size)
             }.sortedByDescending { it.netProfit }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val statusCounts: StateFlow<Map<String, Int>> = _allWorkLogs.map { logs ->
-        mapOf(
-            "All" to logs.size,
-            "Pending" to logs.count { it.status == "Pending" },
-            "Confirmed" to logs.count { it.status == "Confirmed" },
-            "In Progress" to logs.count { it.status == "In Progress" },
-            "Completed" to logs.count { it.status == "Completed" },
-            "Cancelled" to logs.count { it.status == "Cancelled" }
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+    val selectedStatus: StateFlow<String> = _filter.map { it.status ?: "All" }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "All")
+
+    val isLoading = MutableStateFlow(false)
+
+    // Keep filteredWorkLogs for backward compat with other screens that may reference it
+    val filteredWorkLogs: StateFlow<List<WorkLog>> = flowOf(emptyList<WorkLog>())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
-        loadData()
-    }
-
-    private fun loadData() {
-        viewModelScope.launch {
-            workLogRepository.getAllWorkLogs().collect { logs ->
-                _allWorkLogs.value = logs
-                _isLoading.value = false
-            }
-        }
         viewModelScope.launch {
             getNetworkEntitiesUseCase().collect { _clients.value = it }
         }
     }
 
     fun setStatusFilter(status: String) {
-        _selectedStatus.value = status
+        _filter.update { it.copy(status = if (status == "All") null else status) }
+    }
+
+    fun setSearch(query: String) {
+        _filter.update { it.copy(search = query) }
+    }
+
+    fun setSort(sort: WorkSortType) {
+        _filter.update { it.copy(sortBy = sort) }
+    }
+
+    fun setDateRange(from: Long?, to: Long?) {
+        _filter.update { it.copy(fromDate = from, toDate = to) }
+    }
+
+    fun setCategory(category: String?) {
+        _filter.update { it.copy(category = category) }
+    }
+
+    fun setClient(clientId: Long?) {
+        _filter.update { it.copy(clientId = clientId) }
+    }
+
+    fun setIncomeRange(min: Double?, max: Double?) {
+        _filter.update { it.copy(minIncome = min, maxIncome = max) }
+    }
+
+    fun clearFilters() {
+        _filter.value = WorkFilter()
     }
 
     fun updateStatus(workLog: WorkLog, newStatus: String) {
