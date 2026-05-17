@@ -1,6 +1,8 @@
 package com.nazrul.nextrack.features.work.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -15,7 +17,7 @@ import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.work.data.WorkFilter
 import com.nazrul.nextrack.features.work.data.WorkSortType
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WorkFilterSheet(
     currentFilter: WorkFilter,
