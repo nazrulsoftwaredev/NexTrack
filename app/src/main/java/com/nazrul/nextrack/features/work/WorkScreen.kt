@@ -1,7 +1,9 @@
 package com.nazrul.nextrack.features.work
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -127,7 +129,7 @@ fun WorkScreen(
             } else {
                 items(displayLogs.take(visibleCount), key = { it.id }) { log ->
                     val client = clients.find { it.id == log.networkEntityId }
-                    ProjectRow(log, client) { onNavigateToProjectDetails(log.id) }
+                    ProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) })
                 }
             }
         }
@@ -271,21 +273,26 @@ private fun EarningRow(item: CategoryEarning) {
 
 // ─── Project Row (Dense, scannable) ─────────────────────────────────────────────
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProjectRow(log: WorkLog, client: NetworkEntity?, onClick: () -> Unit) {
+private fun ProjectRow(log: WorkLog, client: NetworkEntity?, onClick: () -> Unit, onStatusChange: (String) -> Unit = {}) {
     val statusColor = getTabColor(log.status)
     val netProfit = log.paidAmount - log.expense
+    var showMenu by remember { mutableStateOf(false) }
 
     Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .combinedClickable(onClick = onClick, onLongClick = { showMenu = true }),
         color = Color.Transparent,
         shape = RoundedCornerShape(10.dp)
     ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Box {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             // Status indicator
             Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
             Spacer(Modifier.width(12.dp))
@@ -313,6 +320,14 @@ private fun ProjectRow(log: WorkLog, client: NetworkEntity?, onClick: () -> Unit
                     color = if (netProfit > 0) Success400 else if (netProfit < 0) Error400 else Neutral300
                 )
                 Text(formatRelativeDate(log.date), style = MaterialTheme.typography.labelSmall, color = Neutral600)
+            }
+        }
+            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(text = { Text("Edit") }, onClick = { showMenu = false; onClick() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                val statuses = listOf("Pending", "Confirmed", "In Progress", "Completed", "Cancelled")
+                statuses.filter { it != log.status }.forEach { status ->
+                    DropdownMenuItem(text = { Text(status) }, onClick = { showMenu = false; onStatusChange(status) }, leadingIcon = { Icon(Icons.Default.SwapHoriz, null, tint = getTabColor(status)) })
+                }
             }
         }
     }

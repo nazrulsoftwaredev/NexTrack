@@ -1,5 +1,7 @@
 package com.nazrul.nextrack.features.work.details
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -24,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -101,7 +104,7 @@ fun ProjectDetailsScreen(
                             OutlinedButton(onClick = { showExpenseModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Primary400.copy(alpha = 0.3f))) {
                                 Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, modifier = Modifier.size(16.dp), tint = Primary400); Spacer(Modifier.width(4.dp)); Text("Expense", color = Primary400, style = MaterialTheme.typography.labelMedium)
                             }
-                            if (p.progress >= 100 || steps.isEmpty()) {
+                            if ((p.progress >= 100 || steps.isEmpty()) && p.status != "Completed") {
                                 Button(onClick = { showCloseModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Success400)) {
                                     Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp), tint = Color.Black); Spacer(Modifier.width(4.dp)); Text("Finish", fontWeight = FontWeight.Bold, color = Color.Black, style = MaterialTheme.typography.labelMedium)
                                 }
@@ -131,7 +134,11 @@ fun ProjectDetailsScreen(
                         }
                         if (steps.isNotEmpty()) {
                             items(steps, key = { it.id }) { step ->
-                                WorkflowStepItem(step, step == steps.last(), onToggle = { viewModel.toggleStep(step) }, onEdit = { editingStep = step }, onDelete = { deletingStep = step })
+                                val sortedSteps = steps.sortedBy { it.order }
+                                val firstUncheckedIndex = sortedSteps.indexOfFirst { !it.isCompleted }
+                                val stepIndex = sortedSteps.indexOf(step)
+                                val canToggle = stepIndex == firstUncheckedIndex || (step.isCompleted && stepIndex == firstUncheckedIndex - 1)
+                                WorkflowStepItem(step, step == steps.last(), enabled = canToggle, onToggle = { if (canToggle) viewModel.toggleStep(step) }, onEdit = { editingStep = step }, onDelete = { deletingStep = step })
                             }
                         } else {
                             item { EmptyWorkflowState() }
@@ -204,6 +211,7 @@ private fun ProjectHeaderCard(project: WorkLog) {
 
 @Composable
 private fun ClientCard(client: NetworkEntity?) {
+    val context = LocalContext.current
     Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.03f), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(NexTheme.colors.primary.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
@@ -214,8 +222,16 @@ private fun ClientCard(client: NetworkEntity?) {
                 Text(client?.name ?: "Unknown Client", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Neutral100)
                 Text(client?.phone ?: "No phone number", style = MaterialTheme.typography.labelSmall, color = Neutral400)
             }
-            IconButton(onClick = {}) { Icon(Icons.Default.Call, null, tint = Neutral300, modifier = Modifier.size(20.dp)) }
-            IconButton(onClick = {}) { Icon(Icons.AutoMirrored.Filled.Chat, null, tint = Neutral300, modifier = Modifier.size(20.dp)) }
+            IconButton(onClick = {
+                client?.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                }
+            }, enabled = !client?.phone.isNullOrBlank()) { Icon(Icons.Default.Call, null, tint = if (!client?.phone.isNullOrBlank()) Success400 else Neutral600, modifier = Modifier.size(20.dp)) }
+            IconButton(onClick = {
+                client?.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                    context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")))
+                }
+            }, enabled = !client?.phone.isNullOrBlank()) { Icon(Icons.AutoMirrored.Filled.Chat, null, tint = if (!client?.phone.isNullOrBlank()) Primary400 else Neutral600, modifier = Modifier.size(20.dp)) }
         }
     }
 }
@@ -281,11 +297,11 @@ private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextra
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun WorkflowStepItem(step: WorkLogStep, isLast: Boolean, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val tint = if (step.isCompleted) Success400 else Neutral600
+private fun WorkflowStepItem(step: WorkLogStep, isLast: Boolean, enabled: Boolean = true, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val tint = if (step.isCompleted) Success400 else if (enabled) Neutral600 else Neutral700
     var showMenu by remember { mutableStateOf(false) }
 
-    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { showMenu = true }).padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { if (enabled) onToggle() }, onLongClick = { showMenu = true }).padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(32.dp)) {
             Icon(if (step.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, tint = tint, modifier = Modifier.size(24.dp))
             if (!isLast) { Box(Modifier.width(2.dp).height(48.dp).background(tint.copy(alpha = 0.2f))) }
@@ -387,12 +403,27 @@ private fun RecordPaymentModal(wallets: List<com.nazrul.nextrack.core.domain.mod
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StepDialog(title: String, initialTitle: String = "", initialDescription: String = "", onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
     var stepTitle by remember { mutableStateOf(initialTitle) }
     var stepDesc by remember { mutableStateOf(initialDescription) }
-    AlertDialog(onDismissRequest = onDismiss, containerColor = Neutral850, title = { Text(title, color = Neutral100) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { OutlinedTextField(value = stepTitle, onValueChange = { stepTitle = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true); OutlinedTextField(value = stepDesc, onValueChange = { stepDesc = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true) } },
-        confirmButton = { TextButton(onClick = { if (stepTitle.isNotBlank()) onConfirm(stepTitle, stepDesc) }, enabled = stepTitle.isNotBlank()) { Text("Save", color = NexTheme.colors.primary) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Neutral400) } })
+    com.nazrul.nextrack.core.ui.components.AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp).navigationBarsPadding().imePadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Neutral100)
+            OutlinedTextField(value = stepTitle, onValueChange = { stepTitle = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = stepDesc, onValueChange = { stepDesc = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { if (stepTitle.isNotBlank()) onConfirm(stepTitle, stepDesc) },
+                enabled = stepTitle.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NexTheme.colors.primary)
+            ) { Text("Save", fontWeight = FontWeight.Bold) }
+        }
+    }
 }

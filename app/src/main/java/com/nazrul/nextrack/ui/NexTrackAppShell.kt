@@ -177,6 +177,8 @@ fun NexTrackAppShell(
                             onNavigateToDueDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) },
                             onNavigateToAddWallet = { navController.navigate(Screen.AddWallet.route) },
                             onNavigateToTimeline = { navController.navigate(Screen.Timeline.route) },
+                            onNavigateToDues = { navController.navigate(Screen.Dues.route) },
+                            onNavigateToWallets = { navController.navigate(Screen.Wallets.route) },
                             onProfileClick = { activeModal = AppModal.ProfileHub }
                         )
                     }

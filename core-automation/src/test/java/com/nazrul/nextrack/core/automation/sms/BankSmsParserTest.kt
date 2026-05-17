@@ -51,6 +51,44 @@ class BankSmsParserTest {
     }
 
     @Test
+    fun `parses DBBL balance from NetBal format`() {
+        every { config.hasAllowedSenders() } returns true
+        every { config.getAllowedSenders() } returns setOf("DBBL", "16216")
+
+        val message = SmsMessage(
+            id = 4,
+            address = "DBBL",
+            body = "Tk1.00 paid through e-Commerce gateway. NetBal: Tk19.00 TxnId: 6377071962 Date:09-APR-26 05:34:12 pm. Don't share your PIN with anybody",
+            date = 1744176852000L
+        )
+
+        val parsed = parser.parse(message)
+
+        assertEquals(19.0, parsed?.balanceAfter)
+        assertEquals("Purchase", parsed?.categoryString)
+    }
+
+    @Test
+    fun `parses DBBL with carrier-prefixed sender`() {
+        every { config.hasAllowedSenders() } returns true
+        every { config.getAllowedSenders() } returns setOf("DBBL", "16216")
+
+        val message = SmsMessage(
+            id = 5,
+            address = "AD-DBBL",
+            body = "Tk5,000.00 withdrawn from ATM. NetBal: Tk15,000.00 TxnId: 9988776655 Date:10-MAY-26 03:00:00 pm.",
+            date = 1747130400000L
+        )
+
+        val parsed = parser.parse(message)
+
+        assertEquals(5000.0, parsed?.amount)
+        assertEquals("Expense", parsed?.typeString)
+        assertEquals("Withdrawal", parsed?.categoryString)
+        assertEquals(15000.0, parsed?.balanceAfter)
+    }
+
+    @Test
     fun `extracts BRAC Bank account candidates`() {
         every { config.hasAllowedSenders() } returns true
         every { config.getAllowedSenders() } returns setOf("BRAC-BANK", "BRAC BANK")

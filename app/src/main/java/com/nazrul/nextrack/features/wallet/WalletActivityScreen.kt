@@ -1,6 +1,7 @@
 package com.nazrul.nextrack.features.wallet
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -33,6 +34,8 @@ fun WalletActivityScreen(
 ) {
     val pagedTransactions = viewModel.transactions.collectAsLazyPagingItems()
     val filter by viewModel.filter.collectAsState()
+
+    var selectedTransaction by remember { mutableStateOf<com.nazrul.nextrack.core.domain.model.Transaction?>(null) }
 
     var selectedType by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -153,6 +156,7 @@ fun WalletActivityScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Neutral800, RoundedCornerShape(12.dp))
+                            .clickable { selectedTransaction = transaction }
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -235,5 +239,12 @@ fun WalletActivityScreen(
                 item { Spacer(Modifier.height(16.dp)) }
             }
         }
+    }
+
+    selectedTransaction?.let { txn ->
+        com.nazrul.nextrack.features.common.TransactionDetailModal(
+            transaction = txn,
+            onDismiss = { selectedTransaction = null }
+        )
     }
 }

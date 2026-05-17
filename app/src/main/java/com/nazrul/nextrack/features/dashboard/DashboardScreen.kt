@@ -55,6 +55,8 @@ fun DashboardScreen(
     onNavigateToDueDetails: (Long) -> Unit = {},
     onNavigateToAddWallet: () -> Unit = {},
     onNavigateToTimeline: () -> Unit = {},
+    onNavigateToDues: () -> Unit = {},
+    onNavigateToWallets: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER")
     onProfileClick: () -> Unit = {},
 ) {
@@ -211,6 +213,7 @@ fun DashboardScreen(
                             savingsRate = savingsRate,
                             isVisible = isBalanceVisible,
                             onToggleVisibility = { isBalanceVisible = !isBalanceVisible },
+                            onClick = onNavigateToWallets,
                             monthlyIncome = uiState.monthlyIncome,
                             monthlyExpense = uiState.monthlyExpense
                         )
@@ -222,7 +225,7 @@ fun DashboardScreen(
                 item(key = "due_warning") {
                     if (totalDue > 0) {
                         StaggeredEntrance(visible = showContent, index = 1) {
-                            DueWarningChip(totalDue = totalDue, onClick = onNavigateToAddDue)
+                            DueWarningChip(totalDue = totalDue, onClick = onNavigateToDues)
                         }
                     }
                 }

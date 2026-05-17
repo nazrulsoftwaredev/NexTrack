@@ -171,8 +171,10 @@ class SmsTransactionImporter @Inject constructor(
                 walletIndex[digits.takeLast(4)]?.let { return it.id }
             }
         }
-        // Fallback to full matcher — returns null if no wallet matches
-        return SmsAccountMatcher.resolveWallet(wallets, parsed, parser)?.id
+        // Fallback to full matcher
+        SmsAccountMatcher.resolveWallet(wallets, parsed, parser)?.let { return it.id }
+        // Last resort: assign to first available wallet (ensures recent SMS transactions are visible)
+        return wallets.firstOrNull()?.id
     }
 
     data class ImportResult(

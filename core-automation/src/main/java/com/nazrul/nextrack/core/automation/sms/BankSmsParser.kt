@@ -102,10 +102,13 @@ class BankSmsParser @Inject constructor(
     }
 
     fun isOtpOrPromo(normalized: String): Boolean {
+        // If message has clear transaction signals, don't filter it as OTP/promo
+        val hasTransactionData = TRANSACTION_SIGNALS.any { normalized.contains(it) }
+        if (hasTransactionData && OTP_KEYWORDS.any { normalized.contains(it) }) return false
         if (OTP_KEYWORDS.any { normalized.contains(it) }) return true
         if (PROMO_KEYWORDS.any { normalized.contains(it) }) return true
         if (INFO_KEYWORDS.any { normalized.contains(it) }) return true
-        if (!TRANSACTION_SIGNALS.any { normalized.contains(it) } && normalized.any { it.code in 0x0980..0x09FF }) return true
+        if (!hasTransactionData && normalized.any { it.code in 0x0980..0x09FF }) return true
         return false
     }
 

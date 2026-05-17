@@ -130,12 +130,12 @@ private fun DayItem(
         label = "day_scale"
     )
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) colors.primary else colors.surface,
+        targetValue = if (isSelected) colors.primary else if (hasWork) colors.surface else colors.surface,
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "day_container"
     )
     val contentColor = if (isSelected) colors.background else colors.textPrimary
-    val borderColor = if (isSelected) colors.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.05f)
+    val borderColor = if (isSelected) colors.primary.copy(alpha = 0.35f) else if (hasWork) colors.primary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -166,7 +166,7 @@ private fun DayItem(
                 Text(
                     text = dayNumber,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (hasWork) FontWeight.Bold else FontWeight.SemiBold,
                     color = contentColor
                 )
             }

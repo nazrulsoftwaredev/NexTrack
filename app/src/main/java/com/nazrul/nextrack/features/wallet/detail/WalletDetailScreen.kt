@@ -136,6 +136,21 @@ fun WalletDetailScreen(
         containerColor = colors.background
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            // Radial glow background matching other detail pages
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF1E3A8A).copy(alpha = 0.08f),
+                                Color.Transparent
+                            ),
+                            radius = 500f
+                        )
+                    )
+            )
             WalletTimeline(
                 transactions = transactions,
                 onTransactionClick = { selectedTransaction = it },

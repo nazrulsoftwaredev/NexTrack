@@ -59,9 +59,8 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     val transactions = _filter
-        .debounce(300)
         .flatMapLatest { filter ->
         Pager(
             config = PagingConfig(pageSize = 30, prefetchDistance = 15, initialLoadSize = 60),
@@ -81,7 +80,10 @@ class WalletViewModel @Inject constructor(
     }.cachedIn(viewModelScope)
 
     fun updateSearchQuery(query: String) {
-        _filter.update { it.copy(query = query) }
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(300) // debounce search input
+            _filter.update { it.copy(query = query) }
+        }
     }
 
     fun setTypeFilter(types: Set<String>) {

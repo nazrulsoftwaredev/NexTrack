@@ -85,7 +85,6 @@ fun CalendarScreen(
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     val haptic = LocalHapticFeedback.current
-    var selectedWorkLog by remember { mutableStateOf<WorkLog?>(null) }
 
     // Breathing Ambient Background Light (Matching Dashboard)
     val infiniteTransition = rememberInfiniteTransition(label = "ambient")
@@ -94,12 +93,6 @@ fun CalendarScreen(
             animation = tween(4000, easing = LinearEasing), repeatMode = RepeatMode.Reverse
         ), label = "ambient_alpha"
     )
-
-    if (selectedWorkLog != null) {
-        val client = uiState.networkEntities.find { it.id == selectedWorkLog?.networkEntityId }
-        WorkDetailModal(
-            workLog = selectedWorkLog!!, client = client, onDismiss = { selectedWorkLog = null })
-    }
 
     val primaryColor = NexTheme.colors.primary
     Box(
@@ -235,7 +228,6 @@ fun CalendarScreen(
                     ModernAgendaCard(
                         modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl),
                         workLog = log, onClick = {
-                            selectedWorkLog = log
                             onOpenLog(log.id)
                         })
                 }
@@ -620,7 +612,7 @@ fun MonthGridView(
                                     text = currentDay.toString(),
                                     color = if (isSelected) Color.White else NexTheme.colors.textPrimary,
                                     fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (isSelected || hasLogs) FontWeight.Bold else FontWeight.Medium
                                 )
 
                                 if (hasLogs) {

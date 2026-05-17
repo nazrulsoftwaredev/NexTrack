@@ -17,6 +17,7 @@ enum class TimeRange {
 data class AnalyticsUiState(
     val isLoading: Boolean = false,
     val selectedRange: TimeRange = TimeRange.MONTH,
+    val selectedYear: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR),
     val financialStats: FinancialStats = FinancialStats(),
     val incomeTrends: List<IncomePoint> = emptyList(),
     val trendData: List<TrendPoint> = emptyList(),
@@ -47,6 +48,7 @@ class AnalyticsViewModel @Inject constructor(
     private val _isBalanceVisible = MutableStateFlow(true)
     private val _showExpenseTrend = MutableStateFlow(false)
     private val _selectedTrendIndex = MutableStateFlow(-1)
+    private val _selectedYear = MutableStateFlow(java.util.Calendar.getInstance().get(java.util.Calendar.YEAR))
 
     val uiState: StateFlow<AnalyticsUiState> = combine(
         _selectedRange.flatMapLatest { range ->
@@ -66,11 +68,19 @@ class AnalyticsViewModel @Inject constructor(
         _selectedRange,
         _isBalanceVisible,
         _showExpenseTrend,
-        _selectedTrendIndex
-    ) { dataWithWallets, range, isVisible, showExpense, trendIdx ->
-        val (data, wallets) = dataWithWallets
+        _selectedTrendIndex,
+        _selectedYear
+    ) { args ->
+        val dataWithWallets = args[0] as Pair<*, *>
+        val range = args[1] as TimeRange
+        val isVisible = args[2] as Boolean
+        val showExpense = args[3] as Boolean
+        val trendIdx = args[4] as Int
+        val year = args[5] as Int
+        val (data, wallets) = dataWithWallets as Pair<AnalyticsData, List<Wallet>>
         AnalyticsUiState(
             selectedRange = range,
+            selectedYear = year,
             financialStats = data.stats,
             incomeTrends = data.trend,
             trendData = data.trendData,
@@ -104,6 +114,12 @@ class AnalyticsViewModel @Inject constructor(
 
     fun onTrendPointSelected(index: Int) {
         _selectedTrendIndex.value = if (_selectedTrendIndex.value == index) -1 else index
+    }
+
+    fun onYearSelected(year: Int) {
+        _selectedYear.value = year
+        _selectedRange.value = TimeRange.YEAR
+        _selectedTrendIndex.value = -1
     }
 
     private fun getRangeTimestamps(range: TimeRange): Pair<Long, Long> {

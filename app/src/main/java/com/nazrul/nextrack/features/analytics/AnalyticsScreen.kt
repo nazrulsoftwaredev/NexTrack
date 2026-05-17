@@ -140,6 +140,24 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                 item(key = "revenue_trends") {
                     StaggeredEntrance(visible = showContent, index = 3) {
                         AnalyticsSection(title = "Revenue Trends") {
+                            // Year selector
+                            val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                            Row(
+                                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                (currentYear - 2..currentYear).forEach { year ->
+                                    val isSelected = year == uiState.selectedYear
+                                    Surface(
+                                        onClick = { viewModel.onYearSelected(year) },
+                                        shape = RoundedCornerShape(NexTheme.radius.full),
+                                        color = if (isSelected) NexTheme.colors.primary.copy(alpha = 0.12f) else Color.Transparent,
+                                        border = BorderStroke(1.dp, if (isSelected) NexTheme.colors.primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.06f))
+                                    ) {
+                                        Text(year.toString(), Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, color = if (isSelected) NexTheme.colors.primary else NexTheme.colors.textSecondary)
+                                    }
+                                }
+                            }
                             InteractiveTrendChart(
                                 trendData = uiState.trendData,
                                 showExpense = uiState.showExpenseTrend,
@@ -423,7 +441,38 @@ fun InteractiveTrendChart(
 
 @Composable
 fun CategoryDistributionSection(distribution: List<CategoryAnalytics>) {
+    val pieColors = listOf(
+        Color(0xFF6366F1), Color(0xFF22C55E), Color(0xFFF59E0B),
+        Color(0xFFEF4444), Color(0xFF8B5CF6), Color(0xFF06B6D4)
+    )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)) {
+        // Pie chart
+        if (distribution.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                val total = distribution.sumOf { it.count }.coerceAtLeast(1)
+                var animProgress by remember { mutableFloatStateOf(0f) }
+                val animatedProgress by animateFloatAsState(animProgress, tween(1000, easing = FastOutSlowInEasing), label = "pie")
+                LaunchedEffect(distribution) { animProgress = 1f }
+                Canvas(Modifier.size(140.dp)) {
+                    var startAngle = -90f
+                    distribution.take(6).forEachIndexed { i, cat ->
+                        val sweep = (cat.count.toFloat() / total) * 360f * animatedProgress
+                        drawArc(pieColors[i % pieColors.size], startAngle, sweep, useCenter = true, size = size)
+                        startAngle += sweep
+                    }
+                }
+            }
+            // Legend
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                distribution.take(6).forEachIndexed { i, cat ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(pieColors[i % pieColors.size]))
+                        Text(cat.category, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textSecondary, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         distribution.take(5).forEach { CategoryProgressRow(it.category, it.count, it.percentage) }
     }
 }

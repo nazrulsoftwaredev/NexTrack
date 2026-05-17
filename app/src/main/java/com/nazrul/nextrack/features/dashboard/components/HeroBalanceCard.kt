@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,6 +84,7 @@ fun HeroBalanceCard(
     savingsRate: Float,
     isVisible: Boolean,
     onToggleVisibility: () -> Unit,
+    onClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     monthlyIncome: Double = 0.0,
     monthlyExpense: Double = 0.0
@@ -171,7 +173,8 @@ fun HeroBalanceCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = spacing.screenPadding),
+            .padding(horizontal = spacing.screenPadding)
+            .clickable { onClick() },
         shape = cardShape,
         color = Color.Transparent,
         border = BorderStroke(

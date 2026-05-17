@@ -249,24 +249,29 @@ object NagadParser : SmsTransactionParser {
  */
 object DbblParser : SmsTransactionParser {
     private val INCOME_SIGNALS = arrayOf("credit", "credited", "deposit", "deposited", "received", "salary")
-    private val EXPENSE_SIGNALS = arrayOf("debit", "debited", "paid", "withdrawn", "withdrawal", "purchase", "transferred")
+    private val EXPENSE_SIGNALS = arrayOf("debit", "debited", "paid", "withdrawn", "withdrawal", "purchase", "transferred", "e-commerce")
 
     private val CATEGORY_KEYWORDS = arrayOf(
         SmsTransactionCategory.SALARY to arrayOf("salary"),
-        SmsTransactionCategory.WITHDRAWAL to arrayOf("withdrawal", "withdrawn"),
+        SmsTransactionCategory.WITHDRAWAL to arrayOf("withdrawal", "withdrawn", "atm"),
         SmsTransactionCategory.DEPOSIT to arrayOf("deposit", "deposited"),
-        SmsTransactionCategory.PURCHASE to arrayOf("purchase", "e-commerce"),
+        SmsTransactionCategory.PURCHASE to arrayOf("purchase", "e-commerce", "pos"),
         SmsTransactionCategory.TRANSFER to arrayOf("transfer", "transferred"),
         SmsTransactionCategory.PAYMENT to arrayOf("paid", "payment")
     )
+
+    // DBBL uses "NetBal:" instead of "Balance"
+    private val DBBL_BALANCE_PATTERN = Regex("(?:NetBal|Net\\s*Bal|Balance)[:\\s]*(?:Tk)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+    // DBBL account pattern: A/C **1234 or A/C No. 1234567890
+    private val DBBL_ACCOUNT_PATTERN = Regex("A/C[^0-9*]*([0-9*]{4,})", RegexOption.IGNORE_CASE)
 
     override fun parse(context: SmsContext): ParsedBankTransaction? {
         val amount = SmsExtractors.extractAmount(context.raw) ?: return null
         val type = classifyType(context.normalized) ?: return null
         val category = classifyCategory(context.normalized)
         val txnId = SmsExtractors.extractTxnId(context.raw)
-        val accounts = SmsExtractors.extractAccounts(context.raw)
-        val balance = SmsExtractors.extractBalance(context.raw)
+        val accounts = extractDbblAccounts(context.raw)
+        val balance = extractDbblBalance(context.raw)
 
         return ParsedBankTransaction(
             amountInPaisa = amount,
@@ -287,6 +292,19 @@ object DbblParser : SmsTransactionParser {
                 balanceFound = balance != null
             )
         )
+    }
+
+    private fun extractDbblBalance(raw: String): Long? {
+        val match = DBBL_BALANCE_PATTERN.find(raw) ?: return SmsExtractors.extractBalance(raw)
+        return MoneyParser.toPaisa(match.groupValues[1])
+    }
+
+    private fun extractDbblAccounts(raw: String): Set<String> {
+        val accounts = SmsExtractors.extractAccounts(raw).toMutableSet()
+        DBBL_ACCOUNT_PATTERN.findAll(raw).forEach { m ->
+            m.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { accounts.add(it) }
+        }
+        return accounts
     }
 
     private fun classifyType(normalized: String): SmsTransactionType? = when {

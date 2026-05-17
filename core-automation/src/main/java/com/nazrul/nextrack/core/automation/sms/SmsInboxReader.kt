@@ -33,9 +33,10 @@ class SmsInboxReader @Inject constructor(
             Telephony.Sms.DATE
         )
 
-        val senderPlaceholders = allowedSenders.joinToString(",") { "?" }
-        val selection = "${Telephony.Sms.DATE} >= ? AND ${Telephony.Sms.ADDRESS} IN ($senderPlaceholders)"
-        val selectionArgs = arrayOf(lastDate.toString()) + allowedSenders.toTypedArray()
+        // Use LIKE matching to handle carrier-prefixed senders (e.g., "AD-DBBL", "VM-16216")
+        val senderClauses = allowedSenders.joinToString(" OR ") { "${Telephony.Sms.ADDRESS} LIKE ?" }
+        val selection = "${Telephony.Sms.DATE} >= ? AND ($senderClauses)"
+        val selectionArgs = arrayOf(lastDate.toString()) + allowedSenders.map { "%$it%" }.toTypedArray()
         val sortOrder = "${Telephony.Sms.DATE} ASC, ${Telephony.Sms._ID} ASC LIMIT $limit"
 
         val matchingIds = mutableListOf<Triple<Long, String, Long>>() // id, address, date

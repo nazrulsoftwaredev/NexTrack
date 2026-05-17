@@ -18,9 +18,10 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
 
     companion object {
         private val FINANCIAL_SIGNALS = arrayOf(
-            "trxid", "txnid", "bdt", " tk ", "credited", "debited",
+            "trxid", "txnid", "bdt", "tk ", "tk.", " tk",
+            "credited", "debited",
             "payment", "received", "withdrawn", "transfer", "cash in",
-            "cash out", "deposit", "balance"
+            "cash out", "deposit", "balance", "netbal", "paid"
         )
     }
 

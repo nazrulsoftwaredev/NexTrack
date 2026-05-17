@@ -136,9 +136,9 @@ fun NetworkScreen(
                         val nestedScrollConnection = remember {
                             object : NestedScrollConnection {
                                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                    if (available.y < -15) {
+                                    if (available.y < -20) {
                                         if (cardsVisible) cardsVisible = false
-                                    } else if (available.y > 15) {
+                                    } else if (available.y > 60) {
                                         if (!cardsVisible) cardsVisible = true
                                     }
                                     return Offset.Zero
