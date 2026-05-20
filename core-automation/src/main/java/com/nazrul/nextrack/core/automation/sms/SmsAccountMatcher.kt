@@ -7,13 +7,15 @@ object SmsAccountMatcher {
 
     val BKASH_WALLET_TYPES = setOf("bkash", "mobile banking", "mobile wallet", "bkash personal", "bkash merchant")
     val NAGAD_WALLET_TYPES = setOf("nagad", "nagad personal", "nagad merchant")
-    val BANK_WALLET_TYPES = setOf("bank", "savings", "current", "bank account")
+    val BANK_WALLET_TYPES = setOf("bank", "savings", "current", "bank account", "dbbl", "dutch bangla", "dutch-bangla")
+
+    private val DBBL_SENDERS = setOf("DBBL", "16216")
 
     /**
      * Selects the best wallet for a parsed transaction.
      * - For bKash SMS (no account number, identified by sender): matches wallets with bKash-type
      * - For Nagad SMS: matches wallets with Nagad-type
-     * - For bank SMS (has account number): matches by last digits
+     * - For bank SMS (has account number): matches by last digits, falls back to type match
      * Returns null if no matching wallet found (transaction should be skipped).
      */
     fun resolveWallet(wallets: List<Wallet>, parsed: ParsedBankTransaction, parser: BankSmsParser): Wallet? {
@@ -25,11 +27,22 @@ object SmsAccountMatcher {
         if (isNagadSender(parsed.sender) && parsed.accountNumbers.isEmpty()) {
             return wallets.firstOrNull { it.type.lowercase() in NAGAD_WALLET_TYPES }
         }
-        // Bank: account-number-based matching
+        // Bank: account-number-based matching first
         if (parsed.accountNumbers.isNotEmpty()) {
-            return selectBestWallet(wallets, parsed.accountNumbers)
+            val matched = selectBestWallet(wallets, parsed.accountNumbers)
+            if (matched != null) return matched
+        }
+        // Fallback: match by sender → wallet type (DBBL sender → bank-type wallet)
+        if (isDbblSender(parsed.sender)) {
+            return wallets.firstOrNull { it.type.lowercase() in BANK_WALLET_TYPES }
+                ?: wallets.firstOrNull { it.name.lowercase().let { n -> n.contains("dbbl") || n.contains("dutch") || n.contains("bank") } }
         }
         return null
+    }
+
+    private fun isDbblSender(sender: String): Boolean {
+        val normalized = sender.replace(Regex("[^A-Za-z0-9]"), "").uppercase()
+        return DBBL_SENDERS.any { normalized.contains(it) }
     }
 
     private fun isNagadSender(sender: String): Boolean {
