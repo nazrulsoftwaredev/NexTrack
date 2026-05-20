@@ -50,7 +50,7 @@ class WorkLogRepositoryImpl @Inject constructor(
         sortBy: String
     ): PagingSource<Int, WorkLog> {
         val delegate = dao.getWorkLogsFilteredPaged(status, category, clientId, fromDate, toDate, minIncome, maxIncome, search, sortBy)
-        return object : PagingSource<Int, WorkLog>() {
+        val pagingSource = object : PagingSource<Int, WorkLog>() {
             override fun getRefreshKey(state: androidx.paging.PagingState<Int, WorkLog>): Int? = null
             override suspend fun load(params: LoadParams<Int>): LoadResult<Int, WorkLog> {
                 return when (val result = delegate.load(params)) {
@@ -60,11 +60,13 @@ class WorkLogRepositoryImpl @Inject constructor(
                 }
             }
         }
+        delegate.registerInvalidatedCallback { pagingSource.invalidate() }
+        return pagingSource
     }
 
     override fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLog> {
         val delegate = dao.searchWorkLogsFts(query)
-        return object : PagingSource<Int, WorkLog>() {
+        val pagingSource = object : PagingSource<Int, WorkLog>() {
             override fun getRefreshKey(state: androidx.paging.PagingState<Int, WorkLog>): Int? = null
             override suspend fun load(params: LoadParams<Int>): LoadResult<Int, WorkLog> {
                 return when (val result = delegate.load(params)) {
@@ -74,6 +76,8 @@ class WorkLogRepositoryImpl @Inject constructor(
                 }
             }
         }
+        delegate.registerInvalidatedCallback { pagingSource.invalidate() }
+        return pagingSource
     }
 
     override fun getStatusCounts(): Flow<Map<String, Int>> {

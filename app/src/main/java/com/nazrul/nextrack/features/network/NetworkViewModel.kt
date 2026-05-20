@@ -56,14 +56,15 @@ class NetworkViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _categoryFilter = MutableStateFlow<String?>(null)
+    val categoryFilter: StateFlow<String?> = _categoryFilter.asStateFlow()
+
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    val membersPaged: Flow<PagingData<NetworkCardUiModel>> = _searchQuery
+    val membersPaged: Flow<PagingData<NetworkCardUiModel>> = combine(_searchQuery, _categoryFilter) { q, c -> q to c }
         .debounce(300)
         .distinctUntilChanged()
-        .map { query ->
-            if (query.isNotBlank()) "$query*" else null
-        }
-        .flatMapLatest { query ->
+        .flatMapLatest { (query, category) ->
+            val ftsQuery = if (query.isNotBlank()) "$query*" else null
             Pager(
                 config = PagingConfig(
                     pageSize = 30,
@@ -71,7 +72,7 @@ class NetworkViewModel @Inject constructor(
                     enablePlaceholders = false
                 ),
                 pagingSourceFactory = {
-                    networkRepository.getEntitiesWithSummariesPaged(query)
+                    networkRepository.getEntitiesWithSummariesPaged(ftsQuery, category)
                 }
             ).flow
         }
@@ -108,6 +109,15 @@ class NetworkViewModel @Inject constructor(
 
     fun onSearchQueryChange(query: String) {
         _searchQuery.value = query
+    }
+
+    fun setCategoryFilter(category: String?) {
+        _categoryFilter.value = category
+    }
+
+    fun clearFilters() {
+        _searchQuery.value = ""
+        _categoryFilter.value = null
     }
 
     private fun NetworkMemberUiModel.toCardUiModel() = NetworkCardUiModel(

@@ -47,6 +47,7 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
     onNavigateToWork: () -> Unit = {},
     onNavigateToAddWork: (Long) -> Unit = {},
+    onNavigateToWorkDetails: (Long) -> Unit = {},
     onNavigateToGoals: () -> Unit = {},
     onNavigateToGoalDetails: (Long) -> Unit = {},
     onNavigateToAddTransaction: (String) -> Unit = {},
@@ -276,7 +277,7 @@ fun DashboardScreen(
                                                 }
                                             }
                                             "DUE" -> entry.linkedId?.let { onNavigateToDueDetails(it) }
-                                            "WORK" -> onNavigateToTimeline() // Fallback since there's no specific work detail yet
+                                            "WORK" -> entry.linkedId?.let { onNavigateToWorkDetails(it) } ?: onNavigateToTimeline()
                                             else -> onNavigateToTimeline()
                                         }
                                     },
@@ -293,7 +294,7 @@ fun DashboardScreen(
                     StaggeredEntrance(visible = showContent, index = 5) {
                         WeeklyWorkCalendar(
                             workLogs = uiState.weeklyWorkLogs,
-                            onWorkClick = { onNavigateToAddWork(it.date) },
+                            onWorkClick = { onNavigateToWorkDetails(it.id) },
                             onViewAll = onNavigateToWork
                         )
                     }

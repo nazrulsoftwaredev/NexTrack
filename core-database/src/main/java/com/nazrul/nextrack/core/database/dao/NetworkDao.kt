@@ -53,6 +53,29 @@ interface NetworkDao {
     """)
     fun getEntitiesWithSummariesPaged(query: String?): PagingSource<Int, NetworkEntityWithSummary>
 
+    @Transaction
+    @Query("""
+        SELECT 
+            n.*,
+            SUM(CASE WHEN d.type = 'Receivable' THEN (d.totalAmount - COALESCE(p.paidAmount, 0)) ELSE 0 END) as totalReceivable,
+            SUM(CASE WHEN d.type = 'Payable' THEN (d.totalAmount - COALESCE(p.paidAmount, 0)) ELSE 0 END) as totalPayable,
+            MAX(d.dueDate) as lastActivity,
+            COUNT(DISTINCT d.id) as transactionCount,
+            (SELECT totalAmount FROM dues WHERE networkEntityId = n.id ORDER BY dueDate DESC LIMIT 1) as lastTransactionAmount
+        FROM network_entities n
+        LEFT JOIN dues d ON n.id = d.networkEntityId
+        LEFT JOIN (
+            SELECT dueId, SUM(amount) as paidAmount 
+            FROM due_payments 
+            GROUP BY dueId
+        ) p ON d.id = p.dueId
+        WHERE (:query IS NULL OR n.id IN (SELECT rowid FROM network_entities_fts WHERE network_entities_fts MATCH :query))
+          AND (:category IS NULL OR n.relationshipType = :category)
+        GROUP BY n.id
+        ORDER BY n.name ASC
+    """)
+    fun getEntitiesWithSummariesPagedFiltered(query: String?, category: String?): PagingSource<Int, NetworkEntityWithSummary>
+
     @Query("SELECT * FROM network_entities WHERE id = :id")
     suspend fun getEntityById(id: Long): NetworkEntity?
 

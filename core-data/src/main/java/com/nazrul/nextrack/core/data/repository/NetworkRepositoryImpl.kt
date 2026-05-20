@@ -21,9 +21,9 @@ class NetworkRepositoryImpl @Inject constructor(
         return dao.getAllEntities().map { list -> list.map { it.toModel() } }
     }
 
-    override fun getEntitiesWithSummariesPaged(query: String?): PagingSource<Int, NetworkMemberUiModel> {
+    override fun getEntitiesWithSummariesPaged(query: String?, category: String?): PagingSource<Int, NetworkMemberUiModel> {
         return object : PagingSource<Int, NetworkMemberUiModel>() {
-            private val delegate = dao.getEntitiesWithSummariesPaged(query)
+            private val delegate = dao.getEntitiesWithSummariesPagedFiltered(query, category)
 
             override fun getRefreshKey(state: androidx.paging.PagingState<Int, NetworkMemberUiModel>): Int? = null
 

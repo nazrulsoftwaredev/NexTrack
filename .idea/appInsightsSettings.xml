@@ -6,14 +6,6 @@
         <entry key="Firebase Crashlytics">
           <value>
             <InsightsFilterSettings>
-              <option name="connection">
-                <ConnectionSetting>
-                  <option name="appId" value="com.nazrul.nextrack" />
-                  <option name="mobileSdkAppId" value="1:152071162346:android:e334d3ab2bce22266f4a93" />
-                  <option name="projectId" value="nextrack-5e72c" />
-                  <option name="projectNumber" value="152071162346" />
-                </ConnectionSetting>
-              </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />
               <option name="timeIntervalDays" value="THIRTY_DAYS" />
               <option name="visibilityType" value="ALL" />

@@ -21,6 +21,10 @@ interface DueDao {
     @Query("SELECT * FROM dues WHERE networkEntityId = :networkEntityId")
     fun getDuesWithPaymentsByClient(networkEntityId: Long): Flow<List<DueWithPayments>>
 
+    @Transaction
+    @Query("SELECT * FROM dues WHERE workLogId = :workLogId")
+    fun getDuesByWorkLogId(workLogId: Long): Flow<List<DueWithPayments>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDue(due: DueEntity): Long
 

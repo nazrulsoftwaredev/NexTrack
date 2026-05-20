@@ -49,8 +49,7 @@ fun TimelineScreen(
     val endDate by viewModel.endDate.collectAsState()
     val daysWithData by viewModel.daysWithData.collectAsState()
 
-    var showFromDatePicker by remember { mutableStateOf(false) }
-    var showToDatePicker by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
     val colors = NexTheme.colors
 
     // Staggered entrance animation state
@@ -80,47 +79,24 @@ fun TimelineScreen(
         )
 
         Column(modifier = Modifier.fillMaxSize()) {
-            StaggeredEntrance(visible = showContent, index = 0) {
-                TimelineFilterRow(
-                    selectedFilter = selectedFilter,
-                    onFilterSelected = viewModel::setFilter
+            // Filter button + pills
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                com.nazrul.nextrack.core.ui.components.AppFilterPills(
+                    pills = buildList {
+                        if (selectedFilter != TimelineFilter.ALL) add(com.nazrul.nextrack.core.ui.components.FilterPill("Type: ${selectedFilter.name.lowercase().replaceFirstChar { it.uppercase() }}") { viewModel.setFilter(TimelineFilter.ALL) })
+                        if (startDate != null || endDate != null) add(com.nazrul.nextrack.core.ui.components.FilterPill("Date filtered") { viewModel.clearDateRange() })
+                    },
+                    onClearAll = { viewModel.setFilter(TimelineFilter.ALL); viewModel.clearDateRange() },
+                    modifier = Modifier.weight(1f)
                 )
-            }
-
-            if (showFromDatePicker) {
-                val datePickerState = rememberDatePickerState(initialSelectedDateMillis = startDate ?: System.currentTimeMillis())
-                DatePickerDialog(
-                    onDismissRequest = { showFromDatePicker = false },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            viewModel.setStartDate(datePickerState.selectedDateMillis)
-                            showFromDatePicker = false
-                        }) { Text("OK") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showFromDatePicker = false }) { Text("Cancel") }
-                    }
-                ) {
-                    DatePicker(state = datePickerState)
-                }
-            }
-
-            if (showToDatePicker) {
-                val datePickerState = rememberDatePickerState(initialSelectedDateMillis = endDate ?: System.currentTimeMillis())
-                DatePickerDialog(
-                    onDismissRequest = { showToDatePicker = false },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            viewModel.setEndDate(datePickerState.selectedDateMillis)
-                            showToDatePicker = false
-                        }) { Text("OK") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showToDatePicker = false }) { Text("Cancel") }
-                    }
-                ) {
-                    DatePicker(state = datePickerState)
-                }
+                com.nazrul.nextrack.core.ui.components.AppFilterButton(
+                    onClick = { showFilterSheet = true },
+                    isActive = selectedFilter != TimelineFilter.ALL || startDate != null
+                )
             }
 
             if (pagedEntries.itemCount == 0 && pagedEntries.loadState.refresh is androidx.paging.LoadState.Loading) {
@@ -164,46 +140,19 @@ fun TimelineScreen(
             }
         }
 
-        // Bottom date range bar
-        androidx.compose.material3.Surface(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            color = Neutral850,
-            tonalElevation = 4.dp
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).padding(bottom = 70.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val shortDateFormat = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
-                OutlinedButton(
-                    onClick = { showFromDatePicker = true },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Neutral300),
-                    border = ButtonDefaults.outlinedButtonBorder(true).copy(brush = androidx.compose.ui.graphics.SolidColor(Neutral600))
-                ) {
-                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(startDate?.let { shortDateFormat.format(Date(it)) } ?: "From", fontSize = 12.sp)
-                }
-                OutlinedButton(
-                    onClick = { showToDatePicker = true },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Neutral300),
-                    border = ButtonDefaults.outlinedButtonBorder(true).copy(brush = androidx.compose.ui.graphics.SolidColor(Neutral600))
-                ) {
-                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(endDate?.let { shortDateFormat.format(Date(it)) } ?: "To", fontSize = 12.sp)
-                }
-                if (startDate != null || endDate != null) {
-                    IconButton(onClick = { viewModel.clearDateRange() }, Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.Close, "Clear", tint = Neutral400, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
+        // Filter sheet
+        if (showFilterSheet) {
+            TimelineFilterSheet(
+                currentFilter = selectedFilter,
+                currentStartDate = startDate,
+                currentEndDate = endDate,
+                onApply = { filter, start, end ->
+                    viewModel.setFilter(filter)
+                    viewModel.setStartDate(start)
+                    viewModel.setEndDate(end)
+                },
+                onDismiss = { showFilterSheet = false }
+            )
         }
     }
 }

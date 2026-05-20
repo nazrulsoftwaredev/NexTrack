@@ -170,6 +170,7 @@ fun NexTrackAppShell(
                             onNavigateToGoals = { navController.navigate(Screen.Goals.route) },
                             onNavigateToWork = { navController.navigate(Screen.Work.route) },
                             onNavigateToAddWork = { date -> navController.navigate(Screen.AddWork.createRoute(date)) },
+                            onNavigateToWorkDetails = { id -> navController.navigate(Screen.ProjectDetails.createRoute(id)) },
                             onNavigateToGoalDetails = { id -> navController.navigate(Screen.GoalDetails.createRoute(id)) },
                             onNavigateToAddTransaction = { type -> navController.navigate(Screen.AddTransaction.createRoute(type)) },
                             onNavigateToTransfer = { navController.navigate(Screen.Transfer.route) },

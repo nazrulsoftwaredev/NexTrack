@@ -69,16 +69,16 @@ fun WeeklyWorkCalendar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = spacing.lg)
+            .padding(vertical = spacing.md)
     ) {
         SectionHeader(
             title = "Weekly Schedule",
             modifier = Modifier.padding(horizontal = spacing.xs),
-            action = "View Full",
+            action = "View All",
             onAction = onViewAll
         )
 
-        Spacer(modifier = Modifier.height(spacing.lg))
+        Spacer(modifier = Modifier.height(spacing.md))
 
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
@@ -95,16 +95,13 @@ fun WeeklyWorkCalendar(
             }
         }
 
-        Spacer(modifier = Modifier.height(spacing.xl))
-
-        if (selectedDayWorkLogs.isEmpty()) {
-            EmptyWorkState()
-        } else {
+        if (selectedDayWorkLogs.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(spacing.lg))
             Column(
                 modifier = Modifier
                     .padding(horizontal = spacing.screenPadding)
                     .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 selectedDayWorkLogs.forEach { workLog ->
                     WorkLogSmallItem(workLog = workLog, onClick = { onWorkClick(workLog) })
@@ -130,60 +127,56 @@ private fun DayItem(
         label = "day_scale"
     )
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) colors.primary else if (hasWork) colors.surface else colors.surface,
+        targetValue = when {
+            isSelected -> colors.primary
+            hasWork -> colors.primary.copy(alpha = 0.12f)
+            else -> colors.surface.copy(alpha = 0.4f)
+        },
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "day_container"
     )
-    val contentColor = if (isSelected) colors.background else colors.textPrimary
-    val borderColor = if (isSelected) colors.primary.copy(alpha = 0.35f) else if (hasWork) colors.primary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f)
+    val contentColor = when {
+        isSelected -> colors.background
+        hasWork -> colors.primary
+        else -> colors.textPrimary.copy(alpha = 0.6f)
+    }
+    val borderColor = when {
+        isSelected -> colors.primary.copy(alpha = 0.5f)
+        hasWork -> colors.primary.copy(alpha = 0.2f)
+        else -> Color.White.copy(alpha = 0.05f)
+    }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xs)
-    ) {
-        Surface(
-            onClick = onClick,
-            shape = RoundedCornerShape(NexTheme.radius.md),
-            color = containerColor.copy(alpha = if (isSelected) 1f else 0.72f),
-            border = BorderStroke(1.dp, borderColor),
-            modifier = Modifier
-                .size(width = 52.dp, height = 68.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-        ) {
-            Column(
-                modifier = Modifier.padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = dayName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = contentColor.copy(alpha = if (isSelected) 0.72f else 0.58f)
-                )
-                Text(
-                    text = dayNumber,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (hasWork) FontWeight.Bold else FontWeight.SemiBold,
-                    color = contentColor
-                )
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(NexTheme.radius.md),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .size(width = 46.dp, height = 64.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
             }
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = dayName,
+                style = MaterialTheme.typography.labelSmall,
+                color = contentColor.copy(alpha = 0.7f),
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = dayNumber,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (hasWork || isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                color = contentColor
+            )
         }
-
-        Box(
-            modifier = Modifier
-                .size(4.dp)
-                .background(
-                    if (hasWork) {
-                        if (isSelected) colors.background else colors.primary
-                    } else {
-                        Color.Transparent
-                    },
-                    CircleShape
-                )
-        )
     }
 }
 
@@ -196,44 +189,34 @@ private fun WorkLogSmallItem(
     val spacing = NexTheme.spacing
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = colors.surface.copy(alpha = 0.66f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
+        shape = RoundedCornerShape(NexTheme.radius.md),
+        color = colors.surface.copy(alpha = 0.4f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
-                .padding(spacing.md)
+                .padding(horizontal = spacing.md, vertical = spacing.sm)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .background(colors.primary.copy(alpha = 0.12f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.BusinessCenter,
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+                    .size(8.dp)
+                    .background(colors.primary, CircleShape)
+            )
 
             Spacer(modifier = Modifier.width(spacing.md))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = workLog.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.textPrimary
                 )
-                val timeStr = workLog.startTime?.toTimeStr() ?: "All day"
                 Text(
-                    text = "${workLog.category} • $timeStr",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = workLog.category,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.textMuted
                 )
             }
@@ -241,7 +224,8 @@ private fun WorkLogSmallItem(
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = colors.textMuted.copy(alpha = 0.6f)
+                tint = colors.textMuted.copy(alpha = 0.4f),
+                modifier = Modifier.size(16.dp)
             )
         }
     }

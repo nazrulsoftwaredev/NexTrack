@@ -121,6 +121,18 @@ class WalletDetailViewModel @Inject constructor(
         _filter.update { it.copy(viewType = viewType) }
     }
 
+    fun updateSearch(query: String) {
+        _filter.update { it.copy(query = query) }
+    }
+
+    fun applyFilter(newFilter: WalletFilter) {
+        _filter.value = newFilter.copy(walletIds = setOf(walletId))
+    }
+
+    fun clearFilters() {
+        _filter.value = WalletFilter(walletIds = setOf(walletId))
+    }
+
     fun updateStartDate(start: Long?) {
         _filter.update { it.copy(startDate = start) }
     }

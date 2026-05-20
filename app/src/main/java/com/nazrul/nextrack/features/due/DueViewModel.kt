@@ -42,6 +42,18 @@ class DueViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _filterStatus = MutableStateFlow<String?>(null)
+    val filterStatus: StateFlow<String?> = _filterStatus.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _startDate = MutableStateFlow<Long?>(null)
+    val startDate: StateFlow<Long?> = _startDate.asStateFlow()
+
+    private val _endDate = MutableStateFlow<Long?>(null)
+    val endDate: StateFlow<Long?> = _endDate.asStateFlow()
+
     private val _triggerAddModal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val triggerAddModal = _triggerAddModal.asSharedFlow()
 
@@ -173,4 +185,9 @@ class DueViewModel @Inject constructor(
             com.nazrul.nextrack.core.ui.components.ToastChannel.success("Due updated")
         }
     }
+
+    fun setFilterStatus(status: String?) { _filterStatus.value = status }
+    fun setSearchQuery(query: String) { _searchQuery.value = query }
+    fun setDateRange(start: Long?, end: Long?) { _startDate.value = start; _endDate.value = end }
+    fun clearFilters() { _filterStatus.value = null; _searchQuery.value = ""; _startDate.value = null; _endDate.value = null }
 }

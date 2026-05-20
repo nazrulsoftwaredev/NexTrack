@@ -60,6 +60,7 @@ fun NetworkScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val categoryFilter by viewModel.categoryFilter.collectAsStateWithLifecycle()
     val membersPaged = viewModel.membersPaged.collectAsLazyPagingItems()
 
     val pagerState = rememberPagerState(pageCount = { 4 })
@@ -171,51 +172,59 @@ fun NetworkScreen(
                                 state = pagerState,
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.Top,
-                                beyondViewportPageCount = 1
+                                beyondViewportPageCount = 1,
+                                flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+                                    state = pagerState,
+                                    snapAnimationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    )
+                                )
                             ) { page ->
-                                StaggeredEntrance(visible = showContent, index = 2) {
-                                    when (page) {
-                                        0 -> {
-                                            val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
-                                            val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
-                                            val topCards by viewModel.topMembers.collectAsStateWithLifecycle()
-                                            
-                                            NetworkSummaryTab(
-                                                recentCards = recentCards,
-                                                activeCards = activeCards,
-                                                topCards = topCards,
-                                                listState = summaryListState,
-                                                onViewAllRecent = { scope.launch { pagerState.animateScrollToPage(2) } },
-                                                onViewAllActive = { scope.launch { pagerState.animateScrollToPage(1) } },
-                                                onOpenMember = onNavigateToMemberDetails
-                                            )
-                                        }
-                                        1 -> {
-                                            val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
-                                            NetworkListTab(
-                                                title = "Active Partnerships",
-                                                members = activeCards,
-                                                listState = activeListState,
-                                                onOpenMember = onNavigateToMemberDetails
-                                            )
-                                        }
-                                        2 -> {
-                                            val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
-                                            NetworkListTab(
-                                                title = "Recent Interactions",
-                                                members = recentCards,
-                                                listState = recentListState,
-                                                onOpenMember = onNavigateToMemberDetails
-                                            )
-                                        }
-                                        3 -> NetworkDirectoryTab(
-                                            membersPaged = membersPaged,
-                                            searchQuery = searchQuery,
-                                            listState = directoryListState,
-                                            onQueryChange = viewModel::onSearchQueryChange,
+                                when (page) {
+                                    0 -> {
+                                        val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
+                                        val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
+                                        val topCards by viewModel.topMembers.collectAsStateWithLifecycle()
+                                        
+                                        NetworkSummaryTab(
+                                            recentCards = recentCards,
+                                            activeCards = activeCards,
+                                            topCards = topCards,
+                                            listState = summaryListState,
+                                            onViewAllRecent = { scope.launch { pagerState.animateScrollToPage(2) } },
+                                            onViewAllActive = { scope.launch { pagerState.animateScrollToPage(1) } },
                                             onOpenMember = onNavigateToMemberDetails
                                         )
                                     }
+                                    1 -> {
+                                        val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
+                                        NetworkListTab(
+                                            title = "Active Partnerships",
+                                            members = activeCards,
+                                            listState = activeListState,
+                                            onOpenMember = onNavigateToMemberDetails
+                                        )
+                                    }
+                                    2 -> {
+                                        val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
+                                        NetworkListTab(
+                                            title = "Recent Interactions",
+                                            members = recentCards,
+                                            listState = recentListState,
+                                            onOpenMember = onNavigateToMemberDetails
+                                        )
+                                    }
+                                    3 -> NetworkDirectoryTab(
+                                        membersPaged = membersPaged,
+                                        searchQuery = searchQuery,
+                                        categoryFilter = categoryFilter,
+                                        listState = directoryListState,
+                                        onQueryChange = viewModel::onSearchQueryChange,
+                                        onCategoryChange = viewModel::setCategoryFilter,
+                                        onClearFilters = viewModel::clearFilters,
+                                        onOpenMember = onNavigateToMemberDetails
+                                    )
                                 }
                             }
                         }
@@ -440,21 +449,35 @@ fun NetworkListTab(
 fun NetworkDirectoryTab(
     membersPaged: LazyPagingItems<NetworkCardUiModel>,
     searchQuery: String,
+    categoryFilter: String?,
     listState: androidx.compose.foundation.lazy.LazyListState,
     onQueryChange: (String) -> Unit,
+    onCategoryChange: (String?) -> Unit,
+    onClearFilters: () -> Unit,
     onOpenMember: (Long) -> Unit
 ) {
-    var selectedCategory by remember { mutableStateOf("All") }
-    val categories = remember { listOf("All", "Client", "Partner", "Vendor", "Member") }
+    var showFilterSheet by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        NetworkSearchAndFilter(
-            query = searchQuery,
-            onQueryChange = onQueryChange,
-            selectedCategory = selectedCategory,
-            onCategorySelect = { selectedCategory = it },
-            categories = categories
-        )
+        // Filter button + pills row
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            com.nazrul.nextrack.core.ui.components.AppFilterPills(
+                pills = buildList {
+                    if (categoryFilter != null) add(com.nazrul.nextrack.core.ui.components.FilterPill("Type: $categoryFilter") { onCategoryChange(null) })
+                    if (searchQuery.isNotBlank()) add(com.nazrul.nextrack.core.ui.components.FilterPill("\"$searchQuery\"") { onQueryChange("") })
+                },
+                onClearAll = onClearFilters,
+                modifier = Modifier.weight(1f)
+            )
+            com.nazrul.nextrack.core.ui.components.AppFilterButton(
+                onClick = { showFilterSheet = true },
+                isActive = categoryFilter != null || searchQuery.isNotBlank()
+            )
+        }
 
         LazyColumn(
             state = listState,
@@ -499,6 +522,15 @@ fun NetworkDirectoryTab(
 
             item { Spacer(Modifier.height(100.dp)) }
         }
+    }
+
+    if (showFilterSheet) {
+        NetworkFilterSheet(
+            currentCategory = categoryFilter,
+            currentSearch = searchQuery,
+            onApply = { category, search -> onCategoryChange(category); onQueryChange(search) },
+            onDismiss = { showFilterSheet = false }
+        )
     }
 }
 

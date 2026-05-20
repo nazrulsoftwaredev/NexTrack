@@ -19,7 +19,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.ui.components.AppTopBar
-import com.nazrul.nextrack.core.ui.components.DateRangePickerRow
 import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.TransactionDetailModal
@@ -45,56 +44,14 @@ fun WalletDetailScreen(
     var longPressedTransaction by remember { mutableStateOf<Transaction?>(null) }
     var editingTransaction by remember { mutableStateOf<Transaction?>(null) }
     var deletingTransaction by remember { mutableStateOf<Transaction?>(null) }
-    var showFromDatePicker by remember { mutableStateOf(false) }
-    var showToDatePicker by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val locale = Locale.getDefault()
 
-    // Entrance animation state
     var showContent by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(100)
-        showContent = true
-    }
-
-    if (showFromDatePicker) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = filter.startDate ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { showFromDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.updateStartDate(datePickerState.selectedDateMillis)
-                    showFromDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFromDatePicker = false }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-
-    if (showToDatePicker) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = filter.endDate ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { showToDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.updateEndDate(datePickerState.selectedDateMillis)
-                    showToDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showToDatePicker = false }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
+    LaunchedEffect(Unit) { delay(100); showContent = true }
 
     Scaffold(
         topBar = {
@@ -170,19 +127,26 @@ fun WalletDetailScreen(
                     }
 
                     StaggeredEntrance(visible = showContent, index = 1) {
-                        DateRangePickerRow(
-                            startDate = filter.startDate,
-                            endDate = filter.endDate,
-                            onStartDateClick = { showFromDatePicker = true },
-                            onEndDateClick = { showToDatePicker = true }
-                        )
-                    }
-
-                    StaggeredEntrance(visible = showContent, index = 2) {
-                        WalletFilterBar(
-                            onFilterClick = { showFilterSheet = true },
-                            onSortClick = { showFilterSheet = true }
-                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            com.nazrul.nextrack.core.ui.components.AppFilterPills(
+                                pills = buildList {
+                                    if (filter.viewType != TransactionViewType.ALL) add(com.nazrul.nextrack.core.ui.components.FilterPill("Type: ${filter.viewType.name.lowercase().replaceFirstChar { it.uppercase() }}") { viewModel.updateViewType(TransactionViewType.ALL) })
+                                    if (filter.startDate != null) add(com.nazrul.nextrack.core.ui.components.FilterPill("Date filtered") { viewModel.updateStartDate(null); viewModel.updateEndDate(null) })
+                                    if (filter.sortType != WalletSortType.NEWEST) add(com.nazrul.nextrack.core.ui.components.FilterPill("Sort: ${filter.sortType.name.lowercase().replace("_", " ")}") { viewModel.updateSortType(WalletSortType.NEWEST) })
+                                    if (filter.query.isNotBlank()) add(com.nazrul.nextrack.core.ui.components.FilterPill("\"${filter.query}\"") { viewModel.updateSearch("") })
+                                },
+                                onClearAll = { viewModel.clearFilters() },
+                                modifier = Modifier.weight(1f)
+                            )
+                            com.nazrul.nextrack.core.ui.components.AppFilterButton(
+                                onClick = { showFilterSheet = true },
+                                isActive = filter.viewType != TransactionViewType.ALL || filter.startDate != null || filter.sortType != WalletSortType.NEWEST || filter.query.isNotBlank()
+                            )
+                        }
                     }
                     
                     HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
@@ -191,11 +155,9 @@ fun WalletDetailScreen(
         }
 
         if (showFilterSheet) {
-            FilterBottomSheet(
-                selectedType = filter.viewType,
-                selectedSort = filter.sortType,
-                onTypeSelect = viewModel::updateViewType,
-                onSortSelect = viewModel::updateSortType,
+            WalletFilterSheet(
+                currentFilter = filter,
+                onApply = { viewModel.applyFilter(it) },
                 onDismiss = { showFilterSheet = false }
             )
         }

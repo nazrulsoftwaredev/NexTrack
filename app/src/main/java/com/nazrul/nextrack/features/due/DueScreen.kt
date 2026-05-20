@@ -57,13 +57,16 @@ fun DueScreen(
     val peopleList by viewModel.peopleList.collectAsState()
     val wallets by viewModel.wallets.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val filterStatus by viewModel.filterStatus.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val startDate by viewModel.startDate.collectAsState()
+    val endDate by viewModel.endDate.collectAsState()
     
     val pagerState = rememberPagerState(pageCount = { 2 })
     val scope = rememberCoroutineScope()
     
-    var searchQuery by remember { mutableStateOf("") }
-    var filterStatus by remember { mutableStateOf("All") }
     var showAddDialog by remember { mutableStateOf(initiallyShowAddDialog) }
+    var showFilterSheet by remember { mutableStateOf(false) }
     var dueForQuickAction by remember { mutableStateOf<Due?>(null) }
     var dueToPay by remember { mutableStateOf<Due?>(null) }
     var dueToEdit by remember { mutableStateOf<Due?>(null) }
@@ -137,6 +140,27 @@ fun DueScreen(
                 )
             }
 
+            // Filter button + pills
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                com.nazrul.nextrack.core.ui.components.AppFilterPills(
+                    pills = buildList {
+                        filterStatus?.let { add(com.nazrul.nextrack.core.ui.components.FilterPill("Status: $it") { viewModel.setFilterStatus(null) }) }
+                        if (searchQuery.isNotBlank()) add(com.nazrul.nextrack.core.ui.components.FilterPill("\"$searchQuery\"") { viewModel.setSearchQuery("") })
+                        if (startDate != null || endDate != null) add(com.nazrul.nextrack.core.ui.components.FilterPill("Date filtered") { viewModel.setDateRange(null, null) })
+                    },
+                    onClearAll = { viewModel.clearFilters() },
+                    modifier = Modifier.weight(1f)
+                )
+                com.nazrul.nextrack.core.ui.components.AppFilterButton(
+                    onClick = { showFilterSheet = true },
+                    isActive = filterStatus != null || searchQuery.isNotBlank() || startDate != null
+                )
+            }
+
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f),
@@ -145,11 +169,13 @@ fun DueScreen(
                 if (isLoading) {
                     Column(Modifier.padding(20.dp)) { repeat(4) { SkeletonLoader(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 6.dp), RoundedCornerShape(NexTheme.radius.md)) } }
                 } else {
-                    val currentList = remember(page, receivables, payables, filterStatus, searchQuery, peopleMap) {
+                    val currentList = remember(page, receivables, payables, filterStatus, searchQuery, startDate, endDate, peopleMap) {
                         val base = if (page == 0) receivables else payables
+                        val sd = startDate
+                        val ed = endDate
                         base.filter { due ->
                             val name = peopleMap[due.networkEntityId]?.name ?: ""
-                            val matchSearch = name.contains(searchQuery, true)
+                            val matchSearch = searchQuery.isBlank() || name.contains(searchQuery, true)
                             val matchFilter = when (filterStatus) { 
                                 "Overdue" -> due.statusType == DueStatus.Overdue 
                                 "Partial" -> due.statusType == DueStatus.Partial 
@@ -157,11 +183,12 @@ fun DueScreen(
                                 "Upcoming" -> due.statusType == DueStatus.Upcoming 
                                 else -> true 
                             }
-                            matchSearch && matchFilter
+                            val matchDate = (sd == null || due.dueDate >= sd) && (ed == null || due.dueDate <= ed)
+                            matchSearch && matchFilter && matchDate
                         }
                     }
                     
-                    if (currentList.isEmpty()) DueEmptyState(page, filterStatus) { showAddDialog = true }
+                    if (currentList.isEmpty()) DueEmptyState(page, filterStatus ?: "All") { showAddDialog = true }
                     else StaggeredEntrance(visible = showContent, index = 2) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(), 
@@ -191,6 +218,17 @@ fun DueScreen(
                 }
             }
         }
+    }
+
+    if (showFilterSheet) {
+        DueFilterSheet(
+            currentStatus = filterStatus,
+            currentSearch = searchQuery,
+            currentStartDate = startDate,
+            currentEndDate = endDate,
+            onApply = { status, search, start, end -> viewModel.setFilterStatus(status); viewModel.setSearchQuery(search); viewModel.setDateRange(start, end) },
+            onDismiss = { showFilterSheet = false }
+        )
     }
 
     if (showAddDialog) {

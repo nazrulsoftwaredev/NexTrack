@@ -46,7 +46,9 @@ class ProjectDetailsViewModel @Inject constructor(
     val projectTransactions: StateFlow<List<Transaction>> = transactionRepository.getTransactionsByWorkLog(projectId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val projectDues = MutableStateFlow<List<com.nazrul.nextrack.core.domain.model.Due>>(emptyList())
+    val projectDues: StateFlow<List<com.nazrul.nextrack.core.domain.model.Due>> =
+        dueRepository.getDuesByWorkLogId(projectId)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val wallets: StateFlow<List<Wallet>> = getWalletsUseCase()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -65,10 +67,6 @@ class ProjectDetailsViewModel @Inject constructor(
             log?.let {
                 val entity = networkRepository.getEntityById(it.networkEntityId)
                 _client.value = entity
-                // Load dues linked to this project
-                dueRepository.getDuesByClient(it.networkEntityId).collect { dues ->
-                    projectDues.value = dues.filter { d -> d.notes.contains("project: ${it.title}", ignoreCase = true) }
-                }
             }
         }
     }
@@ -247,11 +245,12 @@ class ProjectDetailsViewModel @Inject constructor(
         }
     }
 
-    fun deleteProject() {
+    fun deleteProject(onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _project.value?.let {
                 workLogRepository.deleteWorkLog(it)
                 ToastChannel.delete("Project deleted")
+                onSuccess()
             }
         }
     }

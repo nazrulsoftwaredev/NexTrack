@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface NetworkRepository {
     fun getAllEntities(): Flow<List<NetworkEntity>>
-    fun getEntitiesWithSummariesPaged(query: String? = null): PagingSource<Int, NetworkMemberUiModel>
+    fun getEntitiesWithSummariesPaged(query: String? = null, category: String? = null): PagingSource<Int, NetworkMemberUiModel>
     fun getRecentEntitiesWithSummaries(): Flow<List<NetworkMemberUiModel>>
     fun getActiveEntitiesWithSummaries(): Flow<List<NetworkMemberUiModel>>
     fun getTopEntitiesWithSummaries(): Flow<List<NetworkMemberUiModel>>

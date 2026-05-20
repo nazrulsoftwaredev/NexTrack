@@ -81,47 +81,42 @@ object SmsAccountMatcher {
             return 0
         }
 
+        // 1. Exact match (High score)
+        if (wallet.digits == candidate.digits && !wallet.masked && !candidate.masked) {
+            return 10
+        }
+
+        // 2. Suffix match for unmasked numbers (Common: SMS has last 4, Wallet has full)
         if (!wallet.masked && !candidate.masked) {
-            if (wallet.digits == candidate.digits) {
-                return 4
+            if (candidate.digits.length >= 4 && wallet.digits.endsWith(candidate.digits)) {
+                return 8
             }
-            if (candidate.digits.length in 4..6 && wallet.digits.endsWith(candidate.digits)) {
-                return 1
+            if (wallet.digits.length >= 4 && candidate.digits.endsWith(wallet.digits)) {
+                return 8
             }
-            if (wallet.digits.length in 4..6 && candidate.digits.endsWith(wallet.digits)) {
-                return 1
-            }
-            return 0
         }
 
-        if (wallet.masked && candidate.masked) {
-            if (wallet.prefix.isNotBlank() && wallet.prefix == candidate.prefix && wallet.suffix == candidate.suffix) {
-                return 3
+        // 3. Masked matching (e.g. A/C **1234)
+        val isAnyMasked = wallet.masked || candidate.masked
+        if (isAnyMasked) {
+            // If both are masked, compare their visible parts
+            if (wallet.masked && candidate.masked) {
+                if (wallet.suffix.isNotBlank() && wallet.suffix == candidate.suffix) return 7
+                if (wallet.prefix.isNotBlank() && wallet.prefix == candidate.prefix) return 5
+                return 0
             }
-            if (wallet.suffix.isNotBlank() && wallet.suffix == candidate.suffix) {
-                return 2
-            }
-            if (wallet.prefix.isNotBlank() && wallet.prefix == candidate.prefix) {
-                return 2
-            }
-            return 0
+
+            val masked = if (wallet.masked) wallet else candidate
+            val full = if (wallet.masked) candidate else wallet
+
+            val suffixOk = masked.suffix.isNotBlank() && full.digits.endsWith(masked.suffix)
+            val prefixOk = masked.prefix.isNotBlank() && full.digits.startsWith(masked.prefix)
+
+            if (suffixOk && prefixOk) return 9
+            if (suffixOk) return 8
+            if (prefixOk) return 6
         }
 
-        val masked = if (wallet.masked) wallet else candidate
-        val full = if (wallet.masked) candidate else wallet
-
-        val prefixOk = masked.prefix.isBlank() || full.digits.startsWith(masked.prefix)
-        val suffixOk = masked.suffix.isBlank() || full.digits.endsWith(masked.suffix)
-
-        if (masked.prefix.isNotBlank() && masked.suffix.isNotBlank() && prefixOk && suffixOk) {
-            return 3
-        }
-        if (masked.suffix.isNotBlank() && suffixOk) {
-            return 2
-        }
-        if (masked.prefix.isNotBlank() && prefixOk) {
-            return 2
-        }
         return 0
     }
 
@@ -145,15 +140,16 @@ object SmsAccountMatcher {
                     )
                 }
 
-                val parts = trimmed.split('*')
-                    .map { it.filter(Char::isDigit) }
-                    .filter { it.isNotBlank() }
+                // Extract visible prefix (digits before the first star)
+                val prefix = trimmed.substringBefore('*').filter { it.isDigit() }
+                // Extract visible suffix (digits after the last star)
+                val suffix = trimmed.substringAfterLast('*').filter { it.isDigit() }
 
                 return AccountPattern(
                     digits = digits,
                     masked = true,
-                    prefix = parts.firstOrNull().orEmpty(),
-                    suffix = parts.lastOrNull().orEmpty()
+                    prefix = prefix,
+                    suffix = suffix
                 )
             }
         }

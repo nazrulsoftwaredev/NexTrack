@@ -48,13 +48,14 @@ class BankSmsParser @Inject constructor(
         private val TRANSACTION_SIGNALS = hashSetOf(
             "trxid", "txnid", "payment", "paid", "deposit", "deposited", "received",
             "cash in", "cash out", "withdrawn", "withdrawal", "debited", "credited",
-            "transacted", "transfer", "transferred", "dps", "loan repayment",
-            "send money", "recharge"
+            "debit", "credit", "transacted", "transfer", "transferred", "dps", 
+            "loan repayment", "send money", "recharge", "atm", "pos", "purchase", 
+            "spent", "salary", "added", "bill pay"
         )
         private val BKASH_SENDERS = hashSetOf("BKASH", "16247")
         private val NAGAD_SENDERS = hashSetOf("NAGAD", "16167")
         private val DBBL_SENDERS = hashSetOf("DBBL", "16216")
-        private val BRAC_SENDERS = hashSetOf("BRACBANK", "BRAC", "16221")
+        private val BRAC_SENDERS = hashSetOf("BRACBANK", "BRAC", "16221", "ASTHA")
     }
 
     fun hasAllowedSenders(): Boolean = config.hasAllowedSenders()

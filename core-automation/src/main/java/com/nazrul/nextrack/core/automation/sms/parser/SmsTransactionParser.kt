@@ -37,17 +37,17 @@ object MoneyParser {
  */
 object SmsExtractors {
     val AMOUNT_PATTERNS = listOf(
-        Regex("(?:BDT|Tk)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE),
-        Regex("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:BDT|Tk)", RegexOption.IGNORE_CASE)
+        Regex("(?:BDT|Tk\\.?|Amt|Amount|Sum)[:\\s]*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE),
+        Regex("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:BDT|Tk\\.?)", RegexOption.IGNORE_CASE)
     )
-    val TXN_ID_PATTERN = Regex("(?:TrxID|TxnId)[:\\s]*([A-Za-z0-9-]+)", RegexOption.IGNORE_CASE)
-    val BALANCE_PATTERN = Regex("Balance\\s*(?:Tk)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
-    val FEE_PATTERN = Regex("Fee\\s*(?:Tk)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+    val TXN_ID_PATTERN = Regex("(?:TrxID|TxnId|Ref)[:\\s]*([A-Za-z0-9-]+)", RegexOption.IGNORE_CASE)
+    val BALANCE_PATTERN = Regex("(?:(?:New\\s+)?Balance|NetBal|Net\\s*Bal)[:\\s]*(?:Tk\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+    val FEE_PATTERN = Regex("(?:Fee|Charge)\\s*(?:Tk\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
     val PHONE_PATTERN = Regex("\\b(01[3-9]\\d{8})\\b")
     val ACCOUNT_PATTERNS = listOf(
-        Regex("A/C(?:\\s*#|\\s*No\\.?|\\s*number)?\\s*[:#]?\\s*([0-9*]{4,})", RegexOption.IGNORE_CASE),
-        Regex("(?:account(?:\\s*no\\.?)?|a/c)\\s*(?:is|:)?\\s*([0-9*]{4,})", RegexOption.IGNORE_CASE),
-        Regex("wallet\\s*[:#]?\\s*([0-9*]{4,})", RegexOption.IGNORE_CASE)
+        Regex("A/C\\.?\\s*(?:#|No\\.?|number)?\\s*[:#]?\\s*([0-9*][0-9.*-]{3,})", RegexOption.IGNORE_CASE),
+        Regex("(?:account(?:\\s*no\\.?)?|a/c)\\s*(?:is|:)?\\s*([0-9*][0-9.*-]{3,})", RegexOption.IGNORE_CASE),
+        Regex("(?:wallet|rocket|nexuspay|instrument)\\s*(?:a/c)?[:#]?\\s*([0-9*][0-9.*-]{3,})", RegexOption.IGNORE_CASE)
     )
     val CARD_PATTERN = Regex("card#\\*{0,3}(\\d{4})", RegexOption.IGNORE_CASE)
 
@@ -248,8 +248,8 @@ object NagadParser : SmsTransactionParser {
  * Fix 14: DBBL-specific parser.
  */
 object DbblParser : SmsTransactionParser {
-    private val INCOME_SIGNALS = arrayOf("credit", "credited", "deposit", "deposited", "received", "salary")
-    private val EXPENSE_SIGNALS = arrayOf("debit", "debited", "paid", "withdrawn", "withdrawal", "purchase", "transferred", "e-commerce")
+    private val INCOME_SIGNALS = arrayOf("credit", "credited", "deposit", "deposited", "received", "salary", "cash in", "added")
+    private val EXPENSE_SIGNALS = arrayOf("debit", "debited", "paid", "withdrawn", "withdrawal", "purchase", "transferred", "e-commerce", "cash out", "payment", "recharge", "bill pay")
 
     private val CATEGORY_KEYWORDS = arrayOf(
         SmsTransactionCategory.SALARY to arrayOf("salary"),
@@ -257,13 +257,16 @@ object DbblParser : SmsTransactionParser {
         SmsTransactionCategory.DEPOSIT to arrayOf("deposit", "deposited"),
         SmsTransactionCategory.PURCHASE to arrayOf("purchase", "e-commerce", "pos"),
         SmsTransactionCategory.TRANSFER to arrayOf("transfer", "transferred"),
-        SmsTransactionCategory.PAYMENT to arrayOf("paid", "payment")
+        SmsTransactionCategory.PAYMENT to arrayOf("paid", "payment", "bill pay"),
+        SmsTransactionCategory.CASH_IN to arrayOf("cash in"),
+        SmsTransactionCategory.CASH_OUT to arrayOf("cash out"),
+        SmsTransactionCategory.RECHARGE to arrayOf("recharge")
     )
 
     // DBBL uses "NetBal:" instead of "Balance"
-    private val DBBL_BALANCE_PATTERN = Regex("(?:NetBal|Net\\s*Bal|Balance)[:\\s]*(?:Tk)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
-    // DBBL account pattern: A/C **1234 or A/C No. 1234567890
-    private val DBBL_ACCOUNT_PATTERN = Regex("A/C[^0-9*]*([0-9*]{4,})", RegexOption.IGNORE_CASE)
+    private val DBBL_BALANCE_PATTERN = Regex("(?:NetBal|Net\\s*Bal|Balance)[:\\s]*(?:Tk\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+    // DBBL account pattern: A/C **1234 or A/C No. 1234567890 or NexusPay 1234
+    private val DBBL_ACCOUNT_PATTERN = Regex("(?:A/C|NexusPay|Rocket|Instrument)[^0-9*]*([0-9*][0-9.*-]{3,})", RegexOption.IGNORE_CASE)
 
     override fun parse(context: SmsContext): ParsedBankTransaction? {
         val amount = SmsExtractors.extractAmount(context.raw) ?: return null

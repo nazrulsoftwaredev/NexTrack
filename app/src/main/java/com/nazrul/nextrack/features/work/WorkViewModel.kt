@@ -52,12 +52,13 @@ class WorkViewModel @Inject constructor(
     private val _filter = MutableStateFlow(WorkFilter())
     val filter: StateFlow<WorkFilter> = _filter.asStateFlow()
 
+    private val _refreshTrigger = MutableStateFlow(0)
+
     private val _clients = MutableStateFlow<List<NetworkEntity>>(emptyList())
     val clients: StateFlow<List<NetworkEntity>> = _clients.asStateFlow()
 
     // Paged work logs — replaces in-memory filtering
-    val pagedWorkLogs: Flow<PagingData<WorkLog>> = _filter
-        .debounce(150)
+    val pagedWorkLogs: Flow<PagingData<WorkLog>> = combine(_filter.debounce(150), _refreshTrigger) { f, _ -> f }
         .flatMapLatest { f ->
             if (!f.search.isNullOrBlank() && f.search.length >= 2) {
                 Pager(PagingConfig(pageSize = 50, prefetchDistance = 10)) {
@@ -186,6 +187,7 @@ class WorkViewModel @Inject constructor(
     fun deleteWorkLog(workLog: WorkLog) {
         viewModelScope.launch {
             workLogRepository.deleteWorkLog(workLog)
+            _refreshTrigger.value++
             com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Project deleted")
         }
     }

@@ -30,7 +30,8 @@ fun CompactProjectRow(
     log: WorkLog,
     client: NetworkEntity?,
     onClick: () -> Unit,
-    onStatusChange: (String) -> Unit = {}
+    onStatusChange: (String) -> Unit = {},
+    onDelete: () -> Unit = {}
 ) {
     val statusColor = when (log.status) {
         "Completed" -> Success400
@@ -42,6 +43,7 @@ fun CompactProjectRow(
     }
     val netProfit = log.paidAmount - log.expense
     var showMenu by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier
@@ -104,12 +106,37 @@ fun CompactProjectRow(
             // Context menu
             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                 DropdownMenuItem(text = { Text("View") }, onClick = { showMenu = false; onClick() }, leadingIcon = { Icon(Icons.Default.OpenInNew, null) })
-                val statuses = listOf("Pending", "Confirmed", "In Progress", "Completed", "Cancelled")
-                statuses.filter { it != log.status }.forEach { status ->
-                    DropdownMenuItem(text = { Text(status) }, onClick = { showMenu = false; onStatusChange(status) }, leadingIcon = { Icon(Icons.Default.SwapHoriz, null) })
+                if (log.status == "Pending") {
+                    DropdownMenuItem(text = { Text("Confirm", color = Color(0xFF4ECDC4)) }, onClick = { showMenu = false; onStatusChange("Confirmed") }, leadingIcon = { Icon(Icons.Default.ThumbUp, null, tint = Color(0xFF4ECDC4)) })
+                    DropdownMenuItem(text = { Text("Cancel", color = Error400) }, onClick = { showMenu = false; onStatusChange("Cancelled") }, leadingIcon = { Icon(Icons.Default.Cancel, null, tint = Error400) })
+                } else if (log.status == "Confirmed" || log.status == "In Progress") {
+                    DropdownMenuItem(text = { Text("Mark Completed", color = Success400) }, onClick = { showMenu = false; onStatusChange("Completed") }, leadingIcon = { Icon(Icons.Default.CheckCircle, null, tint = Success400) })
                 }
+                DropdownMenuItem(text = { Text("Delete", color = Error400) }, onClick = { showMenu = false; showDeleteConfirm = true }, leadingIcon = { Icon(Icons.Default.DeleteForever, null, tint = Error400) })
             }
         }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            containerColor = Neutral850,
+            title = { Text("Delete Project?", color = Neutral100) },
+            text = { Text("This will permanently remove \"${log.title}\" and all associated data.", color = Neutral300) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    onDelete()
+                }) {
+                    Text("Delete", color = Error500)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Cancel", color = Neutral400)
+                }
+            }
+        )
     }
 }
 

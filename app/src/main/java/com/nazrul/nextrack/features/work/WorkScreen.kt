@@ -185,7 +185,7 @@ fun WorkScreen(
                 val log = pagedItems[index] ?: return@items
                 val client = clients.find { it.id == log.networkEntityId }
                 when (viewMode) {
-                    WorkViewMode.COMPACT -> CompactProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) })
+                    WorkViewMode.COMPACT -> CompactProjectRow(log, client, onClick = { onNavigateToProjectDetails(log.id) }, onStatusChange = { viewModel.updateStatus(log, it) }, onDelete = { viewModel.deleteWorkLog(log) })
                     WorkViewMode.TABLE -> WorkTableRow(log, client, onClick = { onNavigateToProjectDetails(log.id) })
                 }
             }
@@ -353,7 +353,7 @@ private fun EarningRow(item: CategoryEarning) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProjectRow(log: WorkLog, client: NetworkEntity?, onClick: () -> Unit, onStatusChange: (String) -> Unit = {}) {
+private fun ProjectRow(log: WorkLog, client: NetworkEntity?, onClick: () -> Unit, onStatusChange: (String) -> Unit = {}, onDelete: () -> Unit = {}) {
     val statusColor = getTabColor(log.status)
     val netProfit = log.paidAmount - log.expense
     var showMenu by remember { mutableStateOf(false) }
@@ -401,11 +401,14 @@ private fun ProjectRow(log: WorkLog, client: NetworkEntity?, onClick: () -> Unit
             }
         }
             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                DropdownMenuItem(text = { Text("Edit") }, onClick = { showMenu = false; onClick() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
-                val statuses = listOf("Pending", "Confirmed", "In Progress", "Completed", "Cancelled")
-                statuses.filter { it != log.status }.forEach { status ->
-                    DropdownMenuItem(text = { Text(status) }, onClick = { showMenu = false; onStatusChange(status) }, leadingIcon = { Icon(Icons.Default.SwapHoriz, null, tint = getTabColor(status)) })
+                DropdownMenuItem(text = { Text("View") }, onClick = { showMenu = false; onClick() }, leadingIcon = { Icon(Icons.Default.OpenInNew, null) })
+                if (log.status == "Pending") {
+                    DropdownMenuItem(text = { Text("Confirm", color = Color(0xFF4ECDC4)) }, onClick = { showMenu = false; onStatusChange("Confirmed") }, leadingIcon = { Icon(Icons.Default.ThumbUp, null, tint = Color(0xFF4ECDC4)) })
+                    DropdownMenuItem(text = { Text("Cancel", color = Error400) }, onClick = { showMenu = false; onStatusChange("Cancelled") }, leadingIcon = { Icon(Icons.Default.Cancel, null, tint = Error400) })
+                } else if (log.status == "Confirmed" || log.status == "In Progress") {
+                    DropdownMenuItem(text = { Text("Mark Completed", color = Success400) }, onClick = { showMenu = false; onStatusChange("Completed") }, leadingIcon = { Icon(Icons.Default.CheckCircle, null, tint = Success400) })
                 }
+                DropdownMenuItem(text = { Text("Delete", color = Error400) }, onClick = { showMenu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.DeleteForever, null, tint = Error400) })
             }
         }
     }

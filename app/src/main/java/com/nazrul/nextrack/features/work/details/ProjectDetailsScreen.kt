@@ -93,7 +93,7 @@ fun ProjectDetailsScreen(
         },
         bottomBar = {
             project?.let { p ->
-                if (p.status != "Completed" && p.status != "Cancelled") {
+                if (p.status == "Confirmed" || p.status == "In Progress") {
                     Surface(color = colors.surface.copy(alpha = 0.95f), tonalElevation = 8.dp, border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))) {
                         Row(Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!p.isFullyPaid) {
@@ -120,7 +120,7 @@ fun ProjectDetailsScreen(
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     item { ProjectHeaderCard(p) }
                     item { ClientCard(client) }
-                    item { FinancialCard(p, transactions) }
+                    item { FinancialCard(p, transactions, projectDues) }
 
                     // Milestones section
                     if (p.status == "Pending" || p.status == "Cancelled") {
@@ -129,7 +129,9 @@ fun ProjectDetailsScreen(
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Project Milestones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100)
-                                IconButton(onClick = { showAddStepDialog = true }) { Icon(Icons.Default.AddCircleOutline, null, tint = colors.primary) }
+                                if (p.status == "Confirmed" || p.status == "In Progress") {
+                                    IconButton(onClick = { showAddStepDialog = true }) { Icon(Icons.Default.AddCircleOutline, null, tint = colors.primary) }
+                                }
                             }
                         }
                         if (steps.isNotEmpty()) {
@@ -176,7 +178,7 @@ fun ProjectDetailsScreen(
     if (showAddStepDialog) { StepDialog(title = "Add Milestone", onDismiss = { showAddStepDialog = false }, onConfirm = { t, d -> viewModel.addStep(t, d); showAddStepDialog = false }) }
     editingStep?.let { s -> StepDialog(title = "Edit Milestone", initialTitle = s.title, initialDescription = s.description, onDismiss = { editingStep = null }, onConfirm = { t, d -> viewModel.editStep(s, t, d); editingStep = null }) }
     deletingStep?.let { s -> AlertDialog(onDismissRequest = { deletingStep = null }, containerColor = Neutral850, title = { Text("Delete Milestone?", color = Neutral100) }, text = { Text("Remove \"${s.title}\"?", color = Neutral300) }, confirmButton = { TextButton(onClick = { viewModel.deleteStep(s); deletingStep = null }) { Text("Delete", color = Error500) } }, dismissButton = { TextButton(onClick = { deletingStep = null }) { Text("Cancel", color = Neutral400) } }) }
-    if (showEditSheet) { project?.let { p -> EditProjectSheet(p, onDismiss = { showEditSheet = false }, onStatusChange = { viewModel.updateStatus(it); showEditSheet = false }, onDelete = { viewModel.deleteProject(); onBack() }) } }
+    if (showEditSheet) { project?.let { p -> EditProjectSheet(p, onDismiss = { showEditSheet = false }, onStatusChange = { viewModel.updateStatus(it); showEditSheet = false }, onDelete = { viewModel.deleteProject(onSuccess = onBack) }) } }
 }
 
 @Composable
@@ -237,10 +239,17 @@ private fun ClientCard(client: NetworkEntity?) {
 }
 
 @Composable
-private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextrack.core.domain.model.Transaction>) {
+private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextrack.core.domain.model.Transaction>, dues: List<Due> = emptyList()) {
     val expenses = transactions.filter { it.type == "Expense" }
     val payments = transactions.filter { it.type == "Income" }
     val totalExpense = expenses.sumOf { it.amount }
+    val duePaidAmount = dues.sumOf { it.paidAmount }
+    val dueTotal = dues.sumOf { it.totalAmount }
+    val totalReceived = project.paidAmount + duePaidAmount
+    val totalRemaining = project.income - totalReceived
+    val paymentProgress = if (project.income > 0) (totalReceived / project.income).toFloat().coerceIn(0f, 1f) else 0f
+    val isFullyPaid = project.income > 0 && totalReceived >= project.income
+    val netProfit = totalReceived - totalExpense
 
     Surface(shape = RoundedCornerShape(NexTheme.radius.xl), color = Neutral850.copy(alpha = 0.4f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
@@ -251,7 +260,7 @@ private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextra
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text("Net Profit", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                    Text(project.netProfit.formatToBDT(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = if (project.netProfit >= 0) Success400 else Error400)
+                    Text(netProfit.formatToBDT(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = if (netProfit >= 0) Success400 else Error400)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("Budget", style = MaterialTheme.typography.labelSmall, color = Neutral500)
@@ -264,10 +273,10 @@ private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextra
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Payment", style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                    Text("${(project.paymentProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (project.isFullyPaid) Success400 else Warning400)
+                    Text("${(paymentProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (isFullyPaid) Success400 else Warning400)
                 }
                 Spacer(Modifier.height(6.dp))
-                LinearProgressIndicator(progress = { project.paymentProgress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = if (project.isFullyPaid) Success400 else Warning400, trackColor = Color.White.copy(alpha = 0.05f))
+                LinearProgressIndicator(progress = { paymentProgress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = if (isFullyPaid) Success400 else Warning400, trackColor = Color.White.copy(alpha = 0.05f))
             }
 
             Spacer(Modifier.height(16.dp))
@@ -275,8 +284,8 @@ private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextra
             Spacer(Modifier.height(12.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { Text("Received", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(project.paidAmount.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Success400) }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Remaining", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(project.remainingPayment.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Warning400) }
+                Column { Text("Received", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(totalReceived.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Success400) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Remaining", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(totalRemaining.coerceAtLeast(0.0).formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Warning400) }
                 Column(horizontalAlignment = Alignment.End) { Text("Expenses", style = MaterialTheme.typography.labelSmall, color = Neutral500); Text(totalExpense.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Error400) }
             }
 
