@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -159,6 +160,37 @@ fun DueDetailsScreen(
 
                 // 5. Items Section (only for Store payables)
                 if (d.canHaveItems) {
+                    // Quick add row — one-click item add from presets
+                    if (userItems.isNotEmpty() && !d.isCompleted) {
+                        item(key = "quick_add") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Quick Add", style = MaterialTheme.typography.labelMedium, color = Neutral500)
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(userItems.take(8)) { preset ->
+                                        Surface(
+                                            onClick = { viewModel.addItem(preset.name, 1.0, preset.price) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = Primary500.copy(alpha = 0.08f),
+                                            border = BorderStroke(1.dp, Primary500.copy(alpha = 0.15f))
+                                        ) {
+                                            Row(
+                                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(Icons.Default.Add, null, tint = Primary400, modifier = Modifier.size(14.dp))
+                                                Text(preset.name, style = MaterialTheme.typography.labelMedium, color = Neutral200)
+                                                Text("৳${preset.price.toInt()}", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     item {
                         Row(
                             Modifier.fillMaxWidth(),

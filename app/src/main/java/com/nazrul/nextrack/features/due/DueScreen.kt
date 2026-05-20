@@ -52,8 +52,8 @@ fun DueScreen(
     viewModel: DueViewModel = hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
     initiallyShowAddDialog: Boolean = false
 ) {
-    val payables by viewModel.payables.collectAsState()
-    val receivables by viewModel.receivables.collectAsState()
+    val payableGroups by viewModel.payableGroups.collectAsState()
+    val receivableGroups by viewModel.receivableGroups.collectAsState()
     val peopleMap by viewModel.peopleMap.collectAsState()
     val peopleList by viewModel.peopleList.collectAsState()
     val wallets by viewModel.wallets.collectAsState()
@@ -62,19 +62,23 @@ fun DueScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val startDate by viewModel.startDate.collectAsState()
     val endDate by viewModel.endDate.collectAsState()
+    val receivableTotal by viewModel.receivableTotal.collectAsState()
+    val payableTotal by viewModel.payableTotal.collectAsState()
+    val overdueCount by viewModel.overdueCount.collectAsState()
+    val activeReceivableCount by viewModel.activeReceivableCount.collectAsState()
+    val activePayableCount by viewModel.activePayableCount.collectAsState()
     
     val pagerState = rememberPagerState(pageCount = { 2 })
     val scope = rememberCoroutineScope()
     
     var showAddDialog by remember { mutableStateOf(initiallyShowAddDialog) }
+    var showQuickPanel by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
     var dueForQuickAction by remember { mutableStateOf<Due?>(null) }
     var dueToPay by remember { mutableStateOf<Due?>(null) }
     var dueToEdit by remember { mutableStateOf<Due?>(null) }
     var dueToDelete by remember { mutableStateOf<Due?>(null) }
 
-    val receivableTotal = remember(receivables) { receivables.sumOf { it.remainingAmount } }
-    val payableTotal = remember(payables) { payables.sumOf { it.remainingAmount } }
     val netBalance = receivableTotal - payableTotal
 
     val colors = NexTheme.colors
@@ -130,14 +134,14 @@ fun DueScreen(
 
         Column(modifier = Modifier.fillMaxSize()) {
             StaggeredEntrance(visible = showContent, index = 0) {
-                DueHeroCard(netBalance, receivableTotal, payableTotal, (receivables + payables).count { it.statusType == DueStatus.Overdue })
+                DueHeroCard(netBalance, receivableTotal, payableTotal, overdueCount)
             }
             
             StaggeredEntrance(visible = showContent, index = 1) {
                 DueSegmentedControl(
                     pagerState = pagerState,
-                    receivableCount = receivables.count { !it.isCompleted }, 
-                    payableCount = payables.count { !it.isCompleted }
+                    receivableCount = activeReceivableCount,
+                    payableCount = activePayableCount
                 )
             }
 
@@ -156,64 +160,39 @@ fun DueScreen(
                     onClearAll = { viewModel.clearFilters() },
                     modifier = Modifier.weight(1f)
                 )
-                com.nazrul.nextrack.core.ui.components.AppFilterButton(
-                    onClick = { showFilterSheet = true },
-                    isActive = filterStatus != null || searchQuery.isNotBlank() || startDate != null
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    IconButton(onClick = { showQuickPanel = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.FlashOn, null, tint = Primary400, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = { showAddDialog = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Add, null, tint = NexTheme.colors.textSecondary, modifier = Modifier.size(18.dp))
+                    }
+                    com.nazrul.nextrack.core.ui.components.AppFilterButton(
+                        onClick = { showFilterSheet = true },
+                        isActive = filterStatus != null || searchQuery.isNotBlank() || startDate != null
+                    )
+                }
             }
 
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.Top,
+                beyondViewportPageCount = 1
             ) { page ->
                 if (isLoading) {
                     Column(Modifier.padding(20.dp)) { repeat(4) { SkeletonLoader(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 6.dp), RoundedCornerShape(NexTheme.radius.md)) } }
                 } else {
-                    val currentList = remember(page, receivables, payables, filterStatus, searchQuery, startDate, endDate, peopleMap) {
-                        val base = if (page == 0) receivables else payables
-                        val sd = startDate
-                        val ed = endDate
-                        base.filter { due ->
-                            val name = peopleMap[due.networkEntityId]?.name ?: ""
-                            val matchSearch = searchQuery.isBlank() || name.contains(searchQuery, true)
-                            val matchFilter = when (filterStatus) { 
-                                "Overdue" -> due.statusType == DueStatus.Overdue 
-                                "Partial" -> due.statusType == DueStatus.Partial 
-                                "Completed" -> due.statusType == DueStatus.Completed 
-                                "Upcoming" -> due.statusType == DueStatus.Upcoming 
-                                else -> true 
-                            }
-                            val matchDate = (sd == null || due.dueDate >= sd) && (ed == null || due.dueDate <= ed)
-                            matchSearch && matchFilter && matchDate
-                        }
-                    }
-
-                    // Group by person
-                    val groupedByPerson = remember(currentList) {
-                        currentList.groupBy { it.networkEntityId }
-                            .map { (personId, dues) ->
-                                PersonDueGroup(
-                                    personId = personId,
-                                    dues = dues,
-                                    totalRemaining = dues.sumOf { it.remainingAmount },
-                                    totalAmount = dues.sumOf { it.totalAmount },
-                                    dueCount = dues.size,
-                                    hasOverdue = dues.any { it.statusType == DueStatus.Overdue },
-                                    latestDueDate = dues.maxOf { it.dueDate }
-                                )
-                            }
-                            .sortedByDescending { it.latestDueDate }
-                    }
+                    val groups = if (page == 0) receivableGroups else payableGroups
                     
-                    if (groupedByPerson.isEmpty()) DueEmptyState(page, filterStatus ?: "All") { showAddDialog = true }
+                    if (groups.isEmpty()) DueEmptyState(page, filterStatus ?: "All") { showAddDialog = true }
                     else StaggeredEntrance(visible = showContent, index = 2) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(), 
                             contentPadding = PaddingValues(horizontal = NexTheme.spacing.xxl, vertical = 8.dp), 
                             verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.chipGap)
                         ) {
-                            item {
+                            item(key = "header") {
                                 Text(
                                     text = if (page == 0) "Expected Income" else "Outstanding Bills",
                                     style = MaterialTheme.typography.titleLarge,
@@ -222,10 +201,9 @@ fun DueScreen(
                                     modifier = Modifier.padding(vertical = NexTheme.spacing.sm)
                                 )
                             }
-                            items(groupedByPerson, key = { it.personId }) { group ->
+                            items(groups, key = { it.personId }) { group ->
                                 val person = peopleMap[group.personId]
                                 if (group.dueCount == 1) {
-                                    // Single due — show regular card, navigate to due details
                                     val due = group.dues.first()
                                     DueCard(
                                         due = due,
@@ -234,7 +212,6 @@ fun DueScreen(
                                         onLongClick = { dueForQuickAction = due }
                                     )
                                 } else {
-                                    // Multiple dues — show grouped card, navigate to person dues
                                     GroupedDueCard(
                                         group = group,
                                         person = person,
@@ -243,7 +220,7 @@ fun DueScreen(
                                     )
                                 }
                             }
-                            item { Spacer(Modifier.height(140.dp)) }
+                            item(key = "spacer") { Spacer(Modifier.height(140.dp)) }
                         }
                     }
                 }
@@ -274,6 +251,18 @@ fun DueScreen(
                 showAddDialog = false
             }
         }
+    }
+
+    if (showQuickPanel) {
+        QuickDueCreationPanel(
+            peopleList = peopleList,
+            currentTab = pagerState.currentPage,
+            onDismiss = { showQuickPanel = false },
+            onQuickAdd = { person, amount, type, subType ->
+                viewModel.addDue(person, amount, System.currentTimeMillis() + 30L * 86400000, type, "", subType)
+                showQuickPanel = false
+            }
+        )
     }
     dueToPay?.let { due -> RecordPaymentModal(due, wallets, { dueToPay = null }) { wId, amt -> viewModel.recordPayment(due, amt, wId); dueToPay = null } }
     dueForQuickAction?.let { due ->
@@ -363,64 +352,48 @@ fun DueHeroCard(netBalance: Double, receivableTotal: Double, payableTotal: Doubl
         color = NexTheme.colors.background.copy(alpha = 0.42f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
     ) {
-        Box(
-            modifier = Modifier.background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        NexTheme.colors.primary.copy(alpha = 0.15f),
-                        Color.Transparent
-                    ),
-                    radius = 800f
-                )
-            ).padding(NexTheme.spacing.xxl)
-        ) {
-            Column {
-                Text(
-                    text = if (netBalance >= 0) "People owe you" else "You owe",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = NexTheme.colors.textSecondary
-                )
-                Spacer(modifier = Modifier.height(NexTheme.spacing.itemGap))
-                Text(
-                    text = "৳%,.0f".format(netBalance.absoluteValue),
-                    style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-1).sp),
-                    color = if (netBalance >= 0) NexTheme.colors.success else NexTheme.colors.error,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(NexTheme.spacing.xxl))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    MetricInfo(label = "Receivable", value = receivableTotal.formatToBDT(), color = Success400)
-                    MetricInfo(label = "Payable", value = payableTotal.formatToBDT(), color = Warning400)
+        Column(Modifier.padding(NexTheme.spacing.xxl)) {
+            // Net balance — main headline
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text(
+                        text = if (netBalance >= 0) "People owe you" else "You owe",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NexTheme.colors.textSecondary
+                    )
+                    Text(
+                        text = "৳%,.0f".format(netBalance.absoluteValue),
+                        style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = (-0.5).sp),
+                        color = if (netBalance >= 0) NexTheme.colors.success else NexTheme.colors.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-                
                 if (overdueCount > 0) {
-                    Spacer(Modifier.height(NexTheme.spacing.md))
                     Surface(color = Error400.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp)) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically, 
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Default.ErrorOutline, null, tint = Error400, modifier = Modifier.size(14.dp))
-                            Text("$overdueCount overdue items require attention", style = MaterialTheme.typography.labelMedium, color = Error400, fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Default.ErrorOutline, null, tint = Error400, modifier = Modifier.size(12.dp))
+                            Text("$overdueCount", style = MaterialTheme.typography.labelSmall, color = Error400, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun MetricInfo(label: String, value: String, color: Color) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+
+            // Receivable | Payable — single compact row
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Success400))
+                    Text("Receivable", style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
+                    Text(receivableTotal.formatToBDT(), style = MaterialTheme.typography.labelLarge, color = Success400, fontWeight = FontWeight.SemiBold)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Warning400))
+                    Text("Payable", style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
+                    Text(payableTotal.formatToBDT(), style = MaterialTheme.typography.labelLarge, color = Warning400, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
     }
 }
 
@@ -760,6 +733,103 @@ fun GroupedDueCard(
                     color = NexTheme.colors.textMuted
                 )
             }
+        }
+    }
+}
+
+// ─── Quick Due Creation Panel ────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QuickDueCreationPanel(
+    peopleList: List<NetworkEntity>,
+    currentTab: Int,
+    onDismiss: () -> Unit,
+    onQuickAdd: (person: NetworkEntity, amount: Double, type: DueType, subType: PayableSubType?) -> Unit
+) {
+    var amount by remember { mutableStateOf("") }
+    var selectedPerson by remember { mutableStateOf<NetworkEntity?>(null) }
+    val recentPeople = remember(peopleList) { peopleList.take(6) }
+
+    com.nazrul.nextrack.core.ui.components.AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp).navigationBarsPadding().imePadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("Quick Add Due", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+
+            // Quick person selection — tap to select
+            Text("Select Person", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.5f))
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(recentPeople, key = { it.id }) { person ->
+                    val isSelected = selectedPerson?.id == person.id
+                    Surface(
+                        onClick = { selectedPerson = person },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) Primary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f),
+                        border = BorderStroke(1.dp, if (isSelected) Primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.1f))
+                    ) {
+                        Text(
+                            person.name.split(" ").first(),
+                            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) Primary else Color.White.copy(alpha = 0.7f),
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            // Quick amount buttons
+            Text("Amount", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.5f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("500", "1000", "2000", "5000").forEach { preset ->
+                    val isSelected = amount == preset
+                    Surface(
+                        onClick = { amount = preset },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) Primary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f),
+                        border = BorderStroke(1.dp, if (isSelected) Primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.1f)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            "৳$preset",
+                            Modifier.padding(vertical = 12.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) Primary else Color.White.copy(alpha = 0.7f),
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            // Custom amount
+            com.nazrul.nextrack.core.ui.components.AppTextField(
+                value = amount,
+                onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) amount = it },
+                label = "Or enter amount",
+                placeholder = "0",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+            )
+
+            // Add button
+            val type = if (currentTab == 0) DueType.Receivable else DueType.Payable
+            val subType = if (currentTab == 1) PayableSubType.Individual else null
+            com.nazrul.nextrack.core.ui.components.AppButton(
+                text = "Add Due",
+                onClick = {
+                    val amt = amount.toDoubleOrNull() ?: 0.0
+                    selectedPerson?.let { if (amt > 0) onQuickAdd(it, amt, type, subType) }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = selectedPerson != null && (amount.toDoubleOrNull() ?: 0.0) > 0
+            )
+
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
