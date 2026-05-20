@@ -47,7 +47,8 @@ import kotlin.math.absoluteValue
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DueScreen(
-    onNavigateToDetails: (Long) -> Unit, 
+    onNavigateToDetails: (Long) -> Unit,
+    onNavigateToPersonDues: (Long, String) -> Unit = { _, _ -> },
     viewModel: DueViewModel = hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
     initiallyShowAddDialog: Boolean = false
 ) {
@@ -187,8 +188,25 @@ fun DueScreen(
                             matchSearch && matchFilter && matchDate
                         }
                     }
+
+                    // Group by person
+                    val groupedByPerson = remember(currentList) {
+                        currentList.groupBy { it.networkEntityId }
+                            .map { (personId, dues) ->
+                                PersonDueGroup(
+                                    personId = personId,
+                                    dues = dues,
+                                    totalRemaining = dues.sumOf { it.remainingAmount },
+                                    totalAmount = dues.sumOf { it.totalAmount },
+                                    dueCount = dues.size,
+                                    hasOverdue = dues.any { it.statusType == DueStatus.Overdue },
+                                    latestDueDate = dues.maxOf { it.dueDate }
+                                )
+                            }
+                            .sortedByDescending { it.latestDueDate }
+                    }
                     
-                    if (currentList.isEmpty()) DueEmptyState(page, filterStatus ?: "All") { showAddDialog = true }
+                    if (groupedByPerson.isEmpty()) DueEmptyState(page, filterStatus ?: "All") { showAddDialog = true }
                     else StaggeredEntrance(visible = showContent, index = 2) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(), 
@@ -204,13 +222,26 @@ fun DueScreen(
                                     modifier = Modifier.padding(vertical = NexTheme.spacing.sm)
                                 )
                             }
-                            items(currentList, key = { it.id }) { due -> 
-                                DueCard(
-                                    due = due, 
-                                    person = peopleMap[due.networkEntityId], 
-                                    onClick = { onNavigateToDetails(due.id) }, 
-                                    onLongClick = { dueForQuickAction = due }
-                                ) 
+                            items(groupedByPerson, key = { it.personId }) { group ->
+                                val person = peopleMap[group.personId]
+                                if (group.dueCount == 1) {
+                                    // Single due — show regular card, navigate to due details
+                                    val due = group.dues.first()
+                                    DueCard(
+                                        due = due,
+                                        person = person,
+                                        onClick = { onNavigateToDetails(due.id) },
+                                        onLongClick = { dueForQuickAction = due }
+                                    )
+                                } else {
+                                    // Multiple dues — show grouped card, navigate to person dues
+                                    GroupedDueCard(
+                                        group = group,
+                                        person = person,
+                                        dueType = if (page == 0) DueType.Receivable else DueType.Payable,
+                                        onClick = { onNavigateToPersonDues(group.personId, if (page == 0) "Receivable" else "Payable") }
+                                    )
+                                }
                             }
                             item { Spacer(Modifier.height(140.dp)) }
                         }
@@ -624,6 +655,110 @@ fun DueEmptyState(tab: Int, filter: String, onAddClick: () -> Unit) {
             Text(if (filter == "All") { if (tab == 0) "No pending receivables" else "No pending payables" } else "No $filter dues", style = MaterialTheme.typography.titleMedium, color = Neutral400, textAlign = TextAlign.Center)
             Button(onClick = onAddClick, shape = RoundedCornerShape(NexTheme.radius.sm), colors = ButtonDefaults.buttonColors(containerColor = Primary500.copy(alpha = 0.1f), contentColor = Primary400)) {
                 Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add New Due", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ─── Grouped Due Model & Card ────────────────────────────────────────────────────
+
+data class PersonDueGroup(
+    val personId: Long,
+    val dues: List<Due>,
+    val totalRemaining: Double,
+    val totalAmount: Double,
+    val dueCount: Int,
+    val hasOverdue: Boolean,
+    val latestDueDate: Long
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun GroupedDueCard(
+    group: PersonDueGroup,
+    person: NetworkEntity?,
+    dueType: DueType,
+    onClick: () -> Unit
+) {
+    val accentColor = if (dueType == DueType.Receivable) Success400 else Warning400
+    val progress = if (group.totalAmount > 0) ((group.totalAmount - group.totalRemaining) / group.totalAmount).toFloat() else 0f
+
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(NexTheme.radius.xl),
+        color = NexTheme.colors.surface.copy(alpha = 0.3f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+    ) {
+        Row(
+            modifier = Modifier.padding(NexTheme.spacing.itemGap),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.md)
+        ) {
+            // Avatar with count badge
+            Box {
+                Box(
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(NexTheme.colors.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = person?.name?.take(1)?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor
+                    )
+                }
+                // Count badge
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                    shape = CircleShape,
+                    color = accentColor
+                ) {
+                    Text(
+                        text = "${group.dueCount}",
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+
+            // Info
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = person?.name ?: "Unknown",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = NexTheme.colors.textPrimary,
+                    maxLines = 1
+                )
+                Text(
+                    text = "${group.dueCount} dues • ${group.latestDueDate.getRelativeDate()}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (group.hasOverdue) NexTheme.colors.error.copy(alpha = 0.8f) else NexTheme.colors.textMuted
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                    color = accentColor,
+                    trackColor = NexTheme.colors.surfaceVariant.copy(alpha = 0.3f)
+                )
+            }
+
+            // Total amount
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = group.totalRemaining.formatToBDT(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = NexTheme.colors.textPrimary
+                )
+                Text(
+                    text = "Total",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NexTheme.colors.textMuted
+                )
             }
         }
     }

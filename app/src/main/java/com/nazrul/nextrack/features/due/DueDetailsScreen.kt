@@ -136,13 +136,20 @@ fun DueDetailsScreen(
                 // 3. Analytics Cards
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ModernInfoCard("Total Items", "${d.items.size}", Icons.Default.Inventory2, Modifier.weight(1f))
-                            ModernInfoCard("Pending", "${d.items.count { !it.isPaid }}", Icons.Default.PendingActions, Modifier.weight(1f))
+                        if (d.canHaveItems) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ModernInfoCard("Total Items", "${d.items.size}", Icons.Default.Inventory2, Modifier.weight(1f))
+                                ModernInfoCard("Pending", "${d.items.count { !it.isPaid }}", Icons.Default.PendingActions, Modifier.weight(1f))
+                            }
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ModernInfoCard("Paid Items", "${d.items.count { it.isPaid }}", Icons.Default.CheckCircle, Modifier.weight(1f))
+                            if (d.canHaveItems) {
+                                ModernInfoCard("Paid Items", "${d.items.count { it.isPaid }}", Icons.Default.CheckCircle, Modifier.weight(1f))
+                            }
                             ModernInfoCard("Avg Payment", if (d.paymentHistory.isNotEmpty()) (d.paidAmount / d.paymentHistory.size).formatToBDT() else "৳0", Icons.Default.AccountBalanceWallet, Modifier.weight(1f))
+                            if (!d.canHaveItems) {
+                                ModernInfoCard("Payments", "${d.paymentHistory.size}", Icons.Default.Receipt, Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -150,42 +157,44 @@ fun DueDetailsScreen(
                 // 4. Progress Section
                 item { ProgressSection(d, accentColor) }
 
-                // 5. Items Section
-                item {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "Recent Items",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Neutral100
-                        )
-                        TextButton(onClick = { onNavigateToAllItems(d.id) }) {
-                            Text("View All", color = Primary400)
+                // 5. Items Section (only for Store payables)
+                if (d.canHaveItems) {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Recent Items",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Neutral100
+                            )
+                            TextButton(onClick = { onNavigateToAllItems(d.id) }) {
+                                Text("View All", color = Primary400)
+                            }
                         }
                     }
-                }
 
-                items(filteredItems.take(5), key = { it.id }) { item ->
-                    DueItemCard(
-                        item = item,
-                        accentColor = accentColor,
-                        onClick = { selectedItemForDetails = item }
-                    )
-                }
+                    items(filteredItems.take(5), key = { it.id }) { item ->
+                        DueItemCard(
+                            item = item,
+                            accentColor = accentColor,
+                            onClick = { selectedItemForDetails = item }
+                        )
+                    }
 
-                if (filteredItems.size > 5) {
-                    item {
-                        OutlinedButton(
-                            onClick = { onNavigateToAllItems(d.id) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Neutral800)
-                        ) {
-                            Text("Show More Items", color = Neutral400)
+                    if (filteredItems.size > 5) {
+                        item {
+                            OutlinedButton(
+                                onClick = { onNavigateToAllItems(d.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Neutral800)
+                            ) {
+                                Text("Show More Items", color = Neutral400)
+                            }
                         }
                     }
                 }

@@ -35,6 +35,7 @@ import com.nazrul.nextrack.features.calendar.CalendarScreen
 import com.nazrul.nextrack.features.common.*
 import com.nazrul.nextrack.features.dashboard.DashboardScreen
 import com.nazrul.nextrack.features.due.DueDetailsScreen
+import com.nazrul.nextrack.features.due.PersonDuesScreen
 import com.nazrul.nextrack.features.due.DueItemsHistoryScreen
 import com.nazrul.nextrack.features.due.DueScreen
 import com.nazrul.nextrack.features.due.DueViewModel
@@ -269,7 +270,10 @@ fun NexTrackAppShell(
                 composable(Screen.Dues.route) {
                     Column(Modifier.fillMaxSize()) {
                         AppTopBar(title = "Dues", subtitle = "Receivables & payables", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
-                        DueScreen(onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) })
+                        DueScreen(
+                            onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) },
+                            onNavigateToPersonDues = { personId, dueType -> navController.navigate(Screen.PersonDues.createRoute(personId, dueType)) }
+                        )
                     }
                 }
                 composable(Screen.Network.route) {
@@ -316,6 +320,22 @@ fun NexTrackAppShell(
                     DueDetailsScreen(
                         onBack = { navController.popBackStack() },
                         onNavigateToAllItems = { id -> navController.navigate(Screen.DueItemsHistory.createRoute(id)) }
+                    )
+                }
+                composable(
+                    Screen.PersonDues.route,
+                    arguments = listOf(
+                        navArgument("personId") { type = NavType.LongType },
+                        navArgument("dueType") { type = NavType.StringType }
+                    ),
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
+                ) {
+                    PersonDuesScreen(
+                        onBack = { navController.popBackStack() },
+                        onNavigateToDueDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) }
                     )
                 }
                 composable(
@@ -448,6 +468,7 @@ fun NexTrackAppShell(
                         )
                         DueScreen(
                             onNavigateToDetails = { id -> navController.navigate(Screen.DueDetails.createRoute(id)) },
+                            onNavigateToPersonDues = { personId, dueType -> navController.navigate(Screen.PersonDues.createRoute(personId, dueType)) },
                             initiallyShowAddDialog = true
                         )
                     }

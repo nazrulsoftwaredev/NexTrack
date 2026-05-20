@@ -28,6 +28,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
         fun createRoute(dueId: Long) = "due_details/$dueId"
     }
 
+    object PersonDues : Screen("person_dues/{personId}/{dueType}", "Person Dues", Icons.Default.Person) {
+        fun createRoute(personId: Long, dueType: String) = "person_dues/$personId/$dueType"
+    }
+
     object DueItemsHistory : Screen("due_items_history/{dueId}", "Item History", Icons.Default.List) {
         fun createRoute(dueId: Long) = "due_items_history/$dueId"
     }
