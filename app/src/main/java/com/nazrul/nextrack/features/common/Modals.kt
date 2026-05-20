@@ -747,8 +747,11 @@ private fun AddPayableContent(
     val focusRequester = remember { FocusRequester() }
     val dateFormat = remember { SimpleDateFormat("dd MMMM, yyyy", Locale.getDefault()) }
 
+    val totalSteps = if (selectedSubType == PayableSubType.Store) 2 else 5
+    val isLastStep = step >= totalSteps
+
     LaunchedEffect(step) {
-        if (step == 3) {
+        if (step == 3 && selectedSubType == PayableSubType.Individual) {
             delay(300)
             focusRequester.requestFocus()
         }
@@ -783,11 +786,12 @@ private fun AddPayableContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = when (step) {
-                    1 -> "What type of payable?"
-                    2 -> "Who do you owe?"
-                    3 -> "How much?"
-                    4 -> "What is this for?"
+                text = when {
+                    step == 1 -> "What type of payable?"
+                    step == 2 && selectedSubType == PayableSubType.Store -> "Which store/company?"
+                    step == 2 -> "Who do you owe?"
+                    step == 3 -> "How much?"
+                    step == 4 -> "What is this for?"
                     else -> "When is the deadline?"
                 },
                 style = MaterialTheme.typography.headlineMedium,
@@ -943,12 +947,13 @@ private fun AddPayableContent(
                 )
             }
             AppButton(
-                text = if (step < 5) "Continue" else "Save Due",
+                text = if (isLastStep) (if (selectedSubType == PayableSubType.Store) "Create Store Due" else "Save Due") else "Continue",
                 onClick = {
-                    if (step < 5) step++
+                    if (!isLastStep) step++
                     else {
-                        val amt = amount.toDoubleOrNull() ?: 0.0
-                        selectedEntity?.let { selectedSubType?.let { st -> onConfirm(it.id, amt, dueDate, notes, st) } }
+                        val amt = if (selectedSubType == PayableSubType.Store) 0.0 else (amount.toDoubleOrNull() ?: 0.0)
+                        val finalDate = if (selectedSubType == PayableSubType.Store) System.currentTimeMillis() else dueDate
+                        selectedEntity?.let { selectedSubType?.let { st -> onConfirm(it.id, amt, finalDate, notes, st) } }
                     }
                 },
                 modifier = Modifier.weight(1f),
