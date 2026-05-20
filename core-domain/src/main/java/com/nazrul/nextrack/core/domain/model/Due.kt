@@ -13,9 +13,11 @@ data class Due(
     val paymentHistory: List<DuePayment> = emptyList(),
     val items: List<DueItem> = emptyList()
 ) {
-    /** Store payables track items. Also show items for legacy dues that already have items. */
+    /** Store payables track items. Also covers legacy dues with items or zero-amount payables. */
     val canHaveItems: Boolean
-        get() = (type == DueType.Payable && subType == PayableSubType.Store) || items.isNotEmpty()
+        get() = (type == DueType.Payable && subType == PayableSubType.Store) ||
+                (type == DueType.Payable && totalAmount == 0.0 && items.isEmpty() && subType != PayableSubType.Individual) ||
+                items.isNotEmpty()
 
     val paidAmount: Double
         get() = paymentHistory.sumOf { it.amount }
