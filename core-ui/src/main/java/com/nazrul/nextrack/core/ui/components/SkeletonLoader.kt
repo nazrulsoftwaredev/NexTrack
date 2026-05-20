@@ -12,25 +12,29 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.Neutral700
 import com.nazrul.nextrack.core.ui.theme.Neutral750
+import com.nazrul.nextrack.core.ui.theme.Neutral800
 
 @Composable
 fun SkeletonLoader(
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(8.dp)
+    shape: RoundedCornerShape = RoundedCornerShape(12.dp)
 ) {
     val transition = rememberInfiniteTransition(label = "shimmer")
     val offset by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1000f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing)),
+        initialValue = -400f,
+        targetValue = 1400f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
         label = "shimmer_offset"
     )
     Box(
         modifier = modifier.background(
             Brush.linearGradient(
-                colors = listOf(Neutral750, Neutral700, Neutral750),
-                start = Offset.Zero,
-                end = Offset(offset, offset)
+                colors = listOf(Neutral800, Neutral700.copy(alpha = 0.6f), Neutral750, Neutral700.copy(alpha = 0.6f), Neutral800),
+                start = Offset(offset, 0f),
+                end = Offset(offset + 400f, 0f)
             ),
             shape
         )

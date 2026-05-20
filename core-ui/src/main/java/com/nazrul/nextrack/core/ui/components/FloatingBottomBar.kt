@@ -2,7 +2,7 @@ package com.nazrul.nextrack.core.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -126,10 +126,10 @@ private fun DockNavItem(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "nav_tint"
     )
-    val bgAlpha by animateDpAsState(
-        targetValue = if (isSelected) 1.dp else 0.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-        label = "nav_bg"
+    val scale by animateFloatAsState(
+        targetValue = if (isSelected) 1.1f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "nav_scale"
     )
 
     Box(
@@ -157,7 +157,7 @@ private fun DockNavItem(
                 item.icon,
                 contentDescription = item.label,
                 tint = tint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.dp).graphicsLayer { scaleX = scale; scaleY = scale }
             )
             if (isSelected) {
                 Box(
