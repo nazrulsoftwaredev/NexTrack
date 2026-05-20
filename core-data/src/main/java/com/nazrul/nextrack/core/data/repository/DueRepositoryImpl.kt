@@ -32,12 +32,13 @@ class DueRepositoryImpl @Inject constructor(
         return dao.getDuesByWorkLogId(workLogId).map { list -> list.map { it.toModel() } }
     }
 
-    override suspend fun insertDue(due: Due) {
+    override suspend fun insertDue(due: Due): Long {
         val id = dao.insertDue(due.toEntity())
         syncTrigger.onDataChanged("dues", id.toString(), mapOf(
             "id" to id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
             "totalAmount" to due.totalAmount, "dueDate" to due.dueDate, "status" to due.status, "notes" to due.notes
         ))
+        return id
     }
 
     override suspend fun updateDue(due: Due) {

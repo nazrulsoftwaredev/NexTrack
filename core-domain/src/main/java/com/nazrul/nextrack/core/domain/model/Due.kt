@@ -4,7 +4,7 @@ data class Due(
     val id: Long = 0,
     val networkEntityId: Long,
     val type: DueType,
-    val subType: PayableSubType? = null, // Only for Payable: Individual or Store
+    val subType: PayableSubType? = null,
     val totalAmount: Double,
     val dueDate: Long,
     val status: String,
@@ -13,36 +13,32 @@ data class Due(
     val paymentHistory: List<DuePayment> = emptyList(),
     val items: List<DueItem> = emptyList()
 ) {
+    /** Store payables track items. Also show items for legacy dues that already have items. */
     val canHaveItems: Boolean
-        get() = type == DueType.Payable && subType == PayableSubType.Store
+        get() = (type == DueType.Payable && subType == PayableSubType.Store) || items.isNotEmpty()
 
     val paidAmount: Double
         get() = paymentHistory.sumOf { it.amount }
 
     val remainingAmount: Double
-        get() = totalAmount - paidAmount
+        get() = (totalAmount - paidAmount).coerceAtLeast(0.0)
 
     val progress: Float
-        get() = if (totalAmount > 0) (paidAmount / totalAmount).toFloat() else 0f
+        get() = if (totalAmount > 0) (paidAmount / totalAmount).toFloat().coerceIn(0f, 1f) else 0f
 
+    /** A due is completed only when explicitly marked Paid OR fully paid with a positive total. */
     val isCompleted: Boolean
-        get() = totalAmount > 0 && remainingAmount <= 0
+        get() = status == "Paid" || (totalAmount > 0 && paidAmount >= totalAmount)
 
     val statusType: DueStatus
         get() = when {
             isCompleted -> DueStatus.Completed
-            totalAmount == 0.0 -> DueStatus.Upcoming // New store due, no items yet
-            paidAmount > 0 -> DueStatus.Partial
+            paidAmount > 0 && totalAmount > 0 -> DueStatus.Partial
+            totalAmount == 0.0 -> DueStatus.Upcoming
             dueDate < System.currentTimeMillis() -> DueStatus.Overdue
             dueDate < System.currentTimeMillis() + 86400000 -> DueStatus.DueToday
             else -> DueStatus.Upcoming
         }
 }
 
-enum class DueStatus {
-    Upcoming,
-    DueToday,
-    Overdue,
-    Partial,
-    Completed
-}
+enum class DueStatus { Upcoming, DueToday, Overdue, Partial, Completed }

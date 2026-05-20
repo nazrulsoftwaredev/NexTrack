@@ -139,14 +139,21 @@ class DueViewModel @Inject constructor(
             .sortedByDescending { it.latestDueDate }
     }
 
+    private val _navigateToDue = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val navigateToDue = _navigateToDue.asSharedFlow()
+
     fun addDue(person: NetworkEntity, amount: Double, dueDate: Long, type: DueType, notes: String = "", subType: PayableSubType? = null) {
         viewModelScope.launch {
             try {
-                addDueUseCase(Due(
+                val id = addDueUseCase(Due(
                     networkEntityId = person.id, type = type, subType = subType,
                     totalAmount = amount, dueDate = dueDate, status = "Pending", notes = notes
                 ))
                 com.nazrul.nextrack.core.ui.components.ToastChannel.due("Due added • ৳$amount")
+                // Auto-navigate to details for Store dues so user can add items
+                if (subType == PayableSubType.Store) {
+                    _navigateToDue.tryEmit(id)
+                }
             } catch (_: Exception) {
                 com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add due")
             }

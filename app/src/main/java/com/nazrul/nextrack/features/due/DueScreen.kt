@@ -93,6 +93,12 @@ fun DueScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.navigateToDue.collect { dueId ->
+            onNavigateToDetails(dueId)
+        }
+    }
+
     LaunchedEffect(isLoading) {
         if (!isLoading && !showContent) {
             delay(50)

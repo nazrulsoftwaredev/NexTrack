@@ -10,7 +10,7 @@ interface DueRepository {
     fun getDueById(id: Long): Flow<Due?>
     fun getDuesByClient(networkEntityId: Long): Flow<List<Due>>
     fun getDuesByWorkLogId(workLogId: Long): Flow<List<Due>>
-    suspend fun insertDue(due: Due)
+    suspend fun insertDue(due: Due): Long
     suspend fun updateDue(due: Due)
     suspend fun deleteDue(due: Due)
     suspend fun recordPayment(payment: DuePayment)

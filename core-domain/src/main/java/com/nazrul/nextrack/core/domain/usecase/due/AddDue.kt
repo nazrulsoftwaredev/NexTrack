@@ -10,8 +10,8 @@ class AddDue @Inject constructor(
     private val dueRepository: DueRepository,
     private val timelineRepository: TimelineRepository
 ) {
-    suspend operator fun invoke(due: Due) {
-        dueRepository.insertDue(due)
+    suspend operator fun invoke(due: Due): Long {
+        val id = dueRepository.insertDue(due)
         
         timelineRepository.insertTimelineEntry(
             TimelineEntry(
@@ -21,5 +21,7 @@ class AddDue @Inject constructor(
                 timestamp = System.currentTimeMillis()
             )
         )
+        
+        return id
     }
 }

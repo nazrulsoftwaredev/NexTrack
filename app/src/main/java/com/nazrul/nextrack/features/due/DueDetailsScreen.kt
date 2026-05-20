@@ -198,23 +198,37 @@ fun DueDetailsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "Recent Items",
+                                if (filteredItems.isEmpty()) "Items" else "Recent Items",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = Neutral100
                             )
-                            TextButton(onClick = { onNavigateToAllItems(d.id) }) {
-                                Text("View All", color = Primary400)
+                            if (filteredItems.isNotEmpty()) {
+                                TextButton(onClick = { onNavigateToAllItems(d.id) }) {
+                                    Text("View All", color = Primary400)
+                                }
                             }
                         }
                     }
 
-                    items(filteredItems.take(5), key = { it.id }) { item ->
-                        DueItemCard(
-                            item = item,
-                            accentColor = accentColor,
-                            onClick = { selectedItemForDetails = item }
-                        )
+                    if (filteredItems.isEmpty()) {
+                        item {
+                            Surface(color = Neutral850, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Default.Inventory2, null, tint = Neutral600, modifier = Modifier.size(32.dp))
+                                    Text("No items yet", style = MaterialTheme.typography.bodyMedium, color = Neutral500)
+                                    Text("Tap \"Add Items\" below or use Quick Add chips above", style = MaterialTheme.typography.labelSmall, color = Neutral600)
+                                }
+                            }
+                        }
+                    } else {
+                        items(filteredItems.take(5), key = { it.id }) { item ->
+                            DueItemCard(
+                                item = item,
+                                accentColor = accentColor,
+                                onClick = { selectedItemForDetails = item }
+                            )
+                        }
                     }
 
                     if (filteredItems.size > 5) {
