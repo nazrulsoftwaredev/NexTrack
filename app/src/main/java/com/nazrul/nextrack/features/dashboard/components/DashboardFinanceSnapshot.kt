@@ -48,7 +48,7 @@ fun DashboardFinanceSnapshot(
             ),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = colors.surface.copy(alpha = 0.58f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
     ) {
         Column(
             modifier = Modifier.padding(spacing.gridGap),
@@ -67,7 +67,7 @@ fun DashboardFinanceSnapshot(
                 )
             }
             
-            HorizontalDivider(color = Color.White.copy(alpha = 0.04f), thickness = 0.8.dp)
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.8.dp)
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 CompactStatItem(

@@ -126,7 +126,7 @@ fun GoalCarouselCard(goal: Goal, onClick: () -> Unit, modifier: Modifier = Modif
             .height(200.dp), // Increased height for better hierarchy
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = Neutral850,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Box(
             modifier = Modifier.background(

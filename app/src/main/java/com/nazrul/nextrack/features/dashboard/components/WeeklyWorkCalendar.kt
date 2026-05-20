@@ -143,7 +143,7 @@ private fun DayItem(
     val borderColor = when {
         isSelected -> colors.primary.copy(alpha = 0.5f)
         hasWork -> colors.primary.copy(alpha = 0.2f)
-        else -> Color.White.copy(alpha = 0.05f)
+        else -> Color.White.copy(alpha = 0.08f)
     }
 
     Surface(

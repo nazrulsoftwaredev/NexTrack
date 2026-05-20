@@ -167,7 +167,7 @@ fun CalendarScreen(
                         },
                     shape = RoundedCornerShape(NexTheme.radius.xl),
                     color = NexTheme.colors.surface.copy(alpha = 0.4f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                 ) {
                     Column(modifier = Modifier.padding(NexTheme.spacing.screenPadding)) {
                         MonthNavigationHeader(
@@ -252,7 +252,7 @@ fun SummarySection(
             .fillMaxWidth(),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = NexTheme.colors.background.copy(alpha = 0.42f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Box(
             modifier = Modifier
@@ -341,7 +341,7 @@ fun ModernAgendaCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = NexTheme.colors.surface.copy(alpha = 0.2f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(
             modifier = Modifier

@@ -32,7 +32,7 @@ fun WalletBreakdownSection(wallets: List<Wallet>) {
                 .fillMaxWidth()
                 .height(spacing.sm)
                 .clip(CircleShape)
-                .background(colors.surface.copy(alpha = 0.3f))
+                .background(colors.surface)
         ) {
             wallets.forEach { w ->
                 val weight = (w.balance / total).toFloat()

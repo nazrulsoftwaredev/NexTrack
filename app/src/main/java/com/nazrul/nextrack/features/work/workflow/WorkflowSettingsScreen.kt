@@ -141,7 +141,7 @@ private fun WorkflowCard(template: WorkflowTemplate, onClick: () -> Unit, onLong
     Surface(
         shape = RoundedCornerShape(NexTheme.radius.lg),
         color = Neutral850.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = { haptic.heavy(); onLongPress() })
@@ -253,7 +253,7 @@ private fun WorkflowDetailSheet(template: WorkflowTemplate, onDismiss: () -> Uni
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
             template.steps.sortedBy { it.order }.forEachIndexed { index, step ->
                 Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {

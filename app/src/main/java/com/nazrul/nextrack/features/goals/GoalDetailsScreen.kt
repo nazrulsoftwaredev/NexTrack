@@ -222,7 +222,7 @@ private fun GoalHeroCard(goal: Goal) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Box(
@@ -315,7 +315,7 @@ private fun GoalInsights(goal: Goal) {
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = Neutral850,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
     ) {
         Column(Modifier.padding(20.dp)) {
             Text("Goal Insights", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Neutral100)
@@ -356,7 +356,7 @@ private fun TrendCard(goal: Goal) {
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = Neutral850,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -433,7 +433,7 @@ private fun ContributeDialog(goalTitle: String, wallets: List<Wallet>, onDismiss
             // Quick amount chips
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(500, 1000, 2000, 5000).forEach { amt ->
-                    Surface(onClick = { amount = amt.toString() }, shape = RoundedCornerShape(12.dp), color = if (amount == amt.toString()) Primary500.copy(alpha = 0.15f) else Neutral800, border = BorderStroke(1.dp, if (amount == amt.toString()) Primary500.copy(0.4f) else Color.White.copy(alpha = 0.05f))) {
+                    Surface(onClick = { amount = amt.toString() }, shape = RoundedCornerShape(12.dp), color = if (amount == amt.toString()) Primary500.copy(alpha = 0.15f) else Neutral800, border = BorderStroke(1.dp, if (amount == amt.toString()) Primary500.copy(0.4f) else Color.White.copy(alpha = 0.08f))) {
                         Text("+$amt", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = if (amount == amt.toString()) Primary400 else Neutral200)
                     }
                 }
@@ -450,10 +450,10 @@ private fun ContributeDialog(goalTitle: String, wallets: List<Wallet>, onDismiss
 
             // Wallet selection
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("From Wallet", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
+                Text("From Wallet", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f))
                 wallets.forEach { w ->
                     val sel = w.id == selectedWalletId
-                    Surface(onClick = { selectedWalletId = w.id }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = if (sel) Primary500.copy(alpha = 0.1f) else Neutral800, border = BorderStroke(1.dp, if (sel) Primary500.copy(0.4f) else Color.White.copy(alpha = 0.05f))) {
+                    Surface(onClick = { selectedWalletId = w.id }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = if (sel) Primary500.copy(alpha = 0.1f) else Neutral800, border = BorderStroke(1.dp, if (sel) Primary500.copy(0.4f) else Color.White.copy(alpha = 0.08f))) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(w.name, style = MaterialTheme.typography.bodyMedium, color = Neutral100, modifier = Modifier.weight(1f))
                             Text(w.balance.formatToBDT(), style = MaterialTheme.typography.labelSmall, color = Neutral500)

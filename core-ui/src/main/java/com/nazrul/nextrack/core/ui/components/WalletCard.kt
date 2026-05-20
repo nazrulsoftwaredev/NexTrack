@@ -65,7 +65,7 @@ fun WalletCard(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 repeat(if (isLarge) 100 else 50) {
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.04f),
+                        color = Color.White.copy(alpha = 0.08f),
                         radius = 1f,
                         center = androidx.compose.ui.geometry.Offset(
                             x = (0..size.width.toInt()).random().toFloat(),
@@ -98,7 +98,7 @@ fun WalletCard(
                 drawPath(
                     path = path,
                     brush = Brush.linearGradient(
-                        0f to Color.White.copy(alpha = 0.04f),
+                        0f to Color.White.copy(alpha = 0.08f),
                         1f to Color.Transparent
                     )
                 )

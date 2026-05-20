@@ -61,13 +61,13 @@ data class NexColors(
     val card: Color = Neutral800,
     val cardElevated: Color = Neutral750,
     val border: Color = Neutral700,
-    val borderSubtle: Color = Color.White.copy(alpha = 0.05f),
+    val borderSubtle: Color = Neutral700.copy(alpha = 0.6f),
     val success: Color = Success500,
     val error: Color = Error500,
     val warning: Color = Warning500,
     val textPrimary: Color = Neutral100,
-    val textSecondary: Color = Neutral400,
-    val textMuted: Color = Neutral500,
+    val textSecondary: Color = Neutral300,
+    val textMuted: Color = Neutral400,
     val divider: Color = Neutral700,
     val glow: Color = Primary500.copy(alpha = 0.12f)
 )

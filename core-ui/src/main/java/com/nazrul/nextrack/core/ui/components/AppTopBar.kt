@@ -84,7 +84,7 @@ fun ProfileAvatar(initials: String = "U", photoUrl: String? = null, onClick: () 
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = Color.White.copy(alpha = 0.03f),
+        color = Color.White.copy(alpha = 0.06f),
         modifier = Modifier.size(40.dp)
     ) {
         if (!photoUrl.isNullOrBlank()) {

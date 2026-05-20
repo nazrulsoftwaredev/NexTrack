@@ -34,7 +34,7 @@ fun <T> AppDropdown(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = Color.White.copy(alpha = 0.6f),
+            color = Color.White.copy(alpha = 0.75f),
             modifier = Modifier.padding(bottom = 8.dp)
         )
         
@@ -66,7 +66,7 @@ fun <T> AppDropdown(
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
                     contentDescription = null,
-                    tint = if (expanded) Primary else Color.White.copy(alpha = 0.6f)
+                    tint = if (expanded) Primary else Color.White.copy(alpha = 0.75f)
                 )
             }
 

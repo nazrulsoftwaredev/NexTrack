@@ -152,7 +152,7 @@ fun WalletDetailScreen(
                     }
 
                     Spacer(Modifier.height(spacing.md))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.04f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                 }
             }
         }
@@ -288,8 +288,8 @@ private fun StatChip(label: String, value: String, icon: ImageVector, color: Col
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = NexTheme.colors.surface.copy(alpha = 0.3f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        color = NexTheme.colors.surface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(
             Modifier.padding(14.dp),
@@ -318,7 +318,7 @@ private fun InsightsCard(analytics: WalletAnalytics) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = NexTheme.colors.surface.copy(alpha = 0.25f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),

@@ -159,7 +159,7 @@ fun AddWorkScreen(
                 onClick = { showDatePicker = true },
                 shape = RoundedCornerShape(24.dp),
                 color = colors.surface.copy(alpha = 0.75f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
             ) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CalendarToday, null, tint = NexTheme.colors.primary)
@@ -255,7 +255,7 @@ private fun SmartInlineField(value: String, placeholder: String, icon: ImageVect
     Surface(
         shape = RoundedCornerShape(24.dp), 
         color = colors.surface.copy(alpha = 0.75f), 
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         onClick = { focusRequester.requestFocus() }
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -305,7 +305,7 @@ private fun PremiumField(
         modifier = modifier.fillMaxWidth(), 
         shape = RoundedCornerShape(24.dp), 
         color = colors.surface.copy(alpha = 0.75f), 
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         onClick = { focusRequester.requestFocus() }
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {

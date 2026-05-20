@@ -36,7 +36,7 @@ fun PremiumSearchInput(
         color = if (isFocused) colors.surfaceVariant.copy(alpha = 0.3f) else colors.surface.copy(alpha = 0.55f),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isFocused) brandColor.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.03f)
+            color = if (isFocused) brandColor.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.06f)
         ),
         modifier = modifier.height(58.dp)
     ) {

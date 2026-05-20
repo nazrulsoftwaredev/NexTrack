@@ -154,8 +154,8 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
         )
         Surface(
             shape = RoundedCornerShape(NexTheme.radius.lg),
-            color = NexTheme.colors.surface.copy(alpha = 0.3f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+            color = NexTheme.colors.surface,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
         ) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), content = content)
         }

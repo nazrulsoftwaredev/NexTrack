@@ -47,7 +47,7 @@ fun FloatingAnalyticsCard(
                 listOf(
                     Color.White.copy(alpha = 0.08f),
                     Color.Transparent,
-                    Color.White.copy(alpha = 0.02f)
+                    Color.White.copy(alpha = 0.06f)
                 )
             )
         )
@@ -142,7 +142,7 @@ private fun AnalyticsStatItem(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(NexTheme.radius.lg))
-            .background(Color.White.copy(alpha = 0.03f))
+            .background(Color.White.copy(alpha = 0.06f))
             .padding(spacing.md)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

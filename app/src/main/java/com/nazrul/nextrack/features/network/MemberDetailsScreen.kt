@@ -206,7 +206,7 @@ private fun FinancialRelationshipSummary(totalValue: Double, receivable: Double,
             .padding(horizontal = NexTheme.spacing.xxl),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = NexTheme.colors.background,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Column(Modifier.padding(NexTheme.spacing.screenPadding)) {
             Text("Business Relationship", style = MaterialTheme.typography.labelMedium, color = NexTheme.colors.textMuted)

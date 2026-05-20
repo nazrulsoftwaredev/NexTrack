@@ -112,7 +112,7 @@ fun EditProjectScreen(
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = when (item) { "Emergency" -> Error400; "High" -> Warning400; else -> NexTheme.colors.primary }.copy(alpha = 0.15f),
                                 selectedLabelColor = when (item) { "Emergency" -> Error400; "High" -> Warning400; else -> NexTheme.colors.primary },
-                                containerColor = Color.White.copy(alpha = 0.03f), labelColor = Neutral400
+                                containerColor = Color.White.copy(alpha = 0.06f), labelColor = Neutral400
                             )
                         )
                     }
@@ -127,7 +127,7 @@ fun EditProjectScreen(
 
 @Composable
 private fun EditField(value: String, onValueChange: (String) -> Unit, placeholder: String, icon: ImageVector, keyboardType: KeyboardType = KeyboardType.Text) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = NexTheme.colors.surface.copy(alpha = 0.6f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = NexTheme.colors.surface.copy(alpha = 0.6f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Neutral500, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))

@@ -175,8 +175,8 @@ private fun ActionCard(
     Surface(
         onClick = onClick, enabled = enabled, modifier = modifier,
         shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = NexTheme.colors.surface.copy(alpha = 0.3f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        color = NexTheme.colors.surface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {

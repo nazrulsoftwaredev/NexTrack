@@ -139,7 +139,7 @@ fun AddTransactionScreen(
                             .heightIn(max = 240.dp),
                         shape = RoundedCornerShape(20.dp),
                         color = Neutral850,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                         tonalElevation = 8.dp
                     ) {
                         LazyColumn(

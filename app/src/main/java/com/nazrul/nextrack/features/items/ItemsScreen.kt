@@ -153,7 +153,7 @@ private fun ItemCard(item: Item, onDelete: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Neutral800.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
         modifier = Modifier.fillMaxWidth().animateContentSize()
     ) {
         Row(

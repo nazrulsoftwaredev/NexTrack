@@ -94,7 +94,7 @@ fun ProjectDetailsScreen(
         bottomBar = {
             project?.let { p ->
                 if (p.status == "Confirmed" || p.status == "In Progress") {
-                    Surface(color = colors.surface.copy(alpha = 0.95f), tonalElevation = 8.dp, border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))) {
+                    Surface(color = colors.surface.copy(alpha = 0.95f), tonalElevation = 8.dp, border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))) {
                         Row(Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!p.isFullyPaid) {
                                 OutlinedButton(onClick = { showPaymentModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Success400.copy(alpha = 0.3f))) {
@@ -184,7 +184,7 @@ fun ProjectDetailsScreen(
 @Composable
 private fun ProjectHeaderCard(project: WorkLog) {
     val sColor = statusColor(project.status)
-    Surface(shape = RoundedCornerShape(NexTheme.radius.xl), color = Neutral850.copy(alpha = 0.6f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(NexTheme.radius.xl), color = Neutral850.copy(alpha = 0.6f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
@@ -206,7 +206,7 @@ private fun ProjectHeaderCard(project: WorkLog) {
                 Text("${project.progress}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = sColor)
             }
             Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(progress = { project.progress / 100f }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = sColor, trackColor = Color.White.copy(alpha = 0.05f))
+            LinearProgressIndicator(progress = { project.progress / 100f }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = sColor, trackColor = Color.White.copy(alpha = 0.08f))
         }
     }
 }
@@ -214,7 +214,7 @@ private fun ProjectHeaderCard(project: WorkLog) {
 @Composable
 private fun ClientCard(client: NetworkEntity?) {
     val context = LocalContext.current
-    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.03f), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.06f), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(NexTheme.colors.primary.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Person, null, tint = NexTheme.colors.primary)
@@ -251,7 +251,7 @@ private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextra
     val isFullyPaid = project.income > 0 && totalReceived >= project.income
     val netProfit = totalReceived - totalExpense
 
-    Surface(shape = RoundedCornerShape(NexTheme.radius.xl), color = Neutral850.copy(alpha = 0.4f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(NexTheme.radius.xl), color = Neutral850.copy(alpha = 0.4f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Text("Financial Summary", style = MaterialTheme.typography.labelMedium, color = Neutral400)
             Spacer(Modifier.height(12.dp))
@@ -276,11 +276,11 @@ private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextra
                     Text("${(paymentProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (isFullyPaid) Success400 else Warning400)
                 }
                 Spacer(Modifier.height(6.dp))
-                LinearProgressIndicator(progress = { paymentProgress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = if (isFullyPaid) Success400 else Warning400, trackColor = Color.White.copy(alpha = 0.05f))
+                LinearProgressIndicator(progress = { paymentProgress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = if (isFullyPaid) Success400 else Warning400, trackColor = Color.White.copy(alpha = 0.08f))
             }
 
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
             Spacer(Modifier.height(12.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -291,7 +291,7 @@ private fun FinancialCard(project: WorkLog, transactions: List<com.nazrul.nextra
 
             if (payments.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                 Spacer(Modifier.height(12.dp))
                 payments.take(4).forEach { txn ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -334,7 +334,7 @@ private fun WorkflowStepItem(step: WorkLogStep, isLast: Boolean, enabled: Boolea
 
 @Composable
 private fun PendingCard(status: String) {
-    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.02f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.06f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Default.HourglassEmpty, null, modifier = Modifier.size(48.dp), tint = Warning400.copy(alpha = 0.6f))
             Spacer(Modifier.height(16.dp))
@@ -345,7 +345,7 @@ private fun PendingCard(status: String) {
 
 @Composable
 private fun EmptyWorkflowState() {
-    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.02f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.03f)), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(NexTheme.radius.lg), color = Color.White.copy(alpha = 0.06f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Default.Route, null, modifier = Modifier.size(48.dp), tint = Neutral700)
             Spacer(Modifier.height(16.dp))
@@ -375,7 +375,7 @@ private fun EditProjectSheet(project: WorkLog, onDismiss: () -> Unit, onStatusCh
                     }
                 }
                 Spacer(Modifier.height(24.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                 Spacer(Modifier.height(16.dp))
             }
             Surface(onClick = { showDeleteConfirm = true }, shape = RoundedCornerShape(12.dp), color = Error400.copy(alpha = 0.06f), modifier = Modifier.fillMaxWidth()) {

@@ -356,7 +356,7 @@ fun DueHeroCard(netBalance: Double, receivableTotal: Double, payableTotal: Doubl
             .padding(top = NexTheme.spacing.screenPadding, bottom = NexTheme.spacing.md), 
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = NexTheme.colors.background.copy(alpha = 0.42f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Column(Modifier.padding(NexTheme.spacing.xxl)) {
             // Net balance — main headline
@@ -413,8 +413,8 @@ fun DueCard(due: Due, person: NetworkEntity?, onClick: () -> Unit, onLongClick: 
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick), 
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = NexTheme.colors.surface.copy(alpha = 0.3f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        color = NexTheme.colors.surface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(
             modifier = Modifier.padding(NexTheme.spacing.itemGap),
@@ -561,7 +561,7 @@ fun DueSegmentedControl(pagerState: PagerState, receivableCount: Int, payableCou
             .height(48.dp), 
         color = NexTheme.colors.surfaceVariant.copy(alpha = 0.3f), 
         shape = RoundedCornerShape(NexTheme.radius.md),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.02f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(4.dp)) {
             val tabWidth = maxWidth / 2
@@ -665,8 +665,8 @@ fun GroupedDueCard(
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = NexTheme.colors.surface.copy(alpha = 0.3f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        color = NexTheme.colors.surface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(
             modifier = Modifier.padding(NexTheme.spacing.itemGap),
@@ -765,7 +765,7 @@ fun QuickDueCreationPanel(
             Text("Quick Add Due", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
 
             // Quick person selection — tap to select
-            Text("Select Person", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.5f))
+            Text("Select Person", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
             androidx.compose.foundation.lazy.LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -774,7 +774,7 @@ fun QuickDueCreationPanel(
                     Surface(
                         onClick = { selectedPerson = person },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) Primary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f),
+                        color = if (isSelected) Primary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.08f),
                         border = BorderStroke(1.dp, if (isSelected) Primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.1f))
                     ) {
                         Text(
@@ -789,14 +789,14 @@ fun QuickDueCreationPanel(
             }
 
             // Quick amount buttons
-            Text("Amount", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.5f))
+            Text("Amount", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("500", "1000", "2000", "5000").forEach { preset ->
                     val isSelected = amount == preset
                     Surface(
                         onClick = { amount = preset },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) Primary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f),
+                        color = if (isSelected) Primary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.08f),
                         border = BorderStroke(1.dp, if (isSelected) Primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.1f)),
                         modifier = Modifier.weight(1f)
                     ) {

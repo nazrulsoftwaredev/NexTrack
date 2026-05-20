@@ -305,7 +305,7 @@ fun NetworkTabs(pagerState: PagerState, onTabSelected: (Int) -> Unit) {
             .height(48.dp),
         color = NexTheme.colors.surfaceVariant.copy(alpha = 0.3f),
         shape = RoundedCornerShape(NexTheme.radius.md),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.02f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(4.dp)) {
             val tabWidth = maxWidth / 4
@@ -553,8 +553,8 @@ fun OptimizedCompactMemberCard(member: NetworkCardUiModel, onClick: () -> Unit) 
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = NexTheme.colors.surface.copy(alpha = 0.3f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
+        color = NexTheme.colors.surface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         modifier = Modifier.width(100.dp)
     ) {
         Column(
@@ -628,7 +628,7 @@ fun NetworkSearchAndFilter(
                     onClick = { onCategorySelect(category) },
                     shape = RoundedCornerShape(NexTheme.radius.sm),
                     color = if (selected) NexTheme.colors.primary.copy(alpha = 0.1f) else NexTheme.colors.card.copy(alpha = 0.4f),
-                    border = if (selected) BorderStroke(1.dp, NexTheme.colors.primary.copy(alpha = 0.3f)) else BorderStroke(1.dp, Color.White.copy(alpha = 0.03f))
+                    border = if (selected) BorderStroke(1.dp, NexTheme.colors.primary.copy(alpha = 0.3f)) else BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
                 ) {
                     Text(
                         text = category,
@@ -653,8 +653,8 @@ fun OptimizedNetworkCard(member: NetworkCardUiModel, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = NexTheme.colors.surface.copy(alpha = 0.3f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        color = NexTheme.colors.surface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(
             modifier = Modifier.padding(NexTheme.spacing.itemGap),

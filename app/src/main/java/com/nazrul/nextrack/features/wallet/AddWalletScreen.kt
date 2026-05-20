@@ -156,7 +156,7 @@ fun AddWalletScreen(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = colors.surface.copy(alpha = 0.6f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                     ) {
                         Column {
                             filteredSuggestions.forEach { suggestion ->
@@ -297,7 +297,7 @@ fun PremiumSearchInput(
         color = if (isFocused) colors.surfaceVariant.copy(alpha = 0.3f) else colors.surface.copy(alpha = 0.55f),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isFocused) brandColor.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.03f)
+            color = if (isFocused) brandColor.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.06f)
         ),
         modifier = Modifier.fillMaxWidth().height(58.dp)
     ) {
@@ -342,7 +342,7 @@ fun PremiumTextField(
             color = if (isFocused) colors.surfaceVariant.copy(alpha = 0.2f) else colors.surface.copy(alpha = 0.4f),
             border = BorderStroke(
                 width = 1.dp,
-                color = if (isFocused) colors.primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.03f)
+                color = if (isFocused) colors.primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.06f)
             ),
             modifier = Modifier.fillMaxWidth().height(58.dp)
         ) {

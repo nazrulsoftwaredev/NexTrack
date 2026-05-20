@@ -62,7 +62,7 @@ fun WalletTransactionItem(
             ),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = colors.surface.copy(alpha = 0.2f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
     ) {
         Row(
             modifier = Modifier.padding(spacing.md),

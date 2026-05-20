@@ -78,7 +78,7 @@ fun SmartHeader(
         Surface(
             onClick = onProfileClick,
             shape = CircleShape,
-            color = Color.White.copy(alpha = 0.03f),
+            color = Color.White.copy(alpha = 0.06f),
             modifier = Modifier.size(48.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {

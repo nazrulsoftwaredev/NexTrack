@@ -138,7 +138,7 @@ fun WalletScreen(
                                     .padding(horizontal = spacing.screenPadding),
                                 shape = RoundedCornerShape(NexTheme.radius.xl),
                                 color = colors.background.copy(alpha = 0.42f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                             ) {
                                 Box(modifier = Modifier.background(Brush.radialGradient(
                                     colors = listOf(colors.primary.copy(alpha = 0.15f), Color.Transparent), radius = 800f
@@ -317,7 +317,7 @@ fun AddWalletCard(modifier: Modifier = Modifier) {
         modifier = modifier,
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = colors.surface.copy(alpha = 0.2f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),

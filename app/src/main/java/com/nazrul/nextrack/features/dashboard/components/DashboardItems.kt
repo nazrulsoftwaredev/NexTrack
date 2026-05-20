@@ -38,7 +38,7 @@ fun TransactionItem(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(NexTheme.radius.md),
         color = Color.Transparent,
-        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.03f)),
+        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.06f)),
         onClick = onClick
     ) {
         Row(modifier = Modifier.padding(horizontal = spacing.xs, vertical = spacing.md), verticalAlignment = Alignment.CenterVertically) {
@@ -96,7 +96,7 @@ fun WorkItem(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(NexTheme.radius.md),
         color = Color.Transparent,
-        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.03f)),
+        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.06f)),
         onClick = onClick
     ) {
         Row(modifier = Modifier.padding(horizontal = spacing.xs, vertical = spacing.md), verticalAlignment = Alignment.CenterVertically) {

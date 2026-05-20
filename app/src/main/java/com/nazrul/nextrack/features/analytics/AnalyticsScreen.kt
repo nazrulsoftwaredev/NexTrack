@@ -100,7 +100,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenPadding),
                         shape = RoundedCornerShape(NexTheme.radius.xl),
                         color = colors.background.copy(alpha = 0.42f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                     ) {
                         Box(modifier = Modifier.background(Brush.radialGradient(
                             colors = listOf(colors.primary.copy(alpha = 0.15f), Color.Transparent), radius = 800f
@@ -241,7 +241,7 @@ fun TimeFilterRow(selectedRange: TimeRange, onRangeSelected: (TimeRange) -> Unit
                 onClick = { onRangeSelected(range) },
                 shape = RoundedCornerShape(NexTheme.radius.full),
                 color = if (isSelected) colors.primary.copy(alpha = 0.12f) else colors.surface.copy(alpha = 0.4f),
-                border = BorderStroke(1.dp, if (isSelected) colors.primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.05f))
+                border = BorderStroke(1.dp, if (isSelected) colors.primary.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.08f))
             ) {
                 Text(
                     text = label,

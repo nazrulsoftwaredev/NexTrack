@@ -217,7 +217,7 @@ fun HeroBalanceCard(
                 Spacer(Modifier.height(spacing.lg))
 
                 HorizontalDivider(
-                    color = Color.White.copy(alpha = 0.04f),
+                    color = Color.White.copy(alpha = 0.08f),
                     thickness = 0.5.dp
                 )
 

@@ -250,7 +250,7 @@ private fun CompactStats(stats: WorkStats) {
         Surface(
             modifier = Modifier.weight(0.6f),
             shape = RoundedCornerShape(14.dp),
-            color = Color.White.copy(alpha = 0.03f)
+            color = Color.White.copy(alpha = 0.06f)
         ) {
             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${stats.activeCount}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Primary400)
@@ -267,8 +267,8 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White.copy(alpha = 0.03f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+        color = Color.White.copy(alpha = 0.06f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Search, null, tint = Neutral600, modifier = Modifier.size(18.dp))
@@ -311,7 +311,7 @@ private fun StatusTabs(selected: String, counts: Map<String, Int>, onSelect: (St
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = tabColor.copy(alpha = 0.12f),
                         selectedLabelColor = tabColor,
-                        containerColor = Color.White.copy(alpha = 0.02f),
+                        containerColor = Color.White.copy(alpha = 0.06f),
                         labelColor = Neutral500
                     ),
                     border = FilterChipDefaults.filterChipBorder(

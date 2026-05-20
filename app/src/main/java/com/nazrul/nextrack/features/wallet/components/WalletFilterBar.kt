@@ -35,7 +35,7 @@ fun WalletFilterBar(
                 onClick = onSortClick,
                 modifier = Modifier
                     .size(40.dp)
-                    .background(colors.surface.copy(alpha = 0.3f), RoundedCornerShape(NexTheme.radius.full))
+                    .background(colors.surface, RoundedCornerShape(NexTheme.radius.full))
             ) {
                 Icon(
                     Icons.AutoMirrored.Rounded.Sort,
@@ -49,7 +49,7 @@ fun WalletFilterBar(
                 onClick = onFilterClick,
                 modifier = Modifier
                     .size(40.dp)
-                    .background(colors.surface.copy(alpha = 0.3f), RoundedCornerShape(NexTheme.radius.full))
+                    .background(colors.surface, RoundedCornerShape(NexTheme.radius.full))
             ) {
                 Icon(
                     Icons.Rounded.FilterList,

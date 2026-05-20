@@ -21,9 +21,9 @@ fun ShimmerBox(
     cornerRadius: Dp = 8.dp
 ) {
     val shimmerColors = listOf(
-        Color.White.copy(alpha = 0.05f),
+        Color.White.copy(alpha = 0.08f),
         Color.White.copy(alpha = 0.12f),
-        Color.White.copy(alpha = 0.05f)
+        Color.White.copy(alpha = 0.08f)
     )
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translateAnim by transition.animateFloat(
