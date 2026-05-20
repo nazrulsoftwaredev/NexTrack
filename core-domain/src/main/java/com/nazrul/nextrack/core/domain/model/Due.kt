@@ -26,11 +26,12 @@ data class Due(
         get() = if (totalAmount > 0) (paidAmount / totalAmount).toFloat() else 0f
 
     val isCompleted: Boolean
-        get() = remainingAmount <= 0
+        get() = totalAmount > 0 && remainingAmount <= 0
 
     val statusType: DueStatus
         get() = when {
             isCompleted -> DueStatus.Completed
+            totalAmount == 0.0 -> DueStatus.Upcoming // New store due, no items yet
             paidAmount > 0 -> DueStatus.Partial
             dueDate < System.currentTimeMillis() -> DueStatus.Overdue
             dueDate < System.currentTimeMillis() + 86400000 -> DueStatus.DueToday
