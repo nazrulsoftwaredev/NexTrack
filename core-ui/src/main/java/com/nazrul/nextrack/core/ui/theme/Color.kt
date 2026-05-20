@@ -2,59 +2,61 @@ package com.nazrul.nextrack.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ─── Premium Fintech Palette ────────────────────────────────────────────────────
-// Deep navy-black layered system with muted, sophisticated accents
+// ─── NexTrack Premium Dark Theme ────────────────────────────────────────────────
+// Inspired by: Revolut, Mercury, Linear — warm charcoal with electric accents
+// Philosophy: Deep but not cold. Rich but not noisy. Readable at a glance.
 
-// Backgrounds - deep layered navy system
-val Neutral950 = Color(0xFF040711)   // Deepest void
-val Neutral900 = Color(0xFF070B14)   // Primary background (deep navy-black)
-val Neutral850 = Color(0xFF0C1220)   // Elevated surface layer 1
-val Neutral800 = Color(0xFF0F172A)   // Card surface layer 2
-val Neutral750 = Color(0xFF131C31)   // Raised surface
-val Neutral700 = Color(0xFF1E293B)   // Interactive surface / borders
-val Neutral600 = Color(0xFF334155)   // Borders / dividers
-val Neutral500 = Color(0xFF475569)   // Muted text
-val Neutral400 = Color(0xFF94A3B8)   // Secondary text
-val Neutral300 = Color(0xFFCBD5E1)   // Body text
-val Neutral200 = Color(0xFFE2E8F0)   // Primary text
-val Neutral100 = Color(0xFFF1F5F9)   // Bright text
+// ─── Neutral Scale (Warm Charcoal) ──────────────────────────────────────────────
+// Slight warm undertone (not blue-navy, not pure gray)
+val Neutral950 = Color(0xFF09090B)   // True black (OLED)
+val Neutral900 = Color(0xFF0C0C0F)   // App background
+val Neutral850 = Color(0xFF141417)   // Surface layer 1 (cards)
+val Neutral800 = Color(0xFF1A1A1F)   // Surface layer 2 (elevated)
+val Neutral750 = Color(0xFF212126)   // Raised elements
+val Neutral700 = Color(0xFF2C2C33)   // Borders / interactive
+val Neutral600 = Color(0xFF3F3F46)   // Subtle borders
+val Neutral500 = Color(0xFF5E5E6A)   // Muted text / icons
+val Neutral400 = Color(0xFF9494A3)   // Secondary text
+val Neutral300 = Color(0xFFBBBBC7)   // Body text
+val Neutral200 = Color(0xFFDDDDE3)   // Primary text
+val Neutral100 = Color(0xFFF4F4F7)   // Headings / emphasis
 
-// Primary - Muted Indigo (less saturated, more premium)
-val Primary600 = Color(0xFF4338CA)
-val Primary500 = Color(0xFF5B5BD6)   // Main primary (muted indigo)
-val Primary400 = Color(0xFF7C7CEB)
-val Primary300 = Color(0xFFA5A5F7)
-val Primary200 = Color(0xFFC4C4FC)
+// ─── Primary (Electric Violet — distinctive, modern) ────────────────────────────
+val Primary600 = Color(0xFF6D28D9)   // Pressed state
+val Primary500 = Color(0xFF8B5CF6)   // Main brand color
+val Primary400 = Color(0xFFA78BFA)   // Hover / active
+val Primary300 = Color(0xFFC4B5FD)   // Light accent
+val Primary200 = Color(0xFFDDD6FE)   // Subtle tint
 
-// Accent - Soft Cyan/Teal
-val Accent500 = Color(0xFF0EA5E9)
-val Accent400 = Color(0xFF38BDF8)
-val Accent300 = Color(0xFF7DD3FC)
+// ─── Accent (Cyan — complementary to violet) ────────────────────────────────────
+val Accent500 = Color(0xFF06B6D4)
+val Accent400 = Color(0xFF22D3EE)
+val Accent300 = Color(0xFF67E8F9)
 
-// Semantic - Muted tones (premium apps avoid neon)
-val Success600 = Color(0xFF047857)
-val Success500 = Color(0xFF10B981)   // Emerald for income
+// ─── Semantic Colors (Refined, not neon) ────────────────────────────────────────
+val Success600 = Color(0xFF059669)
+val Success500 = Color(0xFF10B981)   // Income / positive
 val Success400 = Color(0xFF34D399)
 
-val Warning500 = Color(0xFFF59E0B)   // Amber for warnings
+val Warning500 = Color(0xFFF59E0B)   // Caution / pending
 val Warning400 = Color(0xFFFBBF24)
 
-val Error600 = Color(0xFFBE123C)
-val Error500 = Color(0xFFF43F5E)     // Rose for expense
-val Error400 = Color(0xFFFB7185)
+val Error600 = Color(0xFFDC2626)
+val Error500 = Color(0xFFEF4444)     // Expense / negative
+val Error400 = Color(0xFFF87171)
 
-// Gradients
+// ─── Gradients ──────────────────────────────────────────────────────────────────
 val GradientPrimary = listOf(Primary500, Accent500)
 val GradientSuccess = listOf(Success500, Color(0xFF06D6A0))
 val GradientWarning = listOf(Warning500, Error500)
 val GradientCard = listOf(Neutral800, Neutral850)
 val GradientHero = listOf(
-    Color(0xFF1E3A8A).copy(alpha = 0.20f),
-    Color(0xFF7C3AED).copy(alpha = 0.08f),
+    Primary600.copy(alpha = 0.12f),
+    Accent500.copy(alpha = 0.05f),
     Color.Transparent
 )
 
-// Legacy aliases for backward compatibility
+// ─── Legacy Aliases ─────────────────────────────────────────────────────────────
 val Background = Neutral900
 val Surface = Neutral800
 val Primary = Primary500

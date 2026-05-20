@@ -61,7 +61,7 @@ data class NexColors(
     val card: Color = Neutral800,
     val cardElevated: Color = Neutral750,
     val border: Color = Neutral700,
-    val borderSubtle: Color = Color.White.copy(alpha = 0.06f),
+    val borderSubtle: Color = Color.White.copy(alpha = 0.05f),
     val success: Color = Success500,
     val error: Color = Error500,
     val warning: Color = Warning500,
@@ -69,7 +69,7 @@ data class NexColors(
     val textSecondary: Color = Neutral400,
     val textMuted: Color = Neutral500,
     val divider: Color = Neutral700,
-    val glow: Color = Primary500.copy(alpha = 0.15f)
+    val glow: Color = Primary500.copy(alpha = 0.12f)
 )
 
 val LocalNexSpacing = staticCompositionLocalOf { NexSpacing() }
