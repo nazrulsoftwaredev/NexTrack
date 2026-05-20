@@ -62,6 +62,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
         fun createRoute(memberId: Long) = "member_details/$memberId"
     }
 
+    object SmsDebug : Screen("sms_debug", "SMS Debug", Icons.Default.BugReport)
+
     object ProjectDetails : Screen("project_details/{projectId}", "Project Progress", Icons.Default.Route) {
         fun createRoute(projectId: Long) = "project_details/$projectId"
     }

@@ -26,7 +26,7 @@ import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
 
 @Composable
-fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
+fun BackupScreen(viewModel: BackupViewModel = hiltViewModel(), onNavigateToSmsDebug: () -> Unit = {}) {
     val uiEvent by viewModel.uiEvent.collectAsState()
     val syncStatus by viewModel.syncStatus.collectAsState()
     var jsonToImport by remember { mutableStateOf("") }
@@ -159,6 +159,18 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
                         containerColor = Error500, contentColor = Color.White
                     )
                 }
+            }
+
+            // Developer tools
+            StaggeredEntrance(visible = showContent, index = 5) {
+                ActionCard(
+                    icon = Icons.Default.BugReport,
+                    title = "SMS Debug",
+                    subtitle = "Test DBBL message detection",
+                    color = Primary400,
+                    onClick = onNavigateToSmsDebug,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Spacer(Modifier.height(100.dp))

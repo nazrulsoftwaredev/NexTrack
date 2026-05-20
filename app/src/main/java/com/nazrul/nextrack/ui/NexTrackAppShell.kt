@@ -288,7 +288,7 @@ fun NexTrackAppShell(
                 composable(Screen.Backup.route) {
                     Column(Modifier.fillMaxSize()) {
                         AppTopBar(title = "Backup", subtitle = "Data management", onProfileClick = { activeModal = AppModal.ProfileHub }, userInitials = userInitials, userPhotoUrl = userPhotoUrl)
-                        BackupScreen()
+                        BackupScreen(onNavigateToSmsDebug = { navController.navigate(Screen.SmsDebug.route) })
                     }
                 }
 
@@ -347,6 +347,17 @@ fun NexTrackAppShell(
                     popExitTransition = { Animations.slideOutToRight }
                 ) {
                     DueItemsHistoryScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    Screen.SmsDebug.route,
+                    enterTransition = { Animations.slideInFromRight },
+                    exitTransition = { Animations.slideOutToRight },
+                    popEnterTransition = { Animations.slideInFromLeft },
+                    popExitTransition = { Animations.slideOutToRight }
+                ) {
+                    com.nazrul.nextrack.features.debug.SmsDebugScreen(
+                        onBack = { navController.popBackStack() }
+                    )
                 }
                 composable(
                     Screen.GoalDetails.route,
