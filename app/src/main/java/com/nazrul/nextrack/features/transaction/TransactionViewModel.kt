@@ -73,6 +73,7 @@ class TransactionViewModel @Inject constructor(
         category: String,
         note: String = ""
     ) {
+        if (amount <= 0) return
         viewModelScope.launch {
             addTransactionUseCase(
                 Transaction(

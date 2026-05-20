@@ -37,6 +37,7 @@ class GoalsViewModel @Inject constructor(
     }
 
     fun contributeToGoal(goalId: Long, amount: Double, walletId: Long) {
+        if (amount <= 0) return
         viewModelScope.launch {
             addGoalContributionUseCase(goalId, amount, walletId)
             com.nazrul.nextrack.core.ui.components.ToastChannel.goal("Contributed ৳$amount")

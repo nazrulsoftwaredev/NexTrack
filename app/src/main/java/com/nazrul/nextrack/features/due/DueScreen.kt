@@ -340,7 +340,7 @@ private fun EditDueModal(due: Due, onDismiss: () -> Unit, onSave: (Due) -> Unit)
                     onSave(due.copy(totalAmount = newAmount.coerceAtLeast(due.paidAmount), notes = notes))
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = amount.isNotBlank()
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0
             )
             Spacer(Modifier.height(24.dp))
         }

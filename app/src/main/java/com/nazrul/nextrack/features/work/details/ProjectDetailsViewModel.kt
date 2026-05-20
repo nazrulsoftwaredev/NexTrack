@@ -152,6 +152,7 @@ class ProjectDetailsViewModel @Inject constructor(
     }
 
     fun addExpense(amount: Double, category: String, walletId: Long, note: String) {
+        if (amount <= 0) return
         viewModelScope.launch {
             val transaction = Transaction(
                 walletId = walletId,
@@ -174,6 +175,7 @@ class ProjectDetailsViewModel @Inject constructor(
     }
 
     fun recordPayment(amount: Double, walletId: Long, note: String) {
+        if (amount <= 0) return
         viewModelScope.launch {
             val transaction = Transaction(
                 walletId = walletId,

@@ -207,7 +207,7 @@ private fun EditGoalModal(goal: Goal, onDismiss: () -> Unit, onSave: (Goal) -> U
                     onSave(goal.copy(title = title, targetAmount = target.coerceAtLeast(goal.currentAmount)))
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = title.isNotBlank() && targetAmount.isNotBlank()
+                enabled = title.isNotBlank() && (targetAmount.toDoubleOrNull() ?: 0.0) > 0
             )
             Spacer(Modifier.height(24.dp))
         }
@@ -468,7 +468,7 @@ private fun ContributeDialog(goalTitle: String, wallets: List<Wallet>, onDismiss
                 text = "Confirm Contribution",
                 onClick = { amount.toDoubleOrNull()?.let { onConfirm(it, selectedWalletId) } },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = amount.isNotEmpty()
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0
             )
 
             Spacer(Modifier.height(24.dp))

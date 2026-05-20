@@ -70,6 +70,7 @@ class GoalDetailsViewModel @Inject constructor(
     }
 
     fun contribute(amount: Double, walletId: Long) {
+        if (amount <= 0) return
         viewModelScope.launch {
             addGoalContributionUseCase(goalId, amount, walletId)
             val goal = getGoalUseCase(goalId)

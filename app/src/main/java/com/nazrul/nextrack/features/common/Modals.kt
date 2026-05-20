@@ -555,7 +555,7 @@ private fun AddTransactionModal(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = amount.isNotBlank() && selectedWallet != null && category.isNotBlank()
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null && category.isNotBlank()
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -1749,7 +1749,7 @@ fun RecordPaymentModal(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = amount.isNotBlank() && selectedWallet != null
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -1915,7 +1915,7 @@ fun AddProjectExpenseModal(
                     selectedWallet?.let { onConfirm(amt, category, it.id, note) }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = amount.isNotEmpty() && selectedWallet != null
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null
             )
             
             Spacer(modifier = Modifier.height(24.dp))

@@ -78,7 +78,7 @@ fun AddTransactionBottomSheet(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = amount.isNotBlank() && selectedWalletId != 0L
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWalletId != 0L
             )
             
             Spacer(modifier = Modifier.height(32.dp))

@@ -38,6 +38,7 @@ class TransferViewModel @Inject constructor(
     }
 
     fun transfer(fromId: Long, toId: Long, amount: Double, fee: Double, note: String) {
+        if (amount <= 0) return
         viewModelScope.launch {
             when (val result = addTransferUseCase(fromId, toId, amount, fee, note)) {
                 is NexResult.Success -> {

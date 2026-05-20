@@ -204,7 +204,7 @@ fun AddTransactionScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = amount.isNotEmpty() && selectedWallet != null && category.isNotEmpty(),
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null && category.isNotEmpty(),
                 containerColor = if (type == "Income") Success else Color.White,
                 contentColor = if (type == "Income") Color.Black else Color.Black
             )

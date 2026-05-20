@@ -111,6 +111,7 @@ class DueDetailsViewModel @Inject constructor(
     }
 
     fun recordPayment(amount: Double, walletId: Long) {
+        if (amount <= 0) return
         val currentDue = due.value ?: return
         viewModelScope.launch {
             val payment = DuePayment(

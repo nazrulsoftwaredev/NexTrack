@@ -143,6 +143,7 @@ class DueViewModel @Inject constructor(
     val navigateToDue = _navigateToDue.asSharedFlow()
 
     fun addDue(person: NetworkEntity, amount: Double, dueDate: Long, type: DueType, notes: String = "", subType: PayableSubType? = null) {
+        if (amount <= 0 && subType != PayableSubType.Store) return
         viewModelScope.launch {
             try {
                 val id = addDueUseCase(Due(
@@ -161,6 +162,7 @@ class DueViewModel @Inject constructor(
     }
 
     fun recordPayment(due: Due, amount: Double, walletId: Long) {
+        if (amount <= 0) return
         viewModelScope.launch {
             try {
                 dueRepository.recordPayment(DuePayment(dueId = due.id, walletId = walletId, amount = amount, paidAt = System.currentTimeMillis()))
