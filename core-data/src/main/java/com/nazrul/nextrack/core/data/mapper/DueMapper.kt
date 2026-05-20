@@ -1,6 +1,7 @@
 package com.nazrul.nextrack.core.data.mapper
 
 import com.nazrul.nextrack.core.domain.model.DueType
+import com.nazrul.nextrack.core.domain.model.PayableSubType
 import com.nazrul.nextrack.core.database.entity.DueEntity
 import com.nazrul.nextrack.core.database.entity.DueItemEntity
 import com.nazrul.nextrack.core.database.entity.DuePaymentEntity
@@ -14,6 +15,7 @@ fun DueEntity.toModel(payments: List<DuePayment> = emptyList(), items: List<DueI
         id = id,
         networkEntityId = networkEntityId,
         type = DueType.valueOf(type),
+        subType = subType?.let { PayableSubType.valueOf(it) },
         totalAmount = totalAmount,
         dueDate = dueDate,
         status = status,
@@ -29,6 +31,7 @@ fun Due.toEntity(): DueEntity {
         id = id,
         networkEntityId = networkEntityId,
         type = type.name,
+        subType = subType?.name,
         totalAmount = totalAmount,
         dueDate = dueDate,
         status = status,

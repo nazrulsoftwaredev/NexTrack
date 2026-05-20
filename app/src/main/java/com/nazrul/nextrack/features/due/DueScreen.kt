@@ -238,8 +238,8 @@ fun DueScreen(
                 showAddDialog = false
             }
         } else {
-            AddPayableModal(peopleList, { showAddDialog = false }) { id, amt, date, notes ->
-                peopleList.find { it.id == id }?.let { viewModel.addDue(it, amt, date, DueType.Payable, notes) }
+            AddPayableModal(peopleList, { showAddDialog = false }) { id, amt, date, notes, subType ->
+                peopleList.find { it.id == id }?.let { viewModel.addDue(it, amt, date, DueType.Payable, notes, subType) }
                 showAddDialog = false
             }
         }
@@ -475,6 +475,20 @@ fun DueCard(due: Due, person: NetworkEntity?, onClick: () -> Unit, onLongClick: 
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     StatusPill(due.statusType)
+                    if (due.type == DueType.Payable && due.subType != null) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = if (due.subType == PayableSubType.Store) Accent400.copy(alpha = 0.1f) else Primary400.copy(alpha = 0.1f),
+                            border = BorderStroke(0.5.dp, if (due.subType == PayableSubType.Store) Accent400.copy(alpha = 0.2f) else Primary400.copy(alpha = 0.2f))
+                        ) {
+                            Text(
+                                text = if (due.subType == PayableSubType.Store) "Store" else "Individual",
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (due.subType == PayableSubType.Store) Accent400 else Primary400
+                            )
+                        }
+                    }
                     if (due.paymentHistory.isNotEmpty()) {
                         Text(
                             text = "• ${due.paymentHistory.size} payments",

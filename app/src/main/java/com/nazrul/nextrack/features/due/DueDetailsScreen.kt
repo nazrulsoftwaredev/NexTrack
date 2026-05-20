@@ -72,16 +72,18 @@ fun DueDetailsScreen(
                             .navigationBarsPadding(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = { showAddItemSheet = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(18.dp),
-                            contentPadding = PaddingValues(vertical = 14.dp),
-                            border = BorderStroke(1.dp, Neutral700)
-                        ) {
-                            Icon(Icons.Default.AddBox, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Add Items", color = Neutral200)
+                        if (d.canHaveItems) {
+                            OutlinedButton(
+                                onClick = { showAddItemSheet = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(18.dp),
+                                contentPadding = PaddingValues(vertical = 14.dp),
+                                border = BorderStroke(1.dp, Neutral700)
+                            ) {
+                                Icon(Icons.Default.AddBox, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Add Items", color = Neutral200)
+                            }
                         }
 
                         Button(

@@ -18,6 +18,7 @@ data class DueEntity(
     val id: Long = 0,
     val networkEntityId: Long,
     val type: String, // "Payable" or "Receivable"
+    val subType: String? = null, // "Individual" or "Store" (only for Payable)
     val totalAmount: Double,
     val dueDate: Long,
     val status: String,

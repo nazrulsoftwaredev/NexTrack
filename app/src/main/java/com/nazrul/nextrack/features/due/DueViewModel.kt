@@ -94,13 +94,14 @@ class DueViewModel @Inject constructor(
         }
     }
 
-    fun addDue(person: NetworkEntity, amount: Double, dueDate: Long, type: DueType, notes: String = "") {
+    fun addDue(person: NetworkEntity, amount: Double, dueDate: Long, type: DueType, notes: String = "", subType: PayableSubType? = null) {
         viewModelScope.launch {
             try {
                 addDueUseCase(
                     Due(
                         networkEntityId = person.id,
                         type = type,
+                        subType = subType,
                         totalAmount = amount,
                         dueDate = dueDate,
                         status = "Pending",

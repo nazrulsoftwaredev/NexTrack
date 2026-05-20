@@ -4,6 +4,7 @@ data class Due(
     val id: Long = 0,
     val networkEntityId: Long,
     val type: DueType,
+    val subType: PayableSubType? = null, // Only for Payable: Individual or Store
     val totalAmount: Double,
     val dueDate: Long,
     val status: String,
@@ -12,6 +13,9 @@ data class Due(
     val paymentHistory: List<DuePayment> = emptyList(),
     val items: List<DueItem> = emptyList()
 ) {
+    val canHaveItems: Boolean
+        get() = type == DueType.Payable && subType == PayableSubType.Store
+
     val paidAmount: Double
         get() = paymentHistory.sumOf { it.amount }
 

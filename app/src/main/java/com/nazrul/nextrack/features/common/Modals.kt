@@ -718,15 +718,250 @@ fun AddReceivableModal(
 fun AddPayableModal(
     networkEntities: List<NetworkEntity>,
     onDismiss: () -> Unit,
-    onConfirm: (networkEntityId: Long, amount: Double, dueDate: Long, notes: String) -> Unit
+    onConfirm: (networkEntityId: Long, amount: Double, dueDate: Long, notes: String, subType: PayableSubType) -> Unit
 ) {
     AppBottomSheet(onDismissRequest = onDismiss) {
-        AddDueContent(
-            title = "Who do you owe?",
+        AddPayableContent(
             networkEntities = networkEntities,
             onDismiss = onDismiss,
-            onConfirm = { id, amt, date, notes -> onConfirm(id, amt, date, notes) }
+            onConfirm = onConfirm
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddPayableContent(
+    networkEntities: List<NetworkEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (networkEntityId: Long, amount: Double, dueDate: Long, notes: String, subType: PayableSubType) -> Unit
+) {
+    var step by remember { mutableIntStateOf(1) }
+    var selectedSubType by remember { mutableStateOf<PayableSubType?>(null) }
+    var selectedEntity by remember { mutableStateOf<NetworkEntity?>(null) }
+    var amount by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var dueDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val focusRequester = remember { FocusRequester() }
+    val dateFormat = remember { SimpleDateFormat("dd MMMM, yyyy", Locale.getDefault()) }
+
+    LaunchedEffect(step) {
+        if (step == 3) {
+            delay(300)
+            focusRequester.requestFocus()
+        }
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = dueDate)
+        DatePickerDialog(onDismissRequest = { showDatePicker = false }, confirmButton = {
+            TextButton(onClick = {
+                datePickerState.selectedDateMillis?.let { dueDate = it }
+                showDatePicker = false
+            }) { Text("OK") }
+        }, dismissButton = {
+            TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+        }) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .imePadding(),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = when (step) {
+                    1 -> "What type of payable?"
+                    2 -> "Who do you owe?"
+                    3 -> "How much?"
+                    4 -> "What is this for?"
+                    else -> "When is the deadline?"
+                },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White.copy(alpha = 0.6f))
+            }
+        }
+
+        when (step) {
+            1 -> {
+                // Sub-type selection
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(
+                        onClick = { selectedSubType = PayableSubType.Individual },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selectedSubType == PayableSubType.Individual) Primary.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.05f),
+                        border = BorderStroke(1.dp, if (selectedSubType == PayableSubType.Individual) Primary.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.1f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Default.Person, null, tint = if (selectedSubType == PayableSubType.Individual) Primary else Color.White.copy(alpha = 0.6f))
+                            Column(Modifier.weight(1f)) {
+                                Text("Individual", fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Borrowed money from a person", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.5f))
+                            }
+                            if (selectedSubType == PayableSubType.Individual) Icon(Icons.Default.CheckCircle, null, tint = Primary)
+                        }
+                    }
+
+                    Surface(
+                        onClick = { selectedSubType = PayableSubType.Store },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selectedSubType == PayableSubType.Store) Primary.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.05f),
+                        border = BorderStroke(1.dp, if (selectedSubType == PayableSubType.Store) Primary.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.1f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Default.Store, null, tint = if (selectedSubType == PayableSubType.Store) Primary else Color.White.copy(alpha = 0.6f))
+                            Column(Modifier.weight(1f)) {
+                                Text("Store / Company", fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Credit purchases — track items", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.5f))
+                            }
+                            if (selectedSubType == PayableSubType.Store) Icon(Icons.Default.CheckCircle, null, tint = Primary)
+                        }
+                    }
+                }
+            }
+
+            2 -> {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    var clientQuery by remember { mutableStateOf("") }
+                    var showClientSuggestions by remember { mutableStateOf(false) }
+                    val filteredEntities = remember(clientQuery, networkEntities) {
+                        if (clientQuery.isBlank()) networkEntities.take(5)
+                        else networkEntities.filter { it.name.contains(clientQuery, ignoreCase = true) }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Select Person", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
+
+                        if (selectedEntity == null) {
+                            PremiumSearchInput(
+                                value = clientQuery,
+                                onValueChange = { clientQuery = it; showClientSuggestions = true },
+                                placeholder = "Type to search...",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            AnimatedVisibility(
+                                visible = showClientSuggestions && filteredEntities.isNotEmpty(),
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically()
+                            ) {
+                                SuggestionContainer {
+                                    LazyColumn {
+                                        items(filteredEntities) { entity ->
+                                            SuggestionRow(
+                                                title = entity.name, subtitle = "Contact",
+                                                icon = Icons.Default.Person, color = Primary,
+                                                onClick = { selectedEntity = entity; showClientSuggestions = false; clientQuery = "" }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Primary.copy(alpha = 0.1f),
+                                border = BorderStroke(1.dp, Primary.copy(alpha = 0.2f)),
+                                modifier = Modifier.fillMaxWidth().clickable { selectedEntity = null }
+                            ) {
+                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Person, null, tint = Primary)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(selectedEntity!!.name, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Icon(Icons.Default.Close, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            3 -> {
+                AppTextField(
+                    value = amount,
+                    onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) amount = it },
+                    label = "Amount (৳)",
+                    placeholder = "0.00",
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+            }
+
+            4 -> {
+                AppTextField(
+                    value = notes, onValueChange = { notes = it },
+                    label = "Notes", placeholder = "e.g. Internet Bill for Jan",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            5 -> {
+                Surface(
+                    onClick = { showDatePicker = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White.copy(alpha = 0.05f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Default.CalendarToday, null, tint = Primary)
+                        Column {
+                            Text("Expected Date", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
+                            Text(dateFormat.format(Date(dueDate)), style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (step > 1) {
+                AppButton(
+                    text = "Back", onClick = { step-- },
+                    modifier = Modifier.weight(1f),
+                    containerColor = Color.White.copy(alpha = 0.1f)
+                )
+            }
+            AppButton(
+                text = if (step < 5) "Continue" else "Save Due",
+                onClick = {
+                    if (step < 5) step++
+                    else {
+                        val amt = amount.toDoubleOrNull() ?: 0.0
+                        selectedEntity?.let { selectedSubType?.let { st -> onConfirm(it.id, amt, dueDate, notes, st) } }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                enabled = when (step) {
+                    1 -> selectedSubType != null
+                    2 -> selectedEntity != null
+                    3 -> amount.isNotBlank()
+                    else -> true
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
