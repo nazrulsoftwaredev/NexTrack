@@ -1,162 +1,190 @@
 package com.nazrul.nextrack.features.backup
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.repository.SyncStatus
 import com.nazrul.nextrack.core.ui.components.AppButton
-import com.nazrul.nextrack.core.ui.components.AppCard
 import com.nazrul.nextrack.core.ui.components.AppTextField
+import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
 
 @Composable
-fun BackupScreen(
-    viewModel: BackupViewModel = hiltViewModel()
-) {
+fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
     val uiEvent by viewModel.uiEvent.collectAsState()
     val syncStatus by viewModel.syncStatus.collectAsState()
     var jsonToImport by remember { mutableStateOf("") }
     var exportedJson by remember { mutableStateOf("") }
+    var showImport by remember { mutableStateOf(false) }
+    var showContent by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
+    LaunchedEffect(Unit) { showContent = true }
     LaunchedEffect(uiEvent) {
         when (uiEvent) {
-            is BackupUiEvent.Success -> {
-                snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Success).message)
-                viewModel.resetEvent()
-            }
-            is BackupUiEvent.Error -> {
-                snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Error).message)
-                viewModel.resetEvent()
-            }
+            is BackupUiEvent.Success -> { snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Success).message); viewModel.resetEvent() }
+            is BackupUiEvent.Error -> { snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Error).message); viewModel.resetEvent() }
             else -> {}
         }
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { padding ->
+    Scaffold(containerColor = NexTheme.colors.background, snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xxl)
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                .padding(horizontal = NexTheme.spacing.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)
         ) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(NexTheme.spacing.md))
 
-            // Cloud Backup/Restore
-            AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
-                    Text("Cloud Sync", style = MaterialTheme.typography.titleMedium, color = Neutral100)
-                    Text(
-                        "Backup or restore your data to/from Firebase cloud. Requires sign-in.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Neutral400
-                    )
-                    when (syncStatus) {
-                        is SyncStatus.Syncing -> {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
-                        is SyncStatus.Success -> {
+            // Header
+            StaggeredEntrance(visible = showContent, index = 0) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Data & Backup", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = NexTheme.colors.textPrimary)
+                    Text("Keep your data safe and synced", style = MaterialTheme.typography.bodyMedium, color = NexTheme.colors.textMuted)
+                }
+            }
+
+            // Sync status indicator
+            if (syncStatus is SyncStatus.Success) {
+                StaggeredEntrance(visible = showContent, index = 1) {
+                    Surface(
+                        color = Success400.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Success400.copy(alpha = 0.15f))
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Default.CloudDone, null, tint = Success400, modifier = Modifier.size(18.dp))
                             Text(
                                 "Last synced: ${java.text.SimpleDateFormat("MMM dd, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date((syncStatus as SyncStatus.Success).timestamp))}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Success400
+                                style = MaterialTheme.typography.labelMedium, color = Success400
                             )
                         }
-                        is SyncStatus.Error -> {
-                            Text(
-                                (syncStatus as SyncStatus.Error).message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Error500
-                            )
-                        }
-                        else -> {}
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        AppButton(
-                            text = "Backup to Cloud",
-                            onClick = { viewModel.backupToCloud() },
-                            modifier = Modifier.weight(1f),
-                            enabled = syncStatus !is SyncStatus.Syncing
-                        )
-                        AppButton(
-                            text = "Restore from Cloud",
-                            onClick = { viewModel.restoreFromCloud() },
-                            modifier = Modifier.weight(1f),
-                            enabled = syncStatus !is SyncStatus.Syncing,
-                            containerColor = Warning400,
-                            contentColor = Neutral900
-                        )
                     }
                 }
             }
 
-            // Local JSON Export
-            AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
-                    Text("Export Data", style = MaterialTheme.typography.titleMedium, color = Neutral100)
-                    Text(
-                        "Export your entire app data to a JSON format. You can copy this and save it safely.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Neutral400
+            // Cloud actions
+            StaggeredEntrance(visible = showContent, index = 2) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ActionCard(
+                        icon = Icons.Default.CloudUpload,
+                        title = "Backup",
+                        subtitle = "Save to cloud",
+                        color = Primary400,
+                        enabled = syncStatus !is SyncStatus.Syncing,
+                        onClick = { viewModel.backupToCloud() },
+                        modifier = Modifier.weight(1f)
                     )
-                    AppButton(
-                        text = "Generate Backup JSON",
-                        onClick = {
-                            viewModel.onExportClick { exportedJson = it }
-                        },
-                        modifier = Modifier.fillMaxWidth()
+                    ActionCard(
+                        icon = Icons.Default.CloudDownload,
+                        title = "Restore",
+                        subtitle = "From cloud",
+                        color = Warning400,
+                        enabled = syncStatus !is SyncStatus.Syncing,
+                        onClick = { viewModel.restoreFromCloud() },
+                        modifier = Modifier.weight(1f)
                     )
-                    if (exportedJson.isNotBlank()) {
-                        AppTextField(
-                            value = exportedJson,
-                            onValueChange = {},
-                            label = "Backup JSON (Copy this)",
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
-                            singleLine = false
-                        )
-                    }
                 }
             }
 
-            // Local JSON Restore
-            AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)) {
-                    Text("Restore Data", style = MaterialTheme.typography.titleMedium, color = Neutral100)
-                    Text(
-                        "Paste a previously exported JSON backup here to restore your data. This will overwrite current data!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Warning400
-                    )
+            if (syncStatus is SyncStatus.Syncing) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape), color = Primary400, trackColor = Neutral750)
+            }
+
+            // Export
+            StaggeredEntrance(visible = showContent, index = 3) {
+                ActionCard(
+                    icon = Icons.Default.FileDownload,
+                    title = "Export JSON",
+                    subtitle = "Generate a local backup file",
+                    color = Accent400,
+                    onClick = { viewModel.onExportClick { exportedJson = it } },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (exportedJson.isNotBlank()) {
+                Surface(color = Neutral850, shape = RoundedCornerShape(12.dp)) {
                     AppTextField(
-                        value = jsonToImport,
-                        onValueChange = { jsonToImport = it },
-                        label = "Paste JSON here",
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
+                        value = exportedJson, onValueChange = {},
+                        label = "Backup JSON (Copy this)",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
+                        singleLine = false
+                    )
+                }
+            }
+
+            // Import
+            StaggeredEntrance(visible = showContent, index = 4) {
+                ActionCard(
+                    icon = Icons.Default.FileUpload,
+                    title = "Import JSON",
+                    subtitle = "Restore from a local backup",
+                    color = Error400,
+                    onClick = { showImport = !showImport },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (showImport) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppTextField(
+                        value = jsonToImport, onValueChange = { jsonToImport = it },
+                        label = "Paste JSON backup here",
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
                         singleLine = false
                     )
                     AppButton(
-                        text = "Restore from JSON",
-                        onClick = {
-                            viewModel.importData(jsonToImport)
-                        },
+                        text = "Restore Data",
+                        onClick = { viewModel.importData(jsonToImport) },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = jsonToImport.isNotBlank(),
-                        containerColor = Error500,
-                        contentColor = Neutral100
+                        containerColor = Error500, contentColor = Color.White
                     )
                 }
+            }
+
+            Spacer(Modifier.height(100.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActionCard(
+    icon: ImageVector, title: String, subtitle: String, color: Color,
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true
+) {
+    Surface(
+        onClick = onClick, enabled = enabled, modifier = modifier,
+        shape = RoundedCornerShape(NexTheme.radius.lg),
+        color = NexTheme.colors.surface.copy(alpha = 0.3f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.04f))
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+            }
+            Column {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = NexTheme.colors.textPrimary)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
             }
         }
     }
