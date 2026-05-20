@@ -42,9 +42,10 @@ class WalletDetailViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val analytics: StateFlow<WalletAnalytics> = _filter.flatMapLatest { filter ->
+        val walletCreatedAt = wallet.value?.createdAt?.takeIf { it > 0 }
         transactionRepository.getWalletAnalytics(
             walletId = walletId,
-            startDate = filter.startDate,
+            startDate = filter.startDate ?: walletCreatedAt,
             endDate = filter.endDate
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WalletAnalytics())
@@ -58,6 +59,8 @@ class WalletDetailViewModel @Inject constructor(
             WalletSortType.LOWEST_AMOUNT -> "AMOUNT" to "ASC"
         }
 
+        val walletCreatedAt = wallet.value?.createdAt?.takeIf { it > 0 }
+
         val pager = Pager(
             config = PagingConfig(
                 pageSize = 50,
@@ -70,7 +73,7 @@ class WalletDetailViewModel @Inject constructor(
                     walletIds = filter.walletIds.toList(),
                     categories = filter.categories.toList().takeIf { it.isNotEmpty() },
                     query = filter.query.takeIf { it.isNotBlank() },
-                    startDate = filter.startDate,
+                    startDate = filter.startDate ?: walletCreatedAt,
                     endDate = filter.endDate,
                     minAmount = filter.minAmount,
                     maxAmount = filter.maxAmount,

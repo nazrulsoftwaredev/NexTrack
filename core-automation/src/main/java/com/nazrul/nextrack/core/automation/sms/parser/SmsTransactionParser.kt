@@ -249,11 +249,11 @@ object NagadParser : SmsTransactionParser {
  */
 object DbblParser : SmsTransactionParser {
     private val INCOME_SIGNALS = arrayOf("credit", "credited", "deposit", "deposited", "received", "salary", "cash in", "added")
-    private val EXPENSE_SIGNALS = arrayOf("debit", "debited", "paid", "withdrawn", "withdrawal", "purchase", "transferred", "e-commerce", "cash out", "payment", "recharge", "bill pay")
+    private val EXPENSE_SIGNALS = arrayOf("debit", "debited", "paid", "withdrawn", "withdrawal", "purchase", "transferred", "e-commerce", "cash out", "payment", "recharge", "bill pay", "cheque withdrawal")
 
     private val CATEGORY_KEYWORDS = arrayOf(
         SmsTransactionCategory.SALARY to arrayOf("salary"),
-        SmsTransactionCategory.WITHDRAWAL to arrayOf("withdrawal", "withdrawn", "atm"),
+        SmsTransactionCategory.WITHDRAWAL to arrayOf("withdrawal", "withdrawn", "atm", "cheque withdrawal"),
         SmsTransactionCategory.DEPOSIT to arrayOf("deposit", "deposited"),
         SmsTransactionCategory.PURCHASE to arrayOf("purchase", "e-commerce", "pos"),
         SmsTransactionCategory.TRANSFER to arrayOf("transfer", "transferred"),
@@ -263,8 +263,8 @@ object DbblParser : SmsTransactionParser {
         SmsTransactionCategory.RECHARGE to arrayOf("recharge")
     )
 
-    // DBBL uses "NetBal:" instead of "Balance"
-    private val DBBL_BALANCE_PATTERN = Regex("(?:NetBal|Net\\s*Bal|Balance)[:\\s]*(?:Tk\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+    // DBBL uses "C/B" or "NetBal:" for balance
+    private val DBBL_BALANCE_PATTERN = Regex("(?:C/B|NetBal|Net\\s*Bal|Balance)[:\\s]*(?:Tk\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
     // DBBL account pattern: A/C **1234 or A/C No. 1234567890 or NexusPay 1234
     private val DBBL_ACCOUNT_PATTERN = Regex("(?:A/C|NexusPay|Rocket|Instrument)[^0-9*]*([0-9*][0-9.*-]{3,})", RegexOption.IGNORE_CASE)
 

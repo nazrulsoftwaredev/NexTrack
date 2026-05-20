@@ -8,5 +8,6 @@ data class Wallet(
     val initialBalance: Double = 0.0,
     val balance: Double = 0.0,
     val isDefault: Boolean = false,
-    val isRemovable: Boolean = true
+    val isRemovable: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
 )

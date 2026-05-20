@@ -12,7 +12,8 @@ fun Entity.toModel(): Model {
         initialBalance = initialBalance,
         balance = balance,
         isDefault = isDefault,
-        isRemovable = isRemovable
+        isRemovable = isRemovable,
+        createdAt = createdAt
     )
 }
 
@@ -25,6 +26,7 @@ fun Model.toEntity(): Entity {
         initialBalance = initialBalance,
         balance = balance,
         isDefault = isDefault,
-        isRemovable = isRemovable
+        isRemovable = isRemovable,
+        createdAt = createdAt
     )
 }

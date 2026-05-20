@@ -35,7 +35,7 @@ class BankSmsParser @Inject constructor(
         )
         private val PROMO_KEYWORDS = hashSetOf(
             "ছাড়", "ডিসকাউন্ট", "ক্যাশব্যাক", "ফ্রি", "ইন্সট্যান্ট লোন",
-            "ব্যালেন্স কম", "ব্যালেন্স রাখুন", "tinyurl.com", "bit.ly",
+            "ব্যালেন্স কম", "ব্যালেন্স রাখুন", "tinyurl.com",
             "eid mubarak", "will be unavailable", "password will expire",
             "password has been changed", "has been registered", "has been closed",
             "service request", "ticket no", "চেকবই"
