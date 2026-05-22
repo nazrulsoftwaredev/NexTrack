@@ -16,5 +16,6 @@ data class WalletEntity(
     val isRemovable: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val syncState: String = "SYNCED"
+    val syncState: String = "SYNCED",
+    val isDeleted: Boolean = false
 )

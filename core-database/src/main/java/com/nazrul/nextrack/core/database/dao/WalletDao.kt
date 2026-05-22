@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WalletDao {
-    @Query("SELECT * FROM wallets")
+    @Query("SELECT * FROM wallets WHERE isDeleted = 0")
     fun getAllWallets(): Flow<List<WalletEntity>>
 
     @Query("SELECT * FROM wallets WHERE id = :id")

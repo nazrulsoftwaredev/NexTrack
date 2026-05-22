@@ -351,6 +351,93 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_31_32 = object : Migration(31, 32) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Clean orphaned records before adding FK constraints
+            db.execSQL("DELETE FROM transactions WHERE walletId NOT IN (SELECT id FROM wallets)")
+            db.execSQL("DELETE FROM dues WHERE networkEntityId NOT IN (SELECT id FROM network_entities)")
+            db.execSQL("DELETE FROM due_payments WHERE dueId NOT IN (SELECT id FROM dues)")
+            db.execSQL("DELETE FROM due_payments WHERE walletId NOT IN (SELECT id FROM wallets)")
+            db.execSQL("DELETE FROM due_items WHERE dueId NOT IN (SELECT id FROM dues)")
+            db.execSQL("DELETE FROM work_logs WHERE networkEntityId NOT IN (SELECT id FROM network_entities)")
+
+            // Recreate transactions with FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `transactions_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `walletId` INTEGER NOT NULL, `networkEntityId` INTEGER, `workLogId` INTEGER, `amount` REAL NOT NULL, `fee` REAL NOT NULL DEFAULT 0.0, `balanceAfter` REAL, `merchant` TEXT, `date` INTEGER NOT NULL, `category` TEXT NOT NULL, `note` TEXT NOT NULL DEFAULT '', `type` TEXT NOT NULL, `transactionId` TEXT, `updatedAt` INTEGER NOT NULL DEFAULT 0, `syncState` TEXT NOT NULL DEFAULT 'SYNCED', FOREIGN KEY(`walletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("INSERT INTO `transactions_new` SELECT `id`, `walletId`, `networkEntityId`, `workLogId`, `amount`, `fee`, `balanceAfter`, `merchant`, `date`, `category`, `note`, `type`, `transactionId`, `updatedAt`, `syncState` FROM `transactions`")
+            db.execSQL("DROP TABLE `transactions`")
+            db.execSQL("ALTER TABLE `transactions_new` RENAME TO `transactions`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId` ON `transactions` (`walletId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_networkEntityId` ON `transactions` (`networkEntityId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_workLogId` ON `transactions` (`workLogId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_date` ON `transactions` (`date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_category` ON `transactions` (`category`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type` ON `transactions` (`type`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_amount` ON `transactions` (`amount`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type_date` ON `transactions` (`type`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId_date` ON `transactions` (`walletId`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_category_date` ON `transactions` (`category`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_amount_date` ON `transactions` (`amount`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId_amount_date_type` ON `transactions` (`walletId`, `amount`, `date`, `type`)")
+            // Rebuild FTS
+            db.execSQL("DROP TABLE IF EXISTS `transactions_fts`")
+            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `transactions_fts` USING FTS4(`note`, `category`, `merchant`, content=`transactions`)")
+            db.execSQL("INSERT INTO transactions_fts(transactions_fts) VALUES('rebuild')")
+
+            // Recreate dues with FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `dues_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `networkEntityId` INTEGER NOT NULL, `type` TEXT NOT NULL, `subType` TEXT, `totalAmount` REAL NOT NULL, `dueDate` INTEGER NOT NULL, `status` TEXT NOT NULL, `notes` TEXT NOT NULL DEFAULT '', `workLogId` INTEGER, `updatedAt` INTEGER NOT NULL DEFAULT 0, `syncState` TEXT NOT NULL DEFAULT 'SYNCED', FOREIGN KEY(`networkEntityId`) REFERENCES `network_entities`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("INSERT INTO `dues_new` SELECT `id`, `networkEntityId`, `type`, `subType`, `totalAmount`, `dueDate`, `status`, `notes`, `workLogId`, `updatedAt`, `syncState` FROM `dues`")
+            db.execSQL("DROP TABLE `dues`")
+            db.execSQL("ALTER TABLE `dues_new` RENAME TO `dues`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_networkEntityId` ON `dues` (`networkEntityId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_dueDate` ON `dues` (`dueDate`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_type` ON `dues` (`type`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_workLogId` ON `dues` (`workLogId`)")
+
+            // Recreate due_payments with FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `due_payments_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dueId` INTEGER NOT NULL, `walletId` INTEGER NOT NULL, `amount` REAL NOT NULL, `paidAt` INTEGER NOT NULL, `note` TEXT, FOREIGN KEY(`dueId`) REFERENCES `dues`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`walletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("INSERT INTO `due_payments_new` SELECT * FROM `due_payments`")
+            db.execSQL("DROP TABLE `due_payments`")
+            db.execSQL("ALTER TABLE `due_payments_new` RENAME TO `due_payments`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_due_payments_dueId` ON `due_payments` (`dueId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_due_payments_walletId` ON `due_payments` (`walletId`)")
+
+            // Recreate due_items with FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `due_items_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dueId` INTEGER NOT NULL, `name` TEXT NOT NULL, `quantity` REAL NOT NULL DEFAULT 1.0, `unitPrice` REAL NOT NULL, `addedAt` INTEGER NOT NULL, `isPaid` INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(`dueId`) REFERENCES `dues`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("INSERT INTO `due_items_new` SELECT * FROM `due_items`")
+            db.execSQL("DROP TABLE `due_items`")
+            db.execSQL("ALTER TABLE `due_items_new` RENAME TO `due_items`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_due_items_dueId` ON `due_items` (`dueId`)")
+
+            // Recreate work_logs with FK
+            db.execSQL("CREATE TABLE IF NOT EXISTS `work_logs_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `networkEntityId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL DEFAULT '', `category` TEXT NOT NULL, `location` TEXT NOT NULL DEFAULT '', `date` INTEGER NOT NULL, `startTime` INTEGER, `endTime` INTEGER, `income` REAL NOT NULL DEFAULT 0.0, `advancePaid` REAL NOT NULL DEFAULT 0.0, `expense` REAL NOT NULL DEFAULT 0.0, `workerCost` REAL NOT NULL DEFAULT 0.0, `equipmentCost` REAL NOT NULL DEFAULT 0.0, `transportCost` REAL NOT NULL DEFAULT 0.0, `paidAmount` REAL NOT NULL DEFAULT 0.0, `status` TEXT NOT NULL, `priority` TEXT NOT NULL DEFAULT 'Medium', `progress` INTEGER NOT NULL DEFAULT 0, `notes` TEXT NOT NULL DEFAULT '', `updatedAt` INTEGER NOT NULL DEFAULT 0, `syncState` TEXT NOT NULL DEFAULT 'SYNCED', FOREIGN KEY(`networkEntityId`) REFERENCES `network_entities`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("INSERT INTO `work_logs_new` SELECT `id`, `networkEntityId`, `title`, `description`, `category`, `location`, `date`, `startTime`, `endTime`, `income`, `advancePaid`, `expense`, `workerCost`, `equipmentCost`, `transportCost`, `paidAmount`, `status`, `priority`, `progress`, `notes`, `updatedAt`, `syncState` FROM `work_logs`")
+            db.execSQL("DROP TABLE `work_logs`")
+            db.execSQL("ALTER TABLE `work_logs_new` RENAME TO `work_logs`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_networkEntityId` ON `work_logs` (`networkEntityId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_date` ON `work_logs` (`date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_status` ON `work_logs` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_category` ON `work_logs` (`category`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_priority` ON `work_logs` (`priority`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_status_date` ON `work_logs` (`status`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_networkEntityId_date` ON `work_logs` (`networkEntityId`, `date`)")
+            // Rebuild work_logs FTS
+            db.execSQL("DROP TABLE IF EXISTS `work_logs_fts`")
+            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `work_logs_fts` USING FTS4(`title`, `notes`, `category`, `location`, content=`work_logs`)")
+            db.execSQL("INSERT INTO work_logs_fts(work_logs_fts) VALUES('rebuild')")
+        }
+    }
+
+    private val MIGRATION_32_33 = object : Migration(32, 33) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE wallets ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE work_logs ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE dues ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE network_entities ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE goals ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -366,7 +453,8 @@ object DatabaseModule {
                 MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, 
                 MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
                 MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
-                MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31
+                MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
+                MIGRATION_32_33
             )
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {

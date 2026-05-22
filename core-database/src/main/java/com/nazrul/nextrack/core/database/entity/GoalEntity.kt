@@ -19,5 +19,6 @@ data class GoalEntity(
     val isCompleted: Boolean = false,
     val color: Int = 0xFF00E676.toInt(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val syncState: String = "SYNCED"
+    val syncState: String = "SYNCED",
+    val isDeleted: Boolean = false
 )

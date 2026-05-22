@@ -1,11 +1,20 @@
 package com.nazrul.nextrack.core.database.entity
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "transactions",
+    foreignKeys = [
+        ForeignKey(
+            entity = WalletEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["walletId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
     indices = [
         Index("walletId"),
         Index("networkEntityId"),
@@ -37,7 +46,8 @@ data class TransactionEntity(
     val type: String, // INCOME, EXPENSE, TRANSFER, etc.
     val transactionId: String? = null,
     val updatedAt: Long = System.currentTimeMillis(),
-    val syncState: String = "SYNCED"
+    val syncState: String = "SYNCED",
+    val isDeleted: Boolean = false
 )
 
 @androidx.room.Fts4(contentEntity = TransactionEntity::class)

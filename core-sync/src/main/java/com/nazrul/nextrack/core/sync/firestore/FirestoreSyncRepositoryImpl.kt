@@ -174,9 +174,9 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
                         com.google.firebase.firestore.DocumentChange.Type.ADDED,
                         com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
                             val entity = doc.toWorkLogEntity()
-                            try { database.workLogDao().upsertWorkLog(entity) }
+                            try { database.workLogDao().upsertIfNewer(entity) }
                             catch (_: Exception) {
-                                pendingInserts.add(PendingInsert(action = { database.workLogDao().upsertWorkLog(entity) }))
+                                pendingInserts.add(PendingInsert(action = { database.workLogDao().upsertIfNewer(entity) }))
                             }
                         }
                         com.google.firebase.firestore.DocumentChange.Type.REMOVED -> {}
@@ -595,7 +595,7 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.WORK_LOGS).get().await()
         Timber.d("Firestore work_logs: ${docs.size()} documents")
         docs.forEach { doc ->
-            try { database.workLogDao().upsertWorkLog(doc.toWorkLogEntity()) }
+            try { database.workLogDao().upsertIfNewer(doc.toWorkLogEntity()) }
             catch (e: Exception) { Timber.w(e, "Failed to insert work log ${doc.id}") }
         }
     }

@@ -1,11 +1,20 @@
 package com.nazrul.nextrack.core.database.entity
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "due_items",
+    foreignKeys = [
+        ForeignKey(
+            entity = DueEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["dueId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
     indices = [Index("dueId")]
 )
 data class DueItemEntity(

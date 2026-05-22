@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 abstract class TransactionDao {
-    @Query("SELECT * FROM transactions ORDER BY date DESC")
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY date DESC")
     abstract fun getAllTransactions(): Flow<List<TransactionEntity>>
 
-    @Query("SELECT * FROM transactions ORDER BY date DESC")
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY date DESC")
     abstract fun getAllTransactionsPaged(): PagingSource<Int, TransactionEntity>
 
     @Query("""
@@ -45,13 +45,13 @@ abstract class TransactionDao {
     """)
     abstract fun getCategoryAnalytics(start: Long, end: Long): Flow<List<CategoryResult>>
 
-    @Query("SELECT * FROM transactions WHERE walletId = :walletId ORDER BY date DESC LIMIT :limit")
+    @Query("SELECT * FROM transactions WHERE walletId = :walletId AND isDeleted = 0 ORDER BY date DESC LIMIT :limit")
     abstract fun getRecentTransactionsByWallet(walletId: Long, limit: Int): Flow<List<TransactionEntity>>
 
-    @Query("SELECT * FROM transactions WHERE workLogId = :workLogId ORDER BY date DESC")
+    @Query("SELECT * FROM transactions WHERE workLogId = :workLogId AND isDeleted = 0 ORDER BY date DESC")
     abstract fun getTransactionsByWorkLog(workLogId: Long): Flow<List<TransactionEntity>>
 
-    @Query("SELECT * FROM transactions ORDER BY date DESC LIMIT :limit")
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY date DESC LIMIT :limit")
     abstract fun getRecentTransactions(limit: Int): Flow<List<TransactionEntity>>
 
     @Query("SELECT * FROM transactions ORDER BY id DESC LIMIT :limit")

@@ -115,23 +115,27 @@ class WorkLogRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertWorkLog(workLog: WorkLog): Long {
-        val id = dao.insertWorkLog(workLog.toEntity())
+        val now = System.currentTimeMillis()
+        val entity = workLog.toEntity().copy(updatedAt = now)
+        val id = dao.insertWorkLog(entity)
         val saved = workLog.copy(id = id)
-        syncTrigger.onDataChanged("work_logs", id.toString(), saved.toSyncMap())
+        syncTrigger.onDataChanged("work_logs", id.toString(), saved.toSyncMap(now))
         return id
     }
 
     override suspend fun updateWorkLog(workLog: WorkLog) {
-        dao.updateWorkLog(workLog.toEntity())
-        syncTrigger.onDataChanged("work_logs", workLog.id.toString(), workLog.toSyncMap())
+        val now = System.currentTimeMillis()
+        dao.updateWorkLog(workLog.toEntity().copy(updatedAt = now))
+        syncTrigger.onDataChanged("work_logs", workLog.id.toString(), workLog.toSyncMap(now))
     }
 
     override suspend fun deleteWorkLog(workLog: WorkLog) {
-        dao.deleteWorkLog(workLog.toEntity())
-        syncTrigger.onDataDeleted("work_logs", workLog.id.toString())
+        val now = System.currentTimeMillis()
+        dao.updateWorkLog(workLog.toEntity().copy(isDeleted = true, updatedAt = now))
+        syncTrigger.onDataChanged("work_logs", workLog.id.toString(), workLog.toSyncMap(now) + ("isDeleted" to true))
     }
 
-    private fun WorkLog.toSyncMap(): Map<String, Any?> = mapOf(
+    private fun WorkLog.toSyncMap(updatedAt: Long = System.currentTimeMillis()): Map<String, Any?> = mapOf(
         "id" to id, "networkEntityId" to networkEntityId, "title" to title,
         "description" to description, "category" to category, "location" to location,
         "date" to date, "startTime" to startTime, "endTime" to endTime,
@@ -139,6 +143,6 @@ class WorkLogRepositoryImpl @Inject constructor(
         "workerCost" to workerCost, "equipmentCost" to equipmentCost,
         "transportCost" to transportCost, "paidAmount" to paidAmount,
         "status" to status, "priority" to priority,
-        "progress" to progress, "notes" to notes
+        "progress" to progress, "notes" to notes, "updatedAt" to updatedAt
     )
 }

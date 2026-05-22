@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface DueDao {
     @Transaction
-    @Query("SELECT * FROM dues ORDER BY dueDate ASC")
+    @Query("SELECT * FROM dues WHERE isDeleted = 0 ORDER BY dueDate ASC")
     fun getAllDuesWithPayments(): Flow<List<DueWithPayments>>
 
     @Transaction

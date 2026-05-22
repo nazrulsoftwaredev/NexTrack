@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WorkLogDao {
-    @Query("SELECT * FROM work_logs ORDER BY date DESC")
+    @Query("SELECT * FROM work_logs WHERE isDeleted = 0 ORDER BY date DESC")
     fun getAllWorkLogs(): Flow<List<WorkLogEntity>>
 
     @Query("SELECT * FROM work_logs WHERE id = :id")
@@ -16,16 +16,16 @@ interface WorkLogDao {
     @Query("SELECT * FROM work_logs WHERE id = :id")
     fun getWorkLogFlow(id: Long): Flow<WorkLogEntity?>
 
-    @Query("SELECT * FROM work_logs WHERE networkEntityId = :networkEntityId")
+    @Query("SELECT * FROM work_logs WHERE networkEntityId = :networkEntityId AND isDeleted = 0")
     fun getWorkLogsByClient(networkEntityId: Long): Flow<List<WorkLogEntity>>
 
-    @Query("SELECT * FROM work_logs WHERE date BETWEEN :start AND :end ORDER BY date DESC")
+    @Query("SELECT * FROM work_logs WHERE date BETWEEN :start AND :end AND isDeleted = 0 ORDER BY date DESC")
     fun getWorkLogsByDateRange(start: Long, end: Long): Flow<List<WorkLogEntity>>
 
-    @Query("SELECT SUM(income) FROM work_logs WHERE date BETWEEN :start AND :end")
+    @Query("SELECT SUM(income) FROM work_logs WHERE date BETWEEN :start AND :end AND isDeleted = 0")
     fun getTotalIncome(start: Long, end: Long): Flow<Double?>
 
-    @Query("SELECT SUM(expense) FROM work_logs WHERE date BETWEEN :start AND :end")
+    @Query("SELECT SUM(expense) FROM work_logs WHERE date BETWEEN :start AND :end AND isDeleted = 0")
     fun getTotalExpense(start: Long, end: Long): Flow<Double?>
 
     @Query("SELECT category, COUNT(*) as count, SUM(income) as total FROM work_logs WHERE date BETWEEN :start AND :end AND status = 'COMPLETED' GROUP BY category ORDER BY total DESC")
@@ -121,10 +121,23 @@ interface WorkLogDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertWorkLogIgnore(workLog: WorkLogEntity): Long
 
+    @Query("SELECT updatedAt FROM work_logs WHERE id = :id")
+    suspend fun getUpdatedAt(id: Long): Long?
+
     @Transaction
     suspend fun upsertWorkLog(workLog: WorkLogEntity) {
         val id = insertWorkLogIgnore(workLog)
         if (id == -1L) {
+            updateWorkLog(workLog)
+        }
+    }
+
+    @Transaction
+    suspend fun upsertIfNewer(workLog: WorkLogEntity) {
+        val localUpdatedAt = getUpdatedAt(workLog.id)
+        if (localUpdatedAt == null) {
+            insertWorkLog(workLog)
+        } else if (workLog.updatedAt >= localUpdatedAt) {
             updateWorkLog(workLog)
         }
     }
