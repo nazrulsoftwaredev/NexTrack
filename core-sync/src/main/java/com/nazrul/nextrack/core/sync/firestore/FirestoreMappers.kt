@@ -164,7 +164,7 @@ fun DocumentSnapshot.toWorkLogStepEntity() = WorkLogStepEntity(
     workLogId = getLong("workLogId") ?: get("workLogId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     title = getString("title") ?: "",
     description = getString("description") ?: "",
-    stepOrder = (getLong("stepOrder") ?: get("stepOrder")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L).toInt(),
+    stepOrder = (getLong("stepOrder") ?: getLong("order") ?: get("stepOrder")?.toString()?.toDoubleOrNull()?.toLong() ?: get("order")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L).toInt(),
     isCompleted = getBoolean("isCompleted") ?: false,
     completedAt = getLong("completedAt") ?: get("completedAt")?.toString()?.toDoubleOrNull()?.toLong()
 )

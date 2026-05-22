@@ -717,9 +717,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         Timber.d("Firestore work_log_steps: ${docs.size()} documents")
         docs.forEach { doc ->
             try {
-                // Skip invalid documents from old sync format (batch docs, non-numeric IDs)
-                if (doc.id.contains("_") || doc.id.toLongOrNull() == null) {
-                    // Clean up old format documents
+                // Skip batch documents (contain nested arrays, not a single step)
+                if (doc.id.contains("batch")) {
                     doc.reference.delete()
                     return@forEach
                 }
