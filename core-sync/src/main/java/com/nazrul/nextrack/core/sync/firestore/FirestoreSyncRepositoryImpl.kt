@@ -424,6 +424,9 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val uid = firebaseAuth.currentUser?.uid ?: return
         fun isStillAuthenticated() = firebaseAuth.currentUser?.uid == uid
         
+        // Ensure default wallet exists first so transactions referencing it can be inserted
+        ensureDefaultWallet()
+
         safeDownload("wallets") { downloadWallets() }
         if (!isStillAuthenticated()) return
         safeDownload("network_entities") { downloadNetworkEntities() }
@@ -442,7 +445,9 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         safeDownload("items") { downloadItems() }
         safeDownload("notifications") { downloadNotifications() }
         safeDownload("analytics") { downloadAnalytics() }
-        ensureDefaultWallet()
+        
+        // Final retry for anything that failed due to FK constraints during bulk download
+        if (pendingInserts.isNotEmpty()) schedulePendingRetry()
     }
 
     private suspend fun ensureDefaultWallet() {
@@ -601,8 +606,12 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.WORK_LOGS).get().await()
         Timber.d("Firestore work_logs: ${docs.size()} documents")
         docs.forEach { doc ->
-            try { database.workLogDao().upsertIfNewer(doc.toWorkLogEntity()) }
-            catch (e: Exception) { Timber.w(e, "Failed to insert work log ${doc.id}") }
+            val entity = doc.toWorkLogEntity()
+            try { database.workLogDao().upsertIfNewer(entity) }
+            catch (e: Exception) {
+                Timber.w(e, "Failed to insert work log ${doc.id}, adding to pending")
+                pendingInserts.add(PendingInsert(action = { database.workLogDao().upsertIfNewer(entity) }))
+            }
         }
     }
 
@@ -610,8 +619,12 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.TRANSACTIONS).get().await()
         Timber.d("Firestore transactions: ${docs.size()} documents")
         docs.forEach { doc ->
-            try { database.transactionDao().insertTransaction(doc.toTransactionEntity()) }
-            catch (e: Exception) { Timber.w(e, "Failed to insert transaction ${doc.id}") }
+            val entity = doc.toTransactionEntity()
+            try { database.transactionDao().insertTransaction(entity) }
+            catch (e: Exception) {
+                Timber.w(e, "Failed to insert transaction ${doc.id}, adding to pending")
+                pendingInserts.add(PendingInsert(action = { database.transactionDao().insertTransaction(entity) }))
+            }
         }
     }
 
@@ -619,8 +632,12 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.DUES).get().await()
         Timber.d("Firestore dues: ${docs.size()} documents")
         docs.forEach { doc ->
-            try { database.dueDao().insertDue(doc.toDueEntity()) }
-            catch (e: Exception) { Timber.w(e, "Failed to insert due ${doc.id}") }
+            val entity = doc.toDueEntity()
+            try { database.dueDao().insertDue(entity) }
+            catch (e: Exception) {
+                Timber.w(e, "Failed to insert due ${doc.id}, adding to pending")
+                pendingInserts.add(PendingInsert(action = { database.dueDao().insertDue(entity) }))
+            }
         }
     }
 
@@ -628,8 +645,12 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.DUE_ITEMS).get().await()
         Timber.d("Firestore due_items: ${docs.size()} documents")
         docs.forEach { doc ->
-            try { database.dueDao().insertDueItem(doc.toDueItemEntity()) }
-            catch (e: Exception) { Timber.w(e, "Failed to insert due item ${doc.id}") }
+            val entity = doc.toDueItemEntity()
+            try { database.dueDao().insertDueItem(entity) }
+            catch (e: Exception) {
+                Timber.w(e, "Failed to insert due item ${doc.id}, adding to pending")
+                pendingInserts.add(PendingInsert(action = { database.dueDao().insertDueItem(entity) }))
+            }
         }
     }
 
@@ -637,8 +658,12 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.DUE_PAYMENTS).get().await()
         Timber.d("Firestore due_payments: ${docs.size()} documents")
         docs.forEach { doc ->
-            try { database.dueDao().insertDuePayment(doc.toDuePaymentEntity()) }
-            catch (e: Exception) { Timber.w(e, "Failed to insert due payment ${doc.id}") }
+            val entity = doc.toDuePaymentEntity()
+            try { database.dueDao().insertDuePayment(entity) }
+            catch (e: Exception) {
+                Timber.w(e, "Failed to insert due payment ${doc.id}, adding to pending")
+                pendingInserts.add(PendingInsert(action = { database.dueDao().insertDuePayment(entity) }))
+            }
         }
     }
 
@@ -712,7 +737,12 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
                 val entity = doc.toWorkflowStepEntity()
                 val category = firestoreIdToCategory[entity.templateId]
                 val localTemplateId = category?.let { categoryToLocalId[it] } ?: entity.templateId
-                database.workflowDao().insertSteps(listOf(entity.copy(templateId = localTemplateId)))
+                val finalEntity = entity.copy(templateId = localTemplateId)
+                try { database.workflowDao().insertSteps(listOf(finalEntity)) }
+                catch (e: Exception) {
+                    Timber.w(e, "Failed to insert workflow step ${doc.id}, adding to pending")
+                    pendingInserts.add(PendingInsert(action = { database.workflowDao().insertSteps(listOf(finalEntity)) }))
+                }
             }
             catch (e: Exception) { Timber.w(e, "Failed to insert workflow step ${doc.id}") }
         }
@@ -734,7 +764,11 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
                     doc.reference.delete()
                     return@forEach
                 }
-                database.workLogStepDao().insertStep(entity)
+                try { database.workLogStepDao().insertStep(entity) }
+                catch (e: Exception) {
+                    Timber.w(e, "Failed to insert work log step ${doc.id}, adding to pending")
+                    pendingInserts.add(PendingInsert(action = { database.workLogStepDao().insertStep(entity) }))
+                }
             }
             catch (e: Exception) { Timber.w(e, "Failed to insert work log step ${doc.id}") }
         }

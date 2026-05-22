@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 35,
-    "identityHash": "df3554774f8143b9a0df5a9c8992787b",
+    "identityHash": "4b16aececa7f264c9fa071a65586b8ec",
     "entities": [
       {
         "tableName": "network_entities",
@@ -1815,7 +1815,7 @@
       },
       {
         "tableName": "work_log_steps",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workLogId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `stepOrder` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL, `completedAt` INTEGER, FOREIGN KEY(`workLogId`) REFERENCES `work_logs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workLogId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `stepOrder` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL, `completedAt` INTEGER)",
         "fields": [
           {
             "fieldPath": "id",
@@ -1887,25 +1887,13 @@
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_work_log_steps_workLogId_title` ON `${TABLE_NAME}` (`workLogId`, `title`)"
           }
         ],
-        "foreignKeys": [
-          {
-            "table": "work_logs",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "workLogId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
+        "foreignKeys": []
       }
     ],
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'df3554774f8143b9a0df5a9c8992787b')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4b16aececa7f264c9fa071a65586b8ec')"
     ]
   }
 }

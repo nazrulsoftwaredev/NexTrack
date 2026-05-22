@@ -42,14 +42,6 @@ data class WorkflowStepEntity(
 
 @Entity(
     tableName = "work_log_steps",
-    foreignKeys = [
-        ForeignKey(
-            entity = WorkLogEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["workLogId"],
-            onDelete = ForeignKey.CASCADE
-        )
-    ],
     indices = [
         Index("workLogId"),
         Index("workLogId", "title", unique = true)
