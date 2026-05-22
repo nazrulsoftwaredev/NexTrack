@@ -334,19 +334,18 @@ object DatabaseModule {
 
     private val MIGRATION_30_31 = object : Migration(30, 31) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            val now = System.currentTimeMillis()
             // Add sync metadata to all syncable tables
-            db.execSQL("ALTER TABLE wallets ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE wallets ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE wallets ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
-            db.execSQL("ALTER TABLE transactions ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE transactions ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
-            db.execSQL("ALTER TABLE work_logs ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE work_logs ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE work_logs ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
-            db.execSQL("ALTER TABLE dues ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE dues ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE dues ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
-            db.execSQL("ALTER TABLE network_entities ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE network_entities ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE network_entities ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
-            db.execSQL("ALTER TABLE goals ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE goals ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE goals ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
         }
     }
@@ -424,6 +423,33 @@ object DatabaseModule {
             db.execSQL("DROP TABLE IF EXISTS `work_logs_fts`")
             db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `work_logs_fts` USING FTS4(`title`, `notes`, `category`, `location`, content=`work_logs`)")
             db.execSQL("INSERT INTO work_logs_fts(work_logs_fts) VALUES('rebuild')")
+
+            // Fix network_entities defaults (updatedAt/syncState had wrong defaults from ALTER TABLE)
+            db.execSQL("ALTER TABLE network_entities RENAME TO network_entities_old")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `network_entities` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `nickname` TEXT, `phone` TEXT NOT NULL, `whatsapp` TEXT, `email` TEXT, `photoUrl` TEXT, `relationshipType` TEXT NOT NULL, `companyName` TEXT, `jobTitle` TEXT, `businessType` TEXT, `serviceNeeded` TEXT, `address` TEXT NOT NULL DEFAULT '', `facebookPage` TEXT, `website` TEXT, `currentProject` TEXT, `projectType` TEXT, `eventDate` INTEGER, `equipmentInstalled` TEXT, `budget` REAL, `paymentStatus` TEXT, `creditLimit` REAL, `defaultPaymentMethod` TEXT, `totalBusinessValue` REAL NOT NULL DEFAULT 0.0, `lastInteraction` INTEGER NOT NULL, `trustLevel` INTEGER NOT NULL DEFAULT 0, `interactionCount` INTEGER NOT NULL DEFAULT 0, `trustScore` REAL NOT NULL DEFAULT 0.0, `responseRate` REAL NOT NULL DEFAULT 0.0, `paymentSpeedScore` REAL NOT NULL DEFAULT 0.0, `lastContactDate` INTEGER, `relationshipStrength` REAL NOT NULL DEFAULT 0.0, `notes` TEXT NOT NULL DEFAULT '', `tags` TEXT NOT NULL DEFAULT '', `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL DEFAULT 0, `syncState` TEXT NOT NULL DEFAULT 'SYNCED')")
+            db.execSQL("INSERT INTO `network_entities` SELECT `id`, `name`, `nickname`, `phone`, `whatsapp`, `email`, `photoUrl`, `relationshipType`, `companyName`, `jobTitle`, `businessType`, `serviceNeeded`, `address`, `facebookPage`, `website`, `currentProject`, `projectType`, `eventDate`, `equipmentInstalled`, `budget`, `paymentStatus`, `creditLimit`, `defaultPaymentMethod`, `totalBusinessValue`, `lastInteraction`, `trustLevel`, `interactionCount`, `trustScore`, `responseRate`, `paymentSpeedScore`, `lastContactDate`, `relationshipStrength`, `notes`, `tags`, `createdAt`, `updatedAt`, `syncState` FROM `network_entities_old`")
+            db.execSQL("DROP TABLE `network_entities_old`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_network_entities_name` ON `network_entities` (`name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_network_entities_phone` ON `network_entities` (`phone`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_network_entities_relationshipType` ON `network_entities` (`relationshipType`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_network_entities_jobTitle` ON `network_entities` (`jobTitle`)")
+            db.execSQL("DROP TABLE IF EXISTS `network_entities_fts`")
+            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `network_entities_fts` USING fts4(content=`network_entities`, `name`, `phone`, `jobTitle`)")
+            db.execSQL("INSERT INTO `network_entities_fts`(`rowid`, `name`, `phone`, `jobTitle`) SELECT `id`, `name`, `phone`, `jobTitle` FROM `network_entities`")
+
+            // Fix wallets defaults
+            db.execSQL("ALTER TABLE wallets RENAME TO wallets_old")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `wallets` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `accountNumber` TEXT, `initialBalance` REAL NOT NULL DEFAULT 0.0, `balance` REAL NOT NULL DEFAULT 0.0, `isDefault` INTEGER NOT NULL DEFAULT 0, `isRemovable` INTEGER NOT NULL DEFAULT 1, `createdAt` INTEGER NOT NULL DEFAULT 0, `updatedAt` INTEGER NOT NULL DEFAULT 0, `syncState` TEXT NOT NULL DEFAULT 'SYNCED')")
+            db.execSQL("INSERT INTO `wallets` SELECT `id`, `name`, `type`, `accountNumber`, `initialBalance`, `balance`, `isDefault`, `isRemovable`, `createdAt`, `updatedAt`, `syncState` FROM `wallets_old`")
+            db.execSQL("DROP TABLE `wallets_old`")
+
+            // Fix goals defaults
+            db.execSQL("ALTER TABLE goals RENAME TO goals_old")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `goals` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `targetAmount` REAL NOT NULL, `currentAmount` REAL NOT NULL DEFAULT 0.0, `deadline` INTEGER, `createdAt` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL DEFAULT 0, `color` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL DEFAULT 0, `syncState` TEXT NOT NULL DEFAULT 'SYNCED')")
+            db.execSQL("INSERT INTO `goals` SELECT `id`, `title`, `targetAmount`, `currentAmount`, `deadline`, `createdAt`, `isCompleted`, `color`, `updatedAt`, `syncState` FROM `goals_old`")
+            db.execSQL("DROP TABLE `goals_old`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_goals_createdAt` ON `goals` (`createdAt`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_goals_isCompleted` ON `goals` (`isCompleted`)")
         }
     }
 

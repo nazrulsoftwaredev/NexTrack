@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -47,7 +48,10 @@ data class WorkLogEntity(
     val priority: String = "Medium",
     val progress: Int = 0,
     val notes: String = "",
+    @ColumnInfo(defaultValue = "0")
     val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "SYNCED")
     val syncState: String = "SYNCED",
+    @ColumnInfo(defaultValue = "0")
     val isDeleted: Boolean = false
 )

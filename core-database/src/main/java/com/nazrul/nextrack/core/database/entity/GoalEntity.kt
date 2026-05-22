@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -18,7 +19,10 @@ data class GoalEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val isCompleted: Boolean = false,
     val color: Int = 0xFF00E676.toInt(),
+    @ColumnInfo(defaultValue = "0")
     val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "SYNCED")
     val syncState: String = "SYNCED",
+    @ColumnInfo(defaultValue = "0")
     val isDeleted: Boolean = false
 )

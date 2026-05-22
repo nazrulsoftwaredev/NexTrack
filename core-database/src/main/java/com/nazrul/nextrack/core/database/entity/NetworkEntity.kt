@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Fts4
 import androidx.room.Index
@@ -65,8 +66,11 @@ data class NetworkEntity(
     val notes: String = "",
     val tags: String = "", // Comma separated for now
     val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0")
     val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "SYNCED")
     val syncState: String = "SYNCED",
+    @ColumnInfo(defaultValue = "0")
     val isDeleted: Boolean = false
 )
 

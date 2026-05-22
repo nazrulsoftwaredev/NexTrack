@@ -299,8 +299,13 @@ fun ProjectDetailsScreen(
                                     Column(Modifier.fillMaxWidth()) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Column {
-                                                Text("Receivable", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                                                Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (due.isCompleted) colors.success else colors.warning)
+                                                Text("Project Due", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (due.isCompleted) colors.success else colors.warning)
+                                                    if (due.totalAmount > due.remainingAmount) {
+                                                        Text("of ${due.totalAmount.formatToBDT()}", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                                    }
+                                                }
                                             }
                                             if (due.isCompleted) {
                                                 Icon(Icons.Default.CheckCircle, null, tint = colors.success, modifier = Modifier.size(20.dp))

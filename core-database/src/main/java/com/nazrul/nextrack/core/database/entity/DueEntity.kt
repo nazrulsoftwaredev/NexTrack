@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -33,7 +34,10 @@ data class DueEntity(
     val status: String,
     val notes: String = "",
     val workLogId: Long? = null,
+    @ColumnInfo(defaultValue = "0")
     val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "SYNCED")
     val syncState: String = "SYNCED",
+    @ColumnInfo(defaultValue = "0")
     val isDeleted: Boolean = false
 )
