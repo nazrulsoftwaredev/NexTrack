@@ -17,5 +17,7 @@ data class GoalEntity(
     val deadline: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isCompleted: Boolean = false,
-    val color: Int = 0xFF00E676.toInt() // Default NexTrack Green
+    val color: Int = 0xFF00E676.toInt(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val syncState: String = "SYNCED"
 )

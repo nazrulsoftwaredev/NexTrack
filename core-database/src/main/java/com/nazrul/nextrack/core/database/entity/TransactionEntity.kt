@@ -35,7 +35,9 @@ data class TransactionEntity(
     val category: String,
     val note: String = "",
     val type: String, // INCOME, EXPENSE, TRANSFER, etc.
-    val transactionId: String? = null
+    val transactionId: String? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val syncState: String = "SYNCED"
 )
 
 @androidx.room.Fts4(contentEntity = TransactionEntity::class)

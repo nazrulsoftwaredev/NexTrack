@@ -23,5 +23,7 @@ data class DueEntity(
     val dueDate: Long,
     val status: String,
     val notes: String = "",
-    val workLogId: Long? = null
+    val workLogId: Long? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val syncState: String = "SYNCED"
 )

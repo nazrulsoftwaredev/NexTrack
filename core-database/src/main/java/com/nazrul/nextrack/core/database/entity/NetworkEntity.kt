@@ -64,7 +64,9 @@ data class NetworkEntity(
     // Others
     val notes: String = "",
     val tags: String = "", // Comma separated for now
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val syncState: String = "SYNCED"
 )
 
 @Fts4(contentEntity = NetworkEntity::class)

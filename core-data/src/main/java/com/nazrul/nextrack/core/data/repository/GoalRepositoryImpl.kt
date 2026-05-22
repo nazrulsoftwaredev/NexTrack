@@ -59,7 +59,7 @@ class GoalRepositoryImpl @Inject constructor(
         val isNowCompleted = newAmount >= currentGoal.targetAmount
         val updatedGoal = currentGoal.copy(currentAmount = newAmount, isCompleted = isNowCompleted)
 
-        // Atomic DB transaction: update goal + insert transaction + update wallet
+        // Atomic DB transaction: update goal + insert transaction
         database.withTransaction {
             goalDao.updateGoal(updatedGoal)
 
@@ -72,11 +72,6 @@ class GoalRepositoryImpl @Inject constructor(
                 note = "Contribution to goal"
             )
             transactionDao.insertTransaction(transaction)
-
-            val wallet = walletDao.getWalletById(walletId)
-            wallet?.let {
-                walletDao.updateWallet(it.copy(balance = it.balance - amount))
-            }
         }
 
         // Sync triggers outside transaction (fire-and-forget, network calls)

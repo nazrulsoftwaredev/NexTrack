@@ -27,8 +27,8 @@ import com.nazrul.nextrack.core.database.entity.*
         WorkflowStepEntity::class,
         WorkLogStepEntity::class
     ],
-    version = 30,
-    exportSchema = false
+    version = 31,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun networkDao(): NetworkDao

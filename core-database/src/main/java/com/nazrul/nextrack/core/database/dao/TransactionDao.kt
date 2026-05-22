@@ -160,6 +160,16 @@ abstract class TransactionDao {
     @Query("SELECT * FROM wallets WHERE id = :id")
     protected abstract suspend fun getWalletById(id: Long): WalletEntity?
 
+    @Query("""
+        SELECT COALESCE(
+            (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
+                              WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
+                              ELSE 0 END)
+             FROM transactions t WHERE t.walletId = :walletId), 0
+        ) + (SELECT COALESCE(initialBalance, 0) FROM wallets WHERE id = :walletId)
+    """)
+    protected abstract suspend fun getComputedBalance(walletId: Long): Double
+
     @Query("SELECT * FROM wallets WHERE id = :id")
     abstract suspend fun getWalletEntityById(id: Long): WalletEntity?
 
@@ -168,15 +178,7 @@ abstract class TransactionDao {
 
     @Transaction
     open suspend fun insertTransactionWithBalanceUpdate(transaction: TransactionEntity): Long {
-        val wallet = getWalletById(transaction.walletId) ?: return -1L
-        val newBalance = when (transaction.type.lowercase()) {
-            "income" -> wallet.balance + transaction.amount - transaction.fee
-            "expense" -> wallet.balance - transaction.amount - transaction.fee
-            else -> wallet.balance
-        }
-        val id = insertTransaction(transaction)
-        updateWallet(wallet.copy(balance = newBalance))
-        return id
+        return insertTransaction(transaction)
     }
 
     @Transaction
@@ -191,7 +193,9 @@ abstract class TransactionDao {
         val fromWallet = getWalletById(fromWalletId) ?: throw Exception("Source wallet not found")
         val toWallet = getWalletById(toWalletId) ?: throw Exception("Destination wallet not found")
 
-        if (fromWallet.balance < (amount + fee)) {
+        // Use computed balance for insufficient funds check
+        val computedFromBalance = getComputedBalance(fromWalletId)
+        if (computedFromBalance < (amount + fee)) {
             throw Exception("Insufficient funds in source wallet")
         }
 
@@ -219,12 +223,6 @@ abstract class TransactionDao {
                 date = date
             )
         )
-
-        // 3. Update source wallet balance
-        updateWallet(fromWallet.copy(balance = fromWallet.balance - amount - fee))
-
-        // 4. Update destination wallet balance
-        updateWallet(toWallet.copy(balance = toWallet.balance + amount))
     }
 
     @Query("""

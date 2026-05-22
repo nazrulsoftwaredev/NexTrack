@@ -104,14 +104,6 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             }
             // Start real-time listeners after initial load
             startListeners()
-            // After a delay, do a full backup to ensure all local data is in Firestore
-            delay(5000)
-            try {
-                backupToFirestore()
-                Timber.d("Post-sync backup completed")
-            } catch (e: Exception) {
-                Timber.e(e, "Post-sync backup failed")
-            }
         }
 
         Timber.d("Real-time sync started for user $uid")
@@ -121,9 +113,16 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.WALLETS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.walletDao().insertWallet(doc.toWalletEntity()) }
-                    catch (_: Exception) {}
+                snapshot.documentChanges.forEach { change ->
+                    val doc = change.document
+                    when (change.type) {
+                        com.google.firebase.firestore.DocumentChange.Type.ADDED,
+                        com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
+                            try { database.walletDao().insertWallet(doc.toWalletEntity()) }
+                            catch (_: Exception) {}
+                        }
+                        com.google.firebase.firestore.DocumentChange.Type.REMOVED -> {}
+                    }
                 }
             }
         }
@@ -131,9 +130,16 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.NETWORK_ENTITIES).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.networkDao().insertEntity(doc.toNetworkEntity()) }
-                    catch (_: Exception) {}
+                snapshot.documentChanges.forEach { change ->
+                    val doc = change.document
+                    when (change.type) {
+                        com.google.firebase.firestore.DocumentChange.Type.ADDED,
+                        com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
+                            try { database.networkDao().insertEntity(doc.toNetworkEntity()) }
+                            catch (_: Exception) {}
+                        }
+                        com.google.firebase.firestore.DocumentChange.Type.REMOVED -> {}
+                    }
                 }
             }
         }
@@ -141,11 +147,18 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.TRANSACTIONS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    val entity = doc.toTransactionEntity()
-                    try { database.transactionDao().insertTransaction(entity) }
-                    catch (_: Exception) {
-                        pendingInserts.add(PendingInsert(action = { database.transactionDao().insertTransaction(entity) }))
+                snapshot.documentChanges.forEach { change ->
+                    val doc = change.document
+                    when (change.type) {
+                        com.google.firebase.firestore.DocumentChange.Type.ADDED,
+                        com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
+                            val entity = doc.toTransactionEntity()
+                            try { database.transactionDao().insertTransaction(entity) }
+                            catch (_: Exception) {
+                                pendingInserts.add(PendingInsert(action = { database.transactionDao().insertTransaction(entity) }))
+                            }
+                        }
+                        com.google.firebase.firestore.DocumentChange.Type.REMOVED -> {}
                     }
                 }
                 if (pendingInserts.isNotEmpty()) schedulePendingRetry()
@@ -155,11 +168,18 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.WORK_LOGS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    val entity = doc.toWorkLogEntity()
-                    try { database.workLogDao().upsertWorkLog(entity) }
-                    catch (_: Exception) {
-                        pendingInserts.add(PendingInsert(action = { database.workLogDao().upsertWorkLog(entity) }))
+                snapshot.documentChanges.forEach { change ->
+                    val doc = change.document
+                    when (change.type) {
+                        com.google.firebase.firestore.DocumentChange.Type.ADDED,
+                        com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
+                            val entity = doc.toWorkLogEntity()
+                            try { database.workLogDao().upsertWorkLog(entity) }
+                            catch (_: Exception) {
+                                pendingInserts.add(PendingInsert(action = { database.workLogDao().upsertWorkLog(entity) }))
+                            }
+                        }
+                        com.google.firebase.firestore.DocumentChange.Type.REMOVED -> {}
                     }
                 }
                 if (pendingInserts.isNotEmpty()) schedulePendingRetry()
@@ -169,11 +189,18 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.DUES).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    val entity = doc.toDueEntity()
-                    try { database.dueDao().insertDue(entity) }
-                    catch (_: Exception) {
-                        pendingInserts.add(PendingInsert(action = { database.dueDao().insertDue(entity) }))
+                snapshot.documentChanges.forEach { change ->
+                    val doc = change.document
+                    when (change.type) {
+                        com.google.firebase.firestore.DocumentChange.Type.ADDED,
+                        com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
+                            val entity = doc.toDueEntity()
+                            try { database.dueDao().insertDue(entity) }
+                            catch (_: Exception) {
+                                pendingInserts.add(PendingInsert(action = { database.dueDao().insertDue(entity) }))
+                            }
+                        }
+                        com.google.firebase.firestore.DocumentChange.Type.REMOVED -> {}
                     }
                 }
                 if (pendingInserts.isNotEmpty()) schedulePendingRetry()
@@ -183,11 +210,18 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.DUE_ITEMS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    val entity = doc.toDueItemEntity()
-                    try { database.dueDao().insertDueItem(entity) }
-                    catch (_: Exception) {
-                        pendingInserts.add(PendingInsert(action = { database.dueDao().insertDueItem(entity) }))
+                snapshot.documentChanges.forEach { change ->
+                    val doc = change.document
+                    when (change.type) {
+                        com.google.firebase.firestore.DocumentChange.Type.ADDED,
+                        com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
+                            val entity = doc.toDueItemEntity()
+                            try { database.dueDao().insertDueItem(entity) }
+                            catch (_: Exception) {
+                                pendingInserts.add(PendingInsert(action = { database.dueDao().insertDueItem(entity) }))
+                            }
+                        }
+                        com.google.firebase.firestore.DocumentChange.Type.REMOVED -> {}
                     }
                 }
                 if (pendingInserts.isNotEmpty()) schedulePendingRetry()
@@ -197,11 +231,18 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.DUE_PAYMENTS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    val entity = doc.toDuePaymentEntity()
-                    try { database.dueDao().insertDuePayment(entity) }
-                    catch (_: Exception) {
-                        pendingInserts.add(PendingInsert(action = { database.dueDao().insertDuePayment(entity) }))
+                snapshot.documentChanges.forEach { change ->
+                    val doc = change.document
+                    when (change.type) {
+                        com.google.firebase.firestore.DocumentChange.Type.ADDED,
+                        com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
+                            val entity = doc.toDuePaymentEntity()
+                            try { database.dueDao().insertDuePayment(entity) }
+                            catch (_: Exception) {
+                                pendingInserts.add(PendingInsert(action = { database.dueDao().insertDuePayment(entity) }))
+                            }
+                        }
+                        com.google.firebase.firestore.DocumentChange.Type.REMOVED -> {}
                     }
                 }
                 if (pendingInserts.isNotEmpty()) schedulePendingRetry()
@@ -211,9 +252,11 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.TIMELINE).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.timelineDao().insertTimelineEntry(doc.toTimelineEntity()) }
-                    catch (_: Exception) {}
+                snapshot.documentChanges.forEach { change ->
+                    if (change.type != com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                        try { database.timelineDao().insertTimelineEntry(change.document.toTimelineEntity()) }
+                        catch (_: Exception) {}
+                    }
                 }
             }
         }
@@ -221,9 +264,11 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.GOALS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.goalDao().insertGoal(doc.toGoalEntity()) }
-                    catch (_: Exception) {}
+                snapshot.documentChanges.forEach { change ->
+                    if (change.type != com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                        try { database.goalDao().insertGoal(change.document.toGoalEntity()) }
+                        catch (_: Exception) {}
+                    }
                 }
             }
         }
@@ -231,9 +276,11 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.ITEMS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.itemDao().insertItem(doc.toItemEntity()) }
-                    catch (_: Exception) {}
+                snapshot.documentChanges.forEach { change ->
+                    if (change.type != com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                        try { database.itemDao().insertItem(change.document.toItemEntity()) }
+                        catch (_: Exception) {}
+                    }
                 }
             }
         }
@@ -241,9 +288,11 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.NOTIFICATIONS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.notificationDao().insertNotification(doc.toNotificationEntity()) }
-                    catch (_: Exception) {}
+                snapshot.documentChanges.forEach { change ->
+                    if (change.type != com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                        try { database.notificationDao().insertNotification(change.document.toNotificationEntity()) }
+                        catch (_: Exception) {}
+                    }
                 }
             }
         }
@@ -251,9 +300,11 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listeners += userCollection(FirestoreConstants.ANALYTICS).addSnapshotListener { snapshot, e ->
             if (e != null || snapshot == null) return@addSnapshotListener
             scope.launch {
-                snapshot.documents.forEach { doc ->
-                    try { database.analyticsDao().insertAnalytics(doc.toAnalyticsEntity()) }
-                    catch (_: Exception) {}
+                snapshot.documentChanges.forEach { change ->
+                    if (change.type != com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                        try { database.analyticsDao().insertAnalytics(change.document.toAnalyticsEntity()) }
+                        catch (_: Exception) {}
+                    }
                 }
             }
         }

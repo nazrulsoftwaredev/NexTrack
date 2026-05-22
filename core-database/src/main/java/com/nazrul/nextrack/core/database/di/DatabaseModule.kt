@@ -332,6 +332,25 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_30_31 = object : Migration(30, 31) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            val now = System.currentTimeMillis()
+            // Add sync metadata to all syncable tables
+            db.execSQL("ALTER TABLE wallets ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE wallets ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
+            db.execSQL("ALTER TABLE work_logs ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE work_logs ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
+            db.execSQL("ALTER TABLE dues ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE dues ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
+            db.execSQL("ALTER TABLE network_entities ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE network_entities ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
+            db.execSQL("ALTER TABLE goals ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT $now")
+            db.execSQL("ALTER TABLE goals ADD COLUMN syncState TEXT NOT NULL DEFAULT 'SYNCED'")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -347,7 +366,7 @@ object DatabaseModule {
                 MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, 
                 MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
                 MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
-                MIGRATION_28_29, MIGRATION_29_30
+                MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31
             )
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {

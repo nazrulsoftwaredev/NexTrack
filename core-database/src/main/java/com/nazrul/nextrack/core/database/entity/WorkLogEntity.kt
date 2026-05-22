@@ -37,5 +37,7 @@ data class WorkLogEntity(
     val status: String,
     val priority: String = "Medium",
     val progress: Int = 0,
-    val notes: String = ""
+    val notes: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val syncState: String = "SYNCED"
 )
