@@ -21,5 +21,10 @@ data class NetworkCardUiModel(
     val relationshipType: String,
     val balance: Double,
     val formattedBalance: String,
-    val isDue: Boolean
+    val isDue: Boolean,
+    val totalPaid: Double = 0.0,
+    val totalReceivable: Double = 0.0,
+    val totalPayable: Double = 0.0,
+    val transactionCount: Int = 0,
+    val lastActivity: Long? = null
 )

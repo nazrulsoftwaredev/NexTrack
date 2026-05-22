@@ -8,19 +8,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
-import com.nazrul.nextrack.core.ui.components.AppTextField
+import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import kotlinx.coroutines.launch
 import java.util.Locale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,7 +30,11 @@ fun TransferScreen(
     onBack: () -> Unit,
     viewModel: TransferViewModel = hiltViewModel()
 ) {
-    val wallets by viewModel.wallets.collectAsState()
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val wallets by viewModel.wallets.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -74,8 +80,7 @@ fun TransferScreen(
         }
     }
 
-    Scaffold(
-        containerColor = Neutral900,
+    NexTrackScaffold(
         topBar = {
             AppTopBar(
                 title = "Transfer Funds",
@@ -88,13 +93,23 @@ fun TransferScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
+        if (wallets.size < 2) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text(
+                    if (wallets.isEmpty()) "Create a wallet first" else "Need at least 2 wallets to transfer",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textMuted
+                )
+            }
+            return@NexTrackScaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(20.dp)
+                .padding(spacing.xl)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xl)
+            verticalArrangement = Arrangement.spacedBy(spacing.xl)
         ) {
             // From Wallet
             AppDropdown(

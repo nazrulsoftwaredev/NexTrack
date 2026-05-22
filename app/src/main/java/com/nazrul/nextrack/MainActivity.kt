@@ -24,10 +24,13 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.automation.AutoWorkScheduler
 import com.nazrul.nextrack.core.domain.connectivity.ConnectivityObserver
+import com.nazrul.nextrack.core.domain.model.AppSettings
 import com.nazrul.nextrack.core.domain.model.AuthState
 import com.nazrul.nextrack.core.domain.repository.FirestoreSyncRepository
+import com.nazrul.nextrack.core.domain.repository.SettingsRepository
 import com.nazrul.nextrack.core.sync.offline.OfflineSyncManager
 import com.nazrul.nextrack.core.ui.components.OfflineBadge
+import com.nazrul.nextrack.core.ui.theme.NexThemeMode
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.features.auth.AuthScreen
 import com.nazrul.nextrack.features.auth.AuthViewModel
@@ -42,6 +45,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var firestoreSyncRepository: FirestoreSyncRepository
     @Inject lateinit var connectivityObserver: ConnectivityObserver
     @Inject lateinit var offlineSyncManager: OfflineSyncManager
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -58,7 +62,15 @@ class MainActivity : ComponentActivity() {
         val navigateTo = intent?.getStringExtra("navigate_to")
 
         setContent {
-            NexTrackTheme {
+            val settings by settingsRepository.getSettings().collectAsState(initial = AppSettings())
+            val themeMode = when (settings.themeMode) {
+                "Light" -> NexThemeMode.Light
+                "Dark" -> NexThemeMode.Dark
+                "Amoled" -> NexThemeMode.Amoled
+                else -> NexThemeMode.System
+            }
+
+            NexTrackTheme(themeMode = themeMode) {
                 val authViewModel: AuthViewModel = hiltViewModel()
                 val authState by authViewModel.authState.collectAsState()
                 val isOnline by connectivityObserver.isOnline.collectAsState(initial = true)

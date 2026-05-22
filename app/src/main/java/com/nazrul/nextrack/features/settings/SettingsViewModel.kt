@@ -1,0 +1,50 @@
+package com.nazrul.nextrack.features.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nazrul.nextrack.core.domain.model.AppSettings
+import com.nazrul.nextrack.core.domain.repository.SettingsRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository
+) : ViewModel() {
+
+    val settings: StateFlow<AppSettings> = settingsRepository.getSettings()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    private val _showCacheClearedToast = MutableStateFlow(false)
+    val showCacheClearedToast: StateFlow<Boolean> = _showCacheClearedToast.asStateFlow()
+
+    private val _showImportResetToast = MutableStateFlow(false)
+    val showImportResetToast: StateFlow<Boolean> = _showImportResetToast.asStateFlow()
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        viewModelScope.launch {
+            settingsRepository.updateSettings(transform(settings.value))
+        }
+    }
+
+    fun clearSmsCache() {
+        viewModelScope.launch {
+            settingsRepository.clearSmsCache()
+            _showCacheClearedToast.value = true
+        }
+    }
+
+    fun resetImportState() {
+        viewModelScope.launch {
+            settingsRepository.resetImportState()
+            _showImportResetToast.value = true
+        }
+    }
+
+    fun dismissToast() {
+        _showCacheClearedToast.value = false
+        _showImportResetToast.value = false
+    }
+}

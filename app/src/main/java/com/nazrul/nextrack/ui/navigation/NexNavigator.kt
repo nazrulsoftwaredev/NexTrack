@@ -8,19 +8,32 @@ import androidx.navigation.NavHostController
 class NexNavigator(
     val navController: NavHostController
 ) {
-    fun navigate(route: String) {
+    fun navigate(route: String, popUpTo: String? = null, inclusive: Boolean = false) {
         navController.navigate(route) {
+            val popTo = popUpTo ?: navController.graph.findStartDestination().route
+            popTo?.let {
+                popUpTo(it) {
+                    saveState = true
+                    this.inclusive = inclusive
+                }
+            }
             launchSingleTop = true
             restoreState = true
-
-            // Optional: Customize popUpTo behavior if needed
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
         }
     }
 
     fun navigateWithoutPopUp(route: String) {
+        navController.navigate(route) {
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    /**
+     * Navigates to a sub-screen without popping the backstack.
+     * Use this for details, forms, or any screen that should go "back" to the current one.
+     */
+    fun navigateSub(route: String) {
         navController.navigate(route) {
             launchSingleTop = true
             restoreState = true

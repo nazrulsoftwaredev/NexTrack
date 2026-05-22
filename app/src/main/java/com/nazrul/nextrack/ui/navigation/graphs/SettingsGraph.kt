@@ -1,5 +1,9 @@
 package com.nazrul.nextrack.ui.navigation.graphs
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.nazrul.nextrack.features.backup.BackupScreen
@@ -14,21 +18,20 @@ import com.nazrul.nextrack.ui.shell.AppShellState
 fun NavGraphBuilder.settingsGraph(
     navigator: NexNavigator,
     shellState: AppShellState,
-    onLogout: () -> Unit,
-    onPhotoUpdated: (String) -> Unit
+    onLogout: () -> Unit
 ) {
     composable(Screen.Settings.route) {
         SettingsScreen(
             onBack = { navigator.back() },
             onNavigateToBackup = { navigator.navigate(Screen.Backup.route) },
-            onNavigateToItems = { navigator.navigate(Screen.Items.route) },
+            onNavigateToItems = { navigator.navigateWithoutPopUp(Screen.Items.route) },
             onNavigateToProfile = { navigator.navigate(Screen.Profile.route) },
             onNavigateToWorkflow = { navigator.navigate(Screen.WorkflowSettings.route) },
-            onNavigateToNotifications = { navigator.navigate(Screen.NotificationSettings.route) },
-            onNavigateToSmsAutomation = { navigator.navigate(Screen.SmsSettings.route) },
-            onNavigateToDataStorage = { navigator.navigate(Screen.DataSettings.route) },
-            onNavigateToAppearance = { navigator.navigate(Screen.AppearanceSettings.route) },
-            onNavigateToAbout = { navigator.navigate(Screen.AboutSettings.route) },
+            onNavigateToNotifications = { navigator.navigateWithoutPopUp(Screen.NotificationSettings.route) },
+            onNavigateToSmsAutomation = { navigator.navigateWithoutPopUp(Screen.SmsSettings.route) },
+            onNavigateToDataStorage = { navigator.navigateWithoutPopUp(Screen.DataSettings.route) },
+            onNavigateToAppearance = { navigator.navigateWithoutPopUp(Screen.AppearanceSettings.route) },
+            onNavigateToAbout = { navigator.navigateWithoutPopUp(Screen.AboutSettings.route) },
             onLogout = onLogout
         )
     }
@@ -37,11 +40,16 @@ fun NavGraphBuilder.settingsGraph(
         ScreenContainer(
             title = "Profile",
             subtitle = "Account settings",
-            shellState = shellState
+            shellState = shellState,
+            navigationIcon = {
+                IconButton(onClick = { navigator.back() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                }
+            }
         ) {
             ProfileScreen(
                 onAccountDeleted = { onLogout() },
-                onPhotoUpdated = onPhotoUpdated
+                onBack = { navigator.back() }
             )
         }
     }
@@ -72,7 +80,7 @@ fun NavGraphBuilder.settingsGraph(
     composable(Screen.SmsSettings.route) {
         com.nazrul.nextrack.features.settings.SmsAutomationSettingsScreen(
             onBack = { navigator.back() },
-            onNavigateToSmsTest = { navigator.navigate(Screen.SmsTest.route) }
+            onNavigateToSmsTest = { navigator.navigateSub(Screen.SmsTest.route) }
         )
     }
     composable(Screen.DataSettings.route) {

@@ -1,4 +1,4 @@
-package com.nazrul.nextrack.features.dashboard.components
+package com.nazrul.nextrack.features.wallet.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

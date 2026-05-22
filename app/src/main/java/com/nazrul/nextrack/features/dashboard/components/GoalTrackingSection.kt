@@ -3,6 +3,7 @@ package com.nazrul.nextrack.features.dashboard.components
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -55,17 +56,17 @@ fun GoalTrackingSection(goals: List<Goal>, onViewAll: () -> Unit, onGoalClick: (
                     text = "Savings Goals",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Neutral100
+                    color = NexTheme.colors.textPrimary
                 )
                 Text(
                     text = "${goals.size} active targets",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Neutral500
+                    color = NexTheme.colors.textSecondary
                 )
             }
             TextButton(
                 onClick = onViewAll,
-                colors = ButtonDefaults.textButtonColors(contentColor = Primary400)
+                colors = ButtonDefaults.textButtonColors(contentColor = NexTheme.colors.primary)
             ) {
                 Text("View all", fontWeight = FontWeight.Bold)
             }
@@ -103,7 +104,7 @@ fun GoalTrackingSection(goals: List<Goal>, onViewAll: () -> Unit, onGoalClick: (
                         .height(4.dp)
                         .width(if (selected) 20.dp else 4.dp)
                         .clip(CircleShape)
-                        .background(if (selected) Primary500 else Neutral700)
+                        .background(if (selected) NexTheme.colors.primary else NexTheme.colors.divider)
                 )
             }
         }
@@ -125,16 +126,9 @@ fun GoalCarouselCard(goal: Goal, onClick: () -> Unit, modifier: Modifier = Modif
             .fillMaxWidth()
             .height(200.dp), // Increased height for better hierarchy
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = Neutral850,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+        color = NexTheme.colors.card,
+        border = BorderStroke(1.dp, NexTheme.colors.borderSubtle)
     ) {
-        Box(
-            modifier = Modifier.background(
-                Brush.verticalGradient(
-                    listOf(goalColor.copy(alpha = 0.08f), Color.Transparent)
-                )
-            )
-        ) {
             Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -165,14 +159,14 @@ fun GoalCarouselCard(goal: Goal, onClick: () -> Unit, modifier: Modifier = Modif
                             text = goal.title,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Neutral100,
+                            color = NexTheme.colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Target ${goal.targetAmount.formatToBDT()}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Neutral500
+                            color = NexTheme.colors.textSecondary
                         )
                     }
 
@@ -193,7 +187,7 @@ fun GoalCarouselCard(goal: Goal, onClick: () -> Unit, modifier: Modifier = Modif
                             text = "${(goal.progress * 100).toInt()}%",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Neutral100
+                            color = NexTheme.colors.textPrimary
                         )
                     }
                 }
@@ -218,7 +212,7 @@ fun GoalCarouselCard(goal: Goal, onClick: () -> Unit, modifier: Modifier = Modif
                         Text(
                             text = "Remaining",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Neutral500
+                            color = NexTheme.colors.textMuted
                         )
                         Text(
                             text = (goal.targetAmount * (1f - goal.progress)).formatToBDT(),
@@ -229,6 +223,5 @@ fun GoalCarouselCard(goal: Goal, onClick: () -> Unit, modifier: Modifier = Modif
                     }
                 }
             }
-        }
     }
 }

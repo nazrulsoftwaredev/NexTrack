@@ -71,7 +71,7 @@ class DashboardViewModel @Inject constructor(
         val recentTimeline = array[7] as List<TimelineEntry>
 
         DashboardUiState(
-            totalBalance = wallets.sumOf { it.balance },
+            totalBalance = wallets.filter { it.type == "Physical" || it.type == "Mobile Banking" }.sumOf { it.balance },
             pendingReceivables = pendingReceivables,
             pendingPayables = pendingPayables,
             monthlyIncome = monthlySummary.income,

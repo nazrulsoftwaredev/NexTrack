@@ -34,7 +34,8 @@ fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
     "date" to date, "startTime" to startTime, "endTime" to endTime,
     "income" to income, "advancePaid" to advancePaid, "expense" to expense,
     "workerCost" to workerCost, "equipmentCost" to equipmentCost,
-    "transportCost" to transportCost, "status" to status, "priority" to priority,
+    "transportCost" to transportCost, "paidAmount" to paidAmount,
+    "status" to status, "priority" to priority,
     "progress" to progress, "notes" to notes
 )
 
@@ -86,7 +87,7 @@ fun ItemEntity.toMap(): Map<String, Any?> = mapOf(
 // --- Document to Entity ---
 
 fun DocumentSnapshot.toWalletEntity() = WalletEntity(
-    id = getLong("id") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     name = getString("name") ?: "",
     type = getString("type") ?: "",
     accountNumber = getString("accountNumber"),
@@ -97,7 +98,7 @@ fun DocumentSnapshot.toWalletEntity() = WalletEntity(
 )
 
 fun DocumentSnapshot.toNetworkEntity() = NetworkEntity(
-    id = getLong("id") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     name = getString("name") ?: "",
     nickname = getString("nickname"),
     phone = getString("phone") ?: "",
@@ -135,13 +136,13 @@ fun DocumentSnapshot.toNetworkEntity() = NetworkEntity(
 )
 
 fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
-    id = getLong("id") ?: 0L,
-    networkEntityId = getLong("networkEntityId") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
+    networkEntityId = getLong("networkEntityId") ?: get("networkEntityId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     title = getString("title") ?: "",
     description = getString("description") ?: "",
     category = getString("category") ?: "",
     location = getString("location") ?: "",
-    date = getLong("date") ?: 0L,
+    date = getLong("date") ?: get("date")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     startTime = getLong("startTime"),
     endTime = getLong("endTime"),
     income = getDouble("income") ?: 0.0,
@@ -150,6 +151,7 @@ fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
     workerCost = getDouble("workerCost") ?: 0.0,
     equipmentCost = getDouble("equipmentCost") ?: 0.0,
     transportCost = getDouble("transportCost") ?: 0.0,
+    paidAmount = getDouble("paidAmount") ?: 0.0,
     status = getString("status") ?: "",
     priority = getString("priority") ?: "Medium",
     progress = getLong("progress")?.toInt() ?: 0,
@@ -157,23 +159,23 @@ fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
 )
 
 fun DocumentSnapshot.toWorkLogStepEntity() = WorkLogStepEntity(
-    id = getLong("id") ?: 0L,
-    workLogId = getLong("workLogId") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
+    workLogId = getLong("workLogId") ?: get("workLogId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     title = getString("title") ?: "",
     description = getString("description") ?: "",
-    stepOrder = getLong("stepOrder")?.toInt() ?: 0,
+    stepOrder = (getLong("stepOrder") ?: get("stepOrder")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L).toInt(),
     isCompleted = getBoolean("isCompleted") ?: false,
-    completedAt = getLong("completedAt")
+    completedAt = getLong("completedAt") ?: get("completedAt")?.toString()?.toDoubleOrNull()?.toLong()
 )
 
 fun DocumentSnapshot.toTransactionEntity() = TransactionEntity(
-    id = getLong("id") ?: 0L,
-    walletId = getLong("walletId") ?: 0L,
-    networkEntityId = getLong("networkEntityId"),
-    workLogId = getLong("workLogId"),
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
+    walletId = getLong("walletId") ?: get("walletId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
+    networkEntityId = getLong("networkEntityId") ?: get("networkEntityId")?.toString()?.toDoubleOrNull()?.toLong(),
+    workLogId = getLong("workLogId") ?: get("workLogId")?.toString()?.toDoubleOrNull()?.toLong(),
     amount = getDouble("amount") ?: 0.0,
     fee = getDouble("fee") ?: 0.0,
-    date = getLong("date") ?: 0L,
+    date = getLong("date") ?: get("date")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     category = getString("category") ?: "",
     note = getString("note") ?: "",
     type = getString("type") ?: "",
@@ -183,8 +185,8 @@ fun DocumentSnapshot.toTransactionEntity() = TransactionEntity(
 )
 
 fun DocumentSnapshot.toDueEntity() = DueEntity(
-    id = getLong("id") ?: 0L,
-    networkEntityId = getLong("networkEntityId") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
+    networkEntityId = getLong("networkEntityId") ?: get("networkEntityId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     type = getString("type") ?: "",
     totalAmount = getDouble("totalAmount") ?: 0.0,
     dueDate = getLong("dueDate") ?: 0L,
@@ -193,8 +195,8 @@ fun DocumentSnapshot.toDueEntity() = DueEntity(
 )
 
 fun DocumentSnapshot.toDueItemEntity() = DueItemEntity(
-    id = getLong("id") ?: 0L,
-    dueId = getLong("dueId") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
+    dueId = getLong("dueId") ?: get("dueId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     name = getString("name") ?: "",
     quantity = getDouble("quantity") ?: 1.0,
     unitPrice = getDouble("unitPrice") ?: 0.0,
@@ -203,26 +205,26 @@ fun DocumentSnapshot.toDueItemEntity() = DueItemEntity(
 )
 
 fun DocumentSnapshot.toDuePaymentEntity() = DuePaymentEntity(
-    id = getLong("id") ?: 0L,
-    dueId = getLong("dueId") ?: 0L,
-    walletId = getLong("walletId") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
+    dueId = getLong("dueId") ?: get("dueId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
+    walletId = getLong("walletId") ?: get("walletId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     amount = getDouble("amount") ?: 0.0,
     paidAt = getLong("paidAt") ?: 0L,
     note = getString("note")
 )
 
 fun DocumentSnapshot.toTimelineEntity() = TimelineEntity(
-    id = getLong("id") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     title = getString("title") ?: "",
     content = getString("content") ?: "",
     type = getString("type") ?: "",
-    timestamp = getLong("timestamp") ?: 0L,
+    timestamp = getLong("timestamp") ?: get("timestamp")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     linkedId = getLong("linkedId"),
     networkEntityId = getLong("networkEntityId")
 )
 
 fun DocumentSnapshot.toGoalEntity() = GoalEntity(
-    id = getLong("id") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     title = getString("title") ?: "",
     targetAmount = getDouble("targetAmount") ?: 0.0,
     currentAmount = getDouble("currentAmount") ?: 0.0,
@@ -233,7 +235,7 @@ fun DocumentSnapshot.toGoalEntity() = GoalEntity(
 )
 
 fun DocumentSnapshot.toItemEntity() = ItemEntity(
-    id = getLong("id") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     name = getString("name") ?: "",
     price = getDouble("price") ?: 0.0,
     category = getString("category") ?: "",
@@ -248,11 +250,11 @@ fun NotificationEntity.toMap(): Map<String, Any?> = mapOf(
 )
 
 fun DocumentSnapshot.toNotificationEntity() = NotificationEntity(
-    id = getLong("id") ?: 0L,
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     title = getString("title") ?: "",
     content = getString("content") ?: "",
     type = getString("type") ?: "",
-    timestamp = getLong("timestamp") ?: 0L,
+    timestamp = getLong("timestamp") ?: get("timestamp")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     isRead = getBoolean("isRead") ?: false
 )
 
@@ -266,4 +268,31 @@ fun DocumentSnapshot.toAnalyticsEntity() = AnalyticsEntity(
     key = getString("key") ?: id,
     value = getString("value") ?: "",
     lastUpdated = getLong("lastUpdated") ?: 0L
+)
+
+// --- Workflow Templates ---
+
+fun WorkflowTemplateEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "name" to name, "category" to category
+)
+
+fun DocumentSnapshot.toWorkflowTemplateEntity() = WorkflowTemplateEntity(
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
+    name = getString("name") ?: "",
+    category = getString("category") ?: ""
+)
+
+// --- Workflow Steps ---
+
+fun WorkflowStepEntity.toMap(): Map<String, Any?> = mapOf(
+    "id" to id, "templateId" to templateId, "title" to title,
+    "description" to description, "stepOrder" to stepOrder
+)
+
+fun DocumentSnapshot.toWorkflowStepEntity() = WorkflowStepEntity(
+    id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
+    templateId = getLong("templateId") ?: get("templateId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
+    title = getString("title") ?: "",
+    description = getString("description") ?: "",
+    stepOrder = (getLong("stepOrder") ?: get("stepOrder")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L).toInt()
 )

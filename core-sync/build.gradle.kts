@@ -25,6 +25,7 @@ android {
 dependencies {
     implementation(project(":core-domain"))
     implementation(project(":core-database"))
+    implementation(project(":core-common"))
 
     // Firebase
     implementation(platform(libs.firebase.bom))

@@ -10,8 +10,11 @@ import com.nazrul.nextrack.core.domain.model.Goal
 import com.nazrul.nextrack.core.domain.repository.GoalRepository
 import com.nazrul.nextrack.core.domain.service.AutomationService
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
+import androidx.room.withTransaction
+import com.nazrul.nextrack.core.database.AppDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import android.util.Log
 import javax.inject.Inject
 import javax.inject.Provider
 
@@ -19,6 +22,7 @@ class GoalRepositoryImpl @Inject constructor(
     private val goalDao: GoalDao,
     private val transactionDao: TransactionDao,
     private val walletDao: WalletDao,
+    private val database: AppDatabase,
     private val automationService: Provider<AutomationService>,
     private val syncTrigger: SyncTrigger
 ) : GoalRepository {
@@ -50,40 +54,48 @@ class GoalRepositoryImpl @Inject constructor(
     }
 
     override suspend fun addGoalContribution(goalId: Long, amount: Double, walletId: Long) {
-        // 1. Update Goal Progress
         val currentGoal = goalDao.getGoalById(goalId) ?: return
         val newAmount = currentGoal.currentAmount + amount
         val isNowCompleted = newAmount >= currentGoal.targetAmount
-        
         val updatedGoal = currentGoal.copy(currentAmount = newAmount, isCompleted = isNowCompleted)
-        goalDao.updateGoal(updatedGoal)
-        syncTrigger.onDataChanged("goals", goalId.toString(), updatedGoal.toExternalModel().toSyncMap())
 
-        // 2. Create a transaction for history
-        val transaction = TransactionEntity(
-            walletId = walletId,
-            amount = amount,
-            date = System.currentTimeMillis(),
-            category = "Goal: ${currentGoal.title}",
-            type = "EXPENSE",
-            note = "Contribution to goal"
-        )
-        transactionDao.insertTransaction(transaction)
+        // Atomic DB transaction: update goal + insert transaction + update wallet
+        database.withTransaction {
+            goalDao.updateGoal(updatedGoal)
 
-        // 3. Update Wallet Balance
-        val wallet = walletDao.getWalletById(walletId)
-        wallet?.let {
-            val updated = it.copy(balance = it.balance - amount)
-            walletDao.updateWallet(updated)
-            syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
-                "id" to it.id, "name" to it.name, "type" to it.type,
-                "accountNumber" to it.accountNumber, "balance" to updated.balance, "isDefault" to it.isDefault
-            ))
+            val transaction = TransactionEntity(
+                walletId = walletId,
+                amount = amount,
+                date = System.currentTimeMillis(),
+                category = "Goal: ${currentGoal.title}",
+                type = "Expense",
+                note = "Contribution to goal"
+            )
+            transactionDao.insertTransaction(transaction)
+
+            val wallet = walletDao.getWalletById(walletId)
+            wallet?.let {
+                walletDao.updateWallet(it.copy(balance = it.balance - amount))
+            }
         }
 
-        // 4. Trigger Automation Event
-        val progress = if (currentGoal.targetAmount > 0) 
-            (newAmount / currentGoal.targetAmount).toFloat().coerceIn(0f, 1f) 
+        // Sync triggers outside transaction (fire-and-forget, network calls)
+        try {
+            syncTrigger.onDataChanged("goals", goalId.toString(), updatedGoal.toExternalModel().toSyncMap())
+            val wallet = walletDao.getWalletById(walletId)
+            wallet?.let {
+                syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
+                    "id" to it.id, "name" to it.name, "type" to it.type,
+                    "accountNumber" to it.accountNumber, "balance" to it.balance, "isDefault" to it.isDefault
+                ))
+            }
+        } catch (e: Exception) {
+            Log.w("GoalRepository", "Sync failed after goal contribution", e)
+        }
+
+        // Trigger automation event
+        val progress = if (currentGoal.targetAmount > 0)
+            (newAmount / currentGoal.targetAmount).toFloat().coerceIn(0f, 1f)
             else 0f
         automationService.get().onGoalProgressUpdated(currentGoal.title, progress)
     }

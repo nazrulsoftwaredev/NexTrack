@@ -3,45 +3,31 @@ package com.nazrul.nextrack.core.notification
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.nazrul.nextrack.core.notification.model.NotificationPriority
+import com.nazrul.nextrack.core.notification.model.SmartNotification
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Smart notification system with multiple channels and intelligent delivery.
- *
- * Channels:
- * - TRANSACTIONS: Real-time transaction alerts (high priority)
- * - DAILY_SUMMARY: Daily financial digest (default priority)
- * - ALERTS: Spending alerts, overdue dues (high priority)
- * - REMINDERS: Gentle reminders (low priority)
- *
- * Smart decisions:
- * - Suppress duplicate notifications within 30s
- * - Group multiple transactions into a single summary
- * - Only alert on large transactions (>5000 BDT)
- * - Spending alerts when daily expense exceeds average
+ * UI-only notification renderer. Receives SmartNotification and renders it as Android notification.
+ * All business logic, dedup, and policy are handled by NotificationEngine/Policy/Dispatcher.
  */
 @Singleton
 class NotificationHelper @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    private val recentNotifications = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     companion object {
-        const val CHANNEL_TRANSACTIONS = "nextrack_transactions"
-        const val CHANNEL_DAILY_SUMMARY = "nextrack_daily_summary"
-        const val CHANNEL_ALERTS = "nextrack_alerts"
-        const val CHANNEL_REMINDERS = "nextrack_reminders"
-
-        private const val DEDUP_WINDOW_MS = 30_000L
-        private const val LARGE_TRANSACTION_THRESHOLD = 5000.0
+        const val EXTRA_DESTINATION = "navigate_to"
     }
 
     init {
@@ -50,125 +36,129 @@ class NotificationHelper @Inject constructor(
 
     private fun createChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         val channels = listOf(
-            NotificationChannel(CHANNEL_TRANSACTIONS, "Transactions", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Real-time transaction alerts from SMS"
+            NotificationChannel("nextrack_transactions", "Transactions", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Real-time transaction alerts"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 200, 100, 200)
             },
-            NotificationChannel(CHANNEL_DAILY_SUMMARY, "Daily Summary", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel("nextrack_daily_summary", "Daily Summary", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Daily financial digest"
             },
-            NotificationChannel(CHANNEL_ALERTS, "Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel("nextrack_alerts", "Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Spending alerts and overdue warnings"
+                enableVibration(true)
             },
-            NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Gentle reminders"
+            NotificationChannel("nextrack_reminders", "Reminders", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Gentle reminders for dues, goals, and work"
             }
         )
         manager.createNotificationChannels(channels)
     }
 
-    // ─── Transaction Notifications ──────────────────────────────────────────────
+    fun show(notification: SmartNotification) {
+        if (!hasPermission()) return
 
+        val builder = NotificationCompat.Builder(context, notification.type.channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(notification.title)
+            .setContentText(notification.body)
+            .setPriority(notification.priority.androidPriority)
+            .setAutoCancel(true)
+            .setContentIntent(createOpenIntent(notification.destination))
+            .setGroup(notification.groupKey ?: notification.type.groupKey)
+
+        // InboxStyle for multi-line notifications
+        if (!notification.inboxLines.isNullOrEmpty()) {
+            val style = NotificationCompat.InboxStyle()
+            notification.inboxLines.forEach { style.addLine(it) }
+            style.setSummaryText(notification.body)
+            builder.setStyle(style)
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(notification.body))
+        }
+
+        // Rich actions
+        notification.actions?.take(2)?.forEach { action ->
+            val intent = createOpenIntent(action.destination)
+            builder.addAction(0, action.label, intent)
+        }
+
+        manager.notify(notification.id.hashCode(), builder.build())
+    }
+
+    // Legacy methods for backward compatibility with SmsImportWorker/AutomationManager
     fun notifyTransaction(amount: Double, type: String, walletName: String) {
-        // Smart decision: only notify for significant transactions
-        if (amount < LARGE_TRANSACTION_THRESHOLD && type == "Expense") return
-
-        val key = "txn_${type}_${amount.toInt()}"
-        if (isDuplicate(key)) return
-
-        val emoji = if (type == "Income") "💰" else "💸"
-        val title = "$emoji ${type}: ৳${formatAmount(amount)}"
-        val content = "Detected in $walletName"
-
-        show(CHANNEL_TRANSACTIONS, title, content, NotificationCompat.PRIORITY_HIGH)
+        show(SmartNotification(
+            id = "txn_${System.currentTimeMillis()}",
+            type = com.nazrul.nextrack.core.notification.model.NotificationType.TRANSACTION,
+            priority = if (amount >= 5000) NotificationPriority.HIGH else NotificationPriority.MEDIUM,
+            title = "$type — ৳${"%,.0f".format(amount)}",
+            body = "$walletName • Detected from SMS",
+            destination = "wallets",
+            dedupeKey = "txn_${type}_${amount.toInt()}"
+        ))
     }
 
     fun notifyBatchImport(count: Int, totalAmount: Double, type: String) {
         if (count == 0) return
-        val title = "📊 $count new transactions imported"
-        val content = "Total: ৳${formatAmount(totalAmount)} ($type)"
-        show(CHANNEL_TRANSACTIONS, title, content, NotificationCompat.PRIORITY_DEFAULT)
+        show(SmartNotification(
+            id = "batch_${System.currentTimeMillis()}",
+            type = com.nazrul.nextrack.core.notification.model.NotificationType.BATCH_IMPORT,
+            priority = NotificationPriority.MEDIUM,
+            title = "$count transactions imported",
+            body = "Total ৳${"%,.0f".format(totalAmount)} • $type",
+            destination = "wallets",
+            dedupeKey = "batch_import"
+        ))
     }
-
-    // ─── Daily Summary ──────────────────────────────────────────────────────────
-
-    fun notifyDailySummary(income: Double, expense: Double, savings: Double) {
-        val title = "📈 Daily Financial Summary"
-        val content = "Income: ৳${formatAmount(income)} | Expense: ৳${formatAmount(expense)} | Saved: ৳${formatAmount(savings)}"
-        show(CHANNEL_DAILY_SUMMARY, title, content, NotificationCompat.PRIORITY_DEFAULT)
-    }
-
-    // ─── Spending Alerts ────────────────────────────────────────────────────────
-
-    fun notifySpendingAlert(todayExpense: Double, avgDailyExpense: Double) {
-        val key = "spending_alert_${System.currentTimeMillis() / 86400000}" // Once per day
-        if (isDuplicate(key)) return
-
-        val percentage = ((todayExpense / avgDailyExpense) * 100).toInt()
-        val title = "⚠️ High Spending Alert"
-        val content = "Today's expense ৳${formatAmount(todayExpense)} is ${percentage}% of your daily average"
-        show(CHANNEL_ALERTS, title, content, NotificationCompat.PRIORITY_HIGH)
-    }
-
-    fun notifyOverdueDues(count: Int, totalAmount: Double) {
-        if (count == 0) return
-        val key = "overdue_${System.currentTimeMillis() / 86400000}"
-        if (isDuplicate(key)) return
-
-        val title = "🚨 $count Overdue Dues"
-        val content = "Total pending: ৳${formatAmount(totalAmount)}. Take action now."
-        show(CHANNEL_ALERTS, title, content, NotificationCompat.PRIORITY_HIGH)
-    }
-
-    fun notifyDueApproaching(personName: String, amount: Double, daysLeft: Int) {
-        val title = "📅 Due in $daysLeft day${if (daysLeft > 1) "s" else ""}"
-        val content = "$personName owes ৳${formatAmount(amount)}"
-        show(CHANNEL_REMINDERS, title, content, NotificationCompat.PRIORITY_LOW)
-    }
-
-    // ─── Low Balance Warning ────────────────────────────────────────────────────
 
     fun notifyLowBalance(walletName: String, balance: Double) {
-        val key = "low_balance_${walletName}_${System.currentTimeMillis() / 86400000}"
-        if (isDuplicate(key)) return
-
-        val title = "💳 Low Balance: $walletName"
-        val content = "Only ৳${formatAmount(balance)} remaining"
-        show(CHANNEL_ALERTS, title, content, NotificationCompat.PRIORITY_DEFAULT)
+        show(SmartNotification(
+            id = "low_bal_${walletName.hashCode()}",
+            type = com.nazrul.nextrack.core.notification.model.NotificationType.LOW_BALANCE,
+            priority = NotificationPriority.MEDIUM,
+            title = "Low Balance — $walletName",
+            body = "৳${"%,.0f".format(balance)} remaining",
+            destination = "wallets",
+            dedupeKey = "low_balance_$walletName"
+        ))
     }
 
-    // ─── Legacy compat ──────────────────────────────────────────────────────────
+    fun notifyWorkCompleted(projectTitle: String, hoursWorked: Double) {
+        val content = if (hoursWorked > 0) "${if (hoursWorked == hoursWorked.toLong().toDouble()) "${hoursWorked.toLong()}h" else "${"%.1f".format(hoursWorked)}h"} recorded" else "Activity recorded"
+        show(SmartNotification(
+            id = "work_${System.currentTimeMillis()}",
+            type = com.nazrul.nextrack.core.notification.model.NotificationType.WORK_LOGGED,
+            priority = NotificationPriority.LOW,
+            title = "Work Logged — $projectTitle",
+            body = content,
+            destination = "work",
+            dedupeKey = "work_logged_$projectTitle"
+        ))
+    }
 
     fun showNotification(title: String, content: String) {
-        show(CHANNEL_REMINDERS, title, content, NotificationCompat.PRIORITY_DEFAULT)
+        show(SmartNotification(
+            id = "generic_${System.currentTimeMillis()}",
+            type = com.nazrul.nextrack.core.notification.model.NotificationType.WORK_REMINDER,
+            priority = NotificationPriority.LOW,
+            title = title,
+            body = content,
+            destination = "dashboard",
+            dedupeKey = "generic_${title.hashCode()}"
+        ))
     }
 
-    // ─── Internal ───────────────────────────────────────────────────────────────
-
-    private fun show(channel: String, title: String, content: String, priority: Int) {
-        if (!hasPermission()) return
-
-        val notification = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(title)
-            .setContentText(content)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(content))
-            .setPriority(priority)
-            .setAutoCancel(true)
-            .build()
-
-        manager.notify(System.currentTimeMillis().toInt(), notification)
-    }
-
-    private fun isDuplicate(key: String): Boolean {
-        val now = System.currentTimeMillis()
-        val lastTime = recentNotifications[key]
-        if (lastTime != null && (now - lastTime) < DEDUP_WINDOW_MS) return true
-        recentNotifications[key] = now
-        // Cleanup old entries
-        recentNotifications.keys.removeAll { k -> (now - (recentNotifications[k] ?: 0L)) > 60_000L }
-        return false
+    private fun createOpenIntent(destination: String): PendingIntent {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?: Intent().apply { setClassName(context, "com.nazrul.nextrack.MainActivity") }
+        launchIntent.putExtra(EXTRA_DESTINATION, destination)
+        launchIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        return PendingIntent.getActivity(
+            context, destination.hashCode(), launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private fun hasPermission(): Boolean {
@@ -177,6 +167,4 @@ class NotificationHelper @Inject constructor(
         }
         return true
     }
-
-    private fun formatAmount(amount: Double): String = String.format("%,.0f", amount)
 }

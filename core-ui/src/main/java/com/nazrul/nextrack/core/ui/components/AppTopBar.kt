@@ -14,8 +14,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.nazrul.nextrack.core.ui.theme.Neutral100
-import com.nazrul.nextrack.core.ui.theme.Neutral500
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 
 @Composable
 fun AppTopBar(
@@ -24,12 +23,16 @@ fun AppTopBar(
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit) = {},
     onProfileClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
     userInitials: String = "U",
     userPhotoUrl: String? = null,
     containerColor: Color = Color.Transparent,
-    contentColor: Color = Neutral100,
-    modifier: Modifier = Modifier
+    contentColor: Color = NexTheme.colors.textPrimary,
+    forceShowProfile: Boolean = false
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+
     Surface(
         color = containerColor,
         contentColor = contentColor,
@@ -38,42 +41,40 @@ fun AppTopBar(
         Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(top = 8.dp)
-                .padding(horizontal = 24.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(top = spacing.sm)
+                .padding(horizontal = spacing.screenHorizontal, vertical = spacing.xs)
+                .height(spacing.appBarHeight),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (navigationIcon != null) {
-                    navigationIcon()
-                    Spacer(Modifier.width(12.dp))
-                }
-
-                Column {
-                    if (subtitle != null) {
+            // Main content area
+            Box(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (navigationIcon != null) {
+                        navigationIcon()
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Column {
+                        if (subtitle != null) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textMuted
+                            )
+                        }
                         Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (contentColor == Neutral100) Neutral500 else contentColor.copy(alpha = 0.7f)
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor
                         )
                     }
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = contentColor
-                    )
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                actions()
-                if (navigationIcon == null) {
-                    ProfileAvatar(initials = userInitials, photoUrl = userPhotoUrl, onClick = onProfileClick)
-                }
+            // Action buttons
+            actions()
+            if ((navigationIcon == null || forceShowProfile)) {
+                ProfileAvatar(initials = userInitials, photoUrl = userPhotoUrl, onClick = onProfileClick)
             }
         }
     }
@@ -81,17 +82,19 @@ fun AppTopBar(
 
 @Composable
 fun ProfileAvatar(initials: String = "U", photoUrl: String? = null, onClick: () -> Unit) {
+    val colors = NexTheme.colors
+
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = Color.White.copy(alpha = 0.06f),
-        modifier = Modifier.size(40.dp)
+        color = colors.surface,
+        modifier = Modifier.size(36.dp)
     ) {
         if (!photoUrl.isNullOrBlank()) {
             AsyncImage(
                 model = photoUrl,
                 contentDescription = "Profile",
-                modifier = Modifier.size(40.dp).clip(CircleShape),
+                modifier = Modifier.size(36.dp).clip(CircleShape),
                 contentScale = ContentScale.Crop
             )
         } else {
@@ -100,7 +103,7 @@ fun ProfileAvatar(initials: String = "U", photoUrl: String? = null, onClick: () 
                     initials,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = Neutral500
+                    color = colors.textMuted
                 )
             }
         }

@@ -24,6 +24,8 @@ data class AnalyticsUiState(
     val categoryDistribution: List<CategoryAnalytics> = emptyList(),
     val topClients: List<ClientInsight> = emptyList(),
     val wallets: List<Wallet> = emptyList(),
+    val totalReceivable: Double = 0.0,
+    val totalPayable: Double = 0.0,
     val isBalanceVisible: Boolean = true,
     val showExpenseTrend: Boolean = false,
     val selectedTrendIndex: Int = -1
@@ -37,11 +39,19 @@ private data class AnalyticsData(
     val clients: List<ClientInsight>
 )
 
+private data class NetworkFinancials(
+    val data: AnalyticsData,
+    val wallets: List<Wallet>,
+    val receivable: Double,
+    val payable: Double
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
     private val analyticsEngine: AnalyticsEngine,
-    private val walletRepository: WalletRepository
+    private val walletRepository: WalletRepository,
+    private val networkRepository: com.nazrul.nextrack.core.domain.repository.NetworkRepository
 ) : ViewModel() {
 
     private val _selectedRange = MutableStateFlow(TimeRange.MONTH)
@@ -63,6 +73,10 @@ class AnalyticsViewModel @Inject constructor(
                 AnalyticsData(stats, trend, trendData, categories, clients)
             }.combine(walletRepository.getAllWallets()) { data, wallets ->
                 data to wallets
+            }.combine(networkRepository.getTotalReceivable()) { (data, wallets), receivable ->
+                Triple(data, wallets, receivable)
+            }.combine(networkRepository.getTotalPayable()) { (data, wallets, receivable), payable ->
+                NetworkFinancials(data, wallets, receivable, payable)
             }
         },
         _selectedRange,
@@ -71,13 +85,15 @@ class AnalyticsViewModel @Inject constructor(
         _selectedTrendIndex,
         _selectedYear
     ) { args ->
-        val dataWithWallets = args[0] as Pair<*, *>
+        val financials = args[0] as NetworkFinancials
         val range = args[1] as TimeRange
         val isVisible = args[2] as Boolean
         val showExpense = args[3] as Boolean
         val trendIdx = args[4] as Int
         val year = args[5] as Int
-        val (data, wallets) = dataWithWallets as Pair<AnalyticsData, List<Wallet>>
+        val data = financials.data
+        val wallets = financials.wallets
+        
         AnalyticsUiState(
             selectedRange = range,
             selectedYear = year,
@@ -87,6 +103,8 @@ class AnalyticsViewModel @Inject constructor(
             categoryDistribution = data.categories,
             topClients = data.clients,
             wallets = wallets,
+            totalReceivable = financials.receivable,
+            totalPayable = financials.payable,
             isBalanceVisible = isVisible,
             showExpenseTrend = showExpense,
             selectedTrendIndex = trendIdx,

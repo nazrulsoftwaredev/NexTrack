@@ -12,4 +12,5 @@ sealed class NexException(message: String, cause: Throwable? = null) : Exception
     class InsufficientFundsException(val available: Double, val required: Double) : 
         NexException("Insufficient funds: required $required but only $available available")
     class NotFoundException(message: String) : NexException(message)
+    class ReAuthRequiredException : NexException("Re-authentication required")
 }

@@ -22,12 +22,13 @@ fun DateFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = NexTheme.colors
     Surface(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = Neutral850,
-        border = BorderStroke(1.dp, if (date != null) Primary400.copy(alpha = 0.5f) else Neutral800)
+        color = colors.surface,
+        border = BorderStroke(1.dp, if (date != null) colors.primary.copy(alpha = 0.5f) else colors.border)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -35,18 +36,18 @@ fun DateFilterChip(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                Icons.Default.CalendarToday, 
-                null, 
-                tint = if (date != null) Primary400 else Neutral500,
+                Icons.Default.CalendarToday,
+                null,
+                tint = if (date != null) colors.primary else colors.textMuted,
                 modifier = Modifier.size(16.dp)
             )
             Column {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                 Text(
                     date?.let { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(it)) } ?: "Select",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = if (date != null) Neutral100 else Neutral600
+                    color = if (date != null) colors.textPrimary else colors.textMuted
                 )
             }
         }
@@ -62,9 +63,7 @@ fun DateRangePickerRow(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DateFilterChip(

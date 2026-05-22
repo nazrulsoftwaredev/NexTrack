@@ -24,6 +24,9 @@ class TimelineViewModel @Inject constructor(
     private val _selectedFilter = MutableStateFlow(TimelineFilter.ALL)
     val selectedFilter: StateFlow<TimelineFilter> = _selectedFilter.asStateFlow()
 
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
     private val _startDate = MutableStateFlow<Long?>(null)
     val startDate: StateFlow<Long?> = _startDate.asStateFlow()
 
@@ -33,13 +36,14 @@ class TimelineViewModel @Inject constructor(
     val daysWithData: StateFlow<Set<Int>> = timelineRepository.getDaysWithData()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
-    private data class FilterParams(val type: String?, val startTime: Long?, val endTime: Long?)
+    private data class FilterParams(val type: String?, val startTime: Long?, val endTime: Long?, val search: String?)
 
     private val filterParams: Flow<FilterParams> = combine(
         _selectedFilter,
+        _searchQuery,
         _startDate,
         _endDate
-    ) { filter, start, end ->
+    ) { filter, search, start, end ->
         val type = when (filter) {
             TimelineFilter.ALL -> null
             TimelineFilter.TRANSACTIONS -> "TRANSACTION"
@@ -59,19 +63,29 @@ class TimelineViewModel @Inject constructor(
             }.timeInMillis
         }
         
-        FilterParams(type, start, finalEnd)
+        FilterParams(type, start, finalEnd, search.takeIf { it.isNotBlank() })
     }
 
     @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
     val pagedEntries: Flow<PagingData<TimelineEntry>> = filterParams
         .debounce(300)
         .flatMapLatest { params ->
-            timelineRepository.getTimelineEntriesPaged(params.type, params.startTime, params.endTime)
+            timelineRepository.getTimelineEntriesPaged(params.type, params.startTime, params.endTime, params.search)
         }
         .cachedIn(viewModelScope)
 
+    fun applyFilter(filter: TimelineFilter, start: Long?, end: Long?) {
+        _selectedFilter.value = filter
+        _startDate.value = start
+        _endDate.value = end
+    }
+
     fun setFilter(filter: TimelineFilter) {
         _selectedFilter.value = filter
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
     }
 
     fun setStartDate(dateMillis: Long?) {

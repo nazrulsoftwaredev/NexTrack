@@ -16,6 +16,9 @@ object FirestoreConstants {
     const val ITEMS = "items"
     const val NOTIFICATIONS = "notifications"
     const val ANALYTICS = "analytics"
+    const val WORKFLOW_TEMPLATES = "workflow_templates"
+    const val WORKFLOW_STEPS = "workflow_steps"
+    const val WORK_LOG_STEPS = "work_log_steps"
 
     // Metadata
     const val METADATA = "metadata"

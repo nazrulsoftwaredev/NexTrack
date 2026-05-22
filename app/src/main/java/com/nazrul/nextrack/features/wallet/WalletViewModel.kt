@@ -13,7 +13,6 @@ import com.nazrul.nextrack.core.domain.repository.WalletRepository
 import com.nazrul.nextrack.features.wallet.data.WalletFilter
 import com.nazrul.nextrack.features.wallet.data.WalletUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -51,7 +50,7 @@ class WalletViewModel @Inject constructor(
             ) { wallets, transactions ->
                 _uiState.update { it.copy(
                     wallets = wallets,
-                    totalBalance = wallets.sumOf { w -> w.balance },
+                    totalBalance = wallets.filter { it.type == "Physical" || it.type == "Mobile Banking" }.sumOf { w -> w.balance },
                     recentTransactions = transactions,
                     isLoading = false
                 ) }
@@ -59,31 +58,38 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val transactions = _filter
-        .flatMapLatest { filter ->
-        Pager(
-            config = PagingConfig(pageSize = 30, prefetchDistance = 15, initialLoadSize = 60),
-            pagingSourceFactory = {
-                transactionRepository.getTransactionsFilteredPaged(
-                    query = filter.query.takeIf { it.isNotBlank() },
-                    categories = filter.categories.toList().takeIf { it.isNotEmpty() },
-                    types = filter.transactionTypes.toList().takeIf { it.isNotEmpty() },
-                    walletIds = filter.walletIds.toList().takeIf { it.isNotEmpty() },
-                    startDate = filter.startDate,
-                    endDate = filter.endDate,
-                    minAmount = filter.minAmount,
-                    maxAmount = filter.maxAmount
-                )
+    private var currentPagingSource: androidx.paging.PagingSource<Int, com.nazrul.nextrack.core.domain.model.Transaction>? = null
+
+    val transactions = Pager(
+        config = PagingConfig(pageSize = 30, prefetchDistance = 15, initialLoadSize = 60),
+        pagingSourceFactory = {
+            val filter = _filter.value
+            val isTransferFilter = filter.transactionTypes.any { it.equals("Transfer", ignoreCase = true) }
+            transactionRepository.getTransactionsFilteredPaged(
+                query = filter.query.takeIf { it.isNotBlank() },
+                categories = if (isTransferFilter) listOf("Transfer In", "Transfer Out")
+                    else filter.categories.toList().takeIf { it.isNotEmpty() },
+                types = if (isTransferFilter) null
+                    else filter.transactionTypes.toList().takeIf { it.isNotEmpty() },
+                walletIds = filter.walletIds.toList().takeIf { it.isNotEmpty() },
+                startDate = filter.startDate,
+                endDate = filter.endDate,
+                minAmount = filter.minAmount,
+                maxAmount = filter.maxAmount
+            ).also { currentPagingSource = it }
+        }
+    ).flow.cachedIn(viewModelScope)
+
+    init {
+        viewModelScope.launch {
+            _filter.drop(1).collect {
+                currentPagingSource?.invalidate()
             }
-        ).flow
-    }.cachedIn(viewModelScope)
+        }
+    }
 
     fun updateSearchQuery(query: String) {
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(300) // debounce search input
-            _filter.update { it.copy(query = query) }
-        }
+        _filter.update { it.copy(query = query) }
     }
 
     fun setTypeFilter(types: Set<String>) {
@@ -116,7 +122,8 @@ class WalletViewModel @Inject constructor(
                     type = type,
                     accountNumber = accountNumber,
                     balance = initialBalance,
-                    initialBalance = initialBalance
+                    initialBalance = initialBalance,
+                    isRemovable = type != "Physical"
                 )
             )
             val wallet = walletRepository.getWalletById(id) ?: return@launch

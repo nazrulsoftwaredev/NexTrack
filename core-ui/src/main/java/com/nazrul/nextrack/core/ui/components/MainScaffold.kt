@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.nazrul.nextrack.core.ui.theme.Neutral900
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 
 @Composable
 fun NexTrackScaffold(
@@ -22,7 +22,7 @@ fun NexTrackScaffold(
         bottomBar = bottomBar,
         snackbarHost = snackbarHost,
         floatingActionButton = floatingActionButton,
-        containerColor = Neutral900,
+        containerColor = NexTheme.colors.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         content = content
     )

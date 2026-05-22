@@ -26,7 +26,10 @@ data class WorkflowTemplateEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("templateId")]
+    indices = [
+        Index("templateId"),
+        Index("templateId", "title", unique = true)
+    ]
 )
 data class WorkflowStepEntity(
     @PrimaryKey(autoGenerate = true)
@@ -47,7 +50,10 @@ data class WorkflowStepEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("workLogId")]
+    indices = [
+        Index("workLogId"),
+        Index("workLogId", "title", unique = true)
+    ]
 )
 data class WorkLogStepEntity(
     @PrimaryKey(autoGenerate = true)

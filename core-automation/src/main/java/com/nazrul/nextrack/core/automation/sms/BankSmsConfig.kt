@@ -47,6 +47,7 @@ class BankSmsConfig @Inject constructor(
             "BRAC BANK",
             "BRAC-BANK",
             "BRAC Bank",
+            "16221",
             "NexusPay",
             "Rocket",
             "Astha"

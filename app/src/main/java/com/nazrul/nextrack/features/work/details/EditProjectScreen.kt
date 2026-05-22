@@ -1,6 +1,5 @@
 package com.nazrul.nextrack.features.work.details
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,15 +13,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.theme.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,7 +31,11 @@ fun EditProjectScreen(
     onBack: () -> Unit,
     viewModel: ProjectDetailsViewModel = hiltViewModel()
 ) {
-    val project by viewModel.project.collectAsState()
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val project by viewModel.project.collectAsStateWithLifecycle()
 
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
@@ -55,18 +60,17 @@ fun EditProjectScreen(
         }
     }
 
-    Scaffold(
-        containerColor = NexTheme.colors.background,
+    NexTrackScaffold(
         topBar = {
             AppTopBar(
                 title = "Edit Project",
                 subtitle = project?.title ?: "",
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200) } }
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary) } }
             )
         },
         bottomBar = {
-            Surface(color = NexTheme.colors.background.copy(alpha = 0.96f), tonalElevation = 8.dp) {
-                Button(
+            Surface(color = colors.background.copy(alpha = 0.96f), tonalElevation = spacing.sm) {
+                AppButton(
                     onClick = {
                         project?.let { p ->
                             viewModel.updateProject(
@@ -82,18 +86,17 @@ fun EditProjectScreen(
                             onBack()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).navigationBarsPadding().height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xl, vertical = spacing.lg).navigationBarsPadding().height(52.dp),
                     enabled = title.isNotBlank()
                 ) {
-                    Icon(Icons.Default.Save, null); Spacer(Modifier.width(8.dp)); Text("Save Changes", fontWeight = FontWeight.Bold)
+                    Icon(Icons.Default.Save, null); Spacer(Modifier.width(spacing.sm)); Text("Save Changes", fontWeight = FontWeight.Bold)
                 }
             }
         }
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = spacing.lg, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             EditField(value = title, onValueChange = { title = it }, placeholder = "Project title", icon = Icons.Default.Work)
             EditField(value = category, onValueChange = { category = it }, placeholder = "Category", icon = Icons.Default.LocalOffer)
@@ -101,18 +104,18 @@ fun EditProjectScreen(
             EditField(value = budget, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) budget = it }, placeholder = "Budget", icon = Icons.Default.AttachMoney, keyboardType = KeyboardType.Number)
 
             // Priority
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Priority", style = MaterialTheme.typography.labelMedium, color = Neutral400)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text("Priority", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     listOf("Low", "Medium", "High", "Emergency").forEach { item ->
                         FilterChip(
                             selected = priority == item,
                             onClick = { priority = item },
                             label = { Text(item, style = MaterialTheme.typography.labelMedium) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = when (item) { "Emergency" -> Error400; "High" -> Warning400; else -> NexTheme.colors.primary }.copy(alpha = 0.15f),
-                                selectedLabelColor = when (item) { "Emergency" -> Error400; "High" -> Warning400; else -> NexTheme.colors.primary },
-                                containerColor = Color.White.copy(alpha = 0.06f), labelColor = Neutral400
+                                selectedContainerColor = when (item) { "Emergency" -> colors.error; "High" -> colors.warning; else -> colors.primary }.copy(alpha = 0.15f),
+                                selectedLabelColor = when (item) { "Emergency" -> colors.error; "High" -> colors.warning; else -> colors.primary },
+                                containerColor = colors.surface, labelColor = colors.textSecondary
                             )
                         )
                     }
@@ -127,16 +130,20 @@ fun EditProjectScreen(
 
 @Composable
 private fun EditField(value: String, onValueChange: (String) -> Unit, placeholder: String, icon: ImageVector, keyboardType: KeyboardType = KeyboardType.Text) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = NexTheme.colors.surface.copy(alpha = 0.6f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Neutral500, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(radius.lg), color = colors.surface.copy(alpha = 0.6f)) {
+        Row(Modifier.padding(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = colors.textMuted, modifier = Modifier.size(spacing.xl))
+            Spacer(Modifier.width(spacing.md))
             BasicTextField(
                 value = value, onValueChange = onValueChange, singleLine = true,
-                textStyle = TextStyle(color = Neutral100),
+                textStyle = TextStyle(color = colors.textPrimary),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 modifier = Modifier.weight(1f),
-                decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, color = Neutral600); inner() } }
+                decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, color = colors.textMuted); inner() } }
             )
         }
     }

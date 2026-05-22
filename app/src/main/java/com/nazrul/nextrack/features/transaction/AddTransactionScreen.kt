@@ -13,14 +13,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
@@ -32,11 +29,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
-import com.nazrul.nextrack.core.ui.components.AppTextField
+import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.components.AppTopBar
-import com.nazrul.nextrack.core.ui.components.PremiumSearchInput
+import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
+import com.nazrul.nextrack.core.ui.components.textField.InputSearchTextField
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,9 +44,13 @@ fun AddTransactionScreen(
     onBack: () -> Unit,
     viewModel: TransactionViewModel = hiltViewModel()
 ) {
-    val wallets by viewModel.wallets.collectAsState()
-    val items by viewModel.items.collectAsState()
-    
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val wallets by viewModel.wallets.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
+
     var amount by remember { mutableStateOf("") }
     var selectedWallet by remember { mutableStateOf<Wallet?>(null) }
     var category by remember { mutableStateOf("") }
@@ -57,9 +60,9 @@ fun AddTransactionScreen(
 
     val filteredItems = remember(category, items) {
         if (category.isBlank()) items.take(10)
-        else items.filter { 
-            it.name.contains(category, ignoreCase = true) || 
-            it.category.contains(category, ignoreCase = true) 
+        else items.filter {
+            it.name.contains(category, ignoreCase = true) ||
+            it.category.contains(category, ignoreCase = true)
         }.take(10)
     }
 
@@ -69,8 +72,7 @@ fun AddTransactionScreen(
         }
     }
 
-    Scaffold(
-        containerColor = Neutral900,
+    NexTrackScaffold(
         topBar = {
             AppTopBar(
                 title = "Add $type",
@@ -82,13 +84,19 @@ fun AddTransactionScreen(
             )
         }
     ) { padding ->
+        if (wallets.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text("Create a wallet first to add transactions", style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+            }
+            return@NexTrackScaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(20.dp)
+                .padding(spacing.xl)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(spacing.xl)
         ) {
             AppTextField(
                 value = amount,
@@ -110,22 +118,21 @@ fun AddTransactionScreen(
             )
 
             // Category Search Input
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(
                     text = if (type == "Income") "Source" else "Category & Items",
                     style = MaterialTheme.typography.labelLarge,
-                    color = NexTheme.colors.textSecondary,
-                    modifier = Modifier.padding(start = 4.dp)
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(start = spacing.xs)
                 )
-                
-                PremiumSearchInput(
+
+                InputSearchTextField(
                     value = category,
                     onValueChange = { category = it },
                     placeholder = if (type == "Income") "e.g. Salary, Side project" else "Search items or category...",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onFocusChanged { isCategoryFocused = it.isFocused },
-                    brandColor = if (type == "Income") Success400 else Primary500
+                        .onFocusChanged { isCategoryFocused = it.isFocused }
                 )
 
                 AnimatedVisibility(
@@ -137,14 +144,13 @@ fun AddTransactionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 240.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        color = Neutral850,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-                        tonalElevation = 8.dp
+                        shape = RoundedCornerShape(radius.xl),
+                        color = colors.card,
+                        tonalElevation = spacing.sm
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(vertical = 8.dp)
+                            contentPadding = PaddingValues(vertical = spacing.sm)
                         ) {
                             items(filteredItems, key = { it.id }) { item ->
                                 Row(
@@ -157,25 +163,25 @@ fun AddTransactionScreen(
                                             }
                                             focusManager.clearFocus()
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = spacing.lg, vertical = spacing.md),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .size(36.dp)
-                                            .background(Primary500.copy(alpha = 0.1f), CircleShape),
+                                            .background(colors.primary.copy(alpha = 0.1f), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Rounded.Category, null, tint = Primary400, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Rounded.Category, null, tint = colors.primary, modifier = Modifier.size(spacing.lg))
                                     }
-                                    Spacer(Modifier.width(12.dp))
+                                    Spacer(Modifier.width(spacing.md))
                                     Column(Modifier.weight(1f)) {
-                                        Text(item.name, color = Neutral100, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(item.name, color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                         if (item.category.isNotBlank()) {
-                                            Text(item.category, color = Neutral400, fontSize = 11.sp)
+                                            Text(item.category, color = colors.textSecondary, fontSize = 11.sp)
                                         }
                                     }
-                                    Text("৳${item.price}", color = Success400, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                    Text("৳${item.price}", color = colors.success, fontWeight = FontWeight.Black, fontSize = 14.sp)
                                 }
                             }
                         }
@@ -205,8 +211,8 @@ fun AddTransactionScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null && category.isNotEmpty(),
-                containerColor = if (type == "Income") Success else Color.White,
-                contentColor = if (type == "Income") Color.Black else Color.Black
+                containerColor = if (type == "Income") colors.success else colors.primary,
+                contentColor = Color.White
             )
         }
     }

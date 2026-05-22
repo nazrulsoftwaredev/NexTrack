@@ -1,7 +1,6 @@
 package com.nazrul.nextrack.features.wallet.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,7 +20,7 @@ import com.nazrul.nextrack.core.ui.theme.*
 import java.util.Locale
 
 @Composable
-fun PremiumWalletCard(
+fun WalletCard(
     wallet: Wallet,
     modifier: Modifier = Modifier,
 ) {
@@ -32,7 +30,7 @@ fun PremiumWalletCard(
     val brand = remember(wallet.name) { detectWalletBrand(wallet.name) }
     val brandColor = brand?.color ?: colors.primary
     
-    val cardBackground = brandColor.copy(0.5f)
+    val cardBackground = brandColor.copy(0.2f)
 
     Box(
         modifier = modifier

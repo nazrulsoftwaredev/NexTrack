@@ -34,10 +34,23 @@ object SmsAccountMatcher {
         }
         // Fallback: match by sender → wallet type (DBBL sender → bank-type wallet)
         if (isDbblSender(parsed.sender)) {
+            // Prefer wallet with DBBL/Dutch Bangla in name
+            val dbblWallet = wallets.firstOrNull { it.name.lowercase().let { n -> n.contains("dbbl") || n.contains("dutch") } }
+            if (dbblWallet != null) return dbblWallet
             return wallets.firstOrNull { it.type.lowercase() in BANK_WALLET_TYPES }
-                ?: wallets.firstOrNull { it.name.lowercase().let { n -> n.contains("dbbl") || n.contains("dutch") || n.contains("bank") } }
+                ?: wallets.firstOrNull { it.name.lowercase().contains("bank") }
+        }
+        // BRAC sender fallback
+        if (isBracSender(parsed.sender)) {
+            val bracWallet = wallets.firstOrNull { it.name.lowercase().let { n -> n.contains("brac") || n.contains("astha") } }
+            if (bracWallet != null) return bracWallet
         }
         return null
+    }
+
+    private fun isBracSender(sender: String): Boolean {
+        val normalized = sender.replace(Regex("[^A-Za-z0-9]"), "").uppercase()
+        return normalized.contains("BRAC") || normalized.contains("16221") || normalized.contains("ASTHA")
     }
 
     private fun isDbblSender(sender: String): Boolean {

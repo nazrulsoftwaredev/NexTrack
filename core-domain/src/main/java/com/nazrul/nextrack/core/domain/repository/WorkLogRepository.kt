@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 interface WorkLogRepository {
     fun getAllWorkLogs(): Flow<List<WorkLog>>
     suspend fun getWorkLogById(id: Long): WorkLog?
+    fun getWorkLogFlow(id: Long): Flow<WorkLog?>
     fun getWorkLogsByClient(networkEntityId: Long): Flow<List<WorkLog>>
     fun getWorkLogsByDateRange(start: Long, end: Long): Flow<List<WorkLog>>
     fun getTopClients(limit: Int = 10): Flow<List<ClientInsight>>

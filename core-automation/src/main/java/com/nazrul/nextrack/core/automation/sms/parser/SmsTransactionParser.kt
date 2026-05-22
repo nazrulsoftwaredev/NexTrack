@@ -41,7 +41,7 @@ object SmsExtractors {
         Regex("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:BDT|Tk\\.?)", RegexOption.IGNORE_CASE)
     )
     val TXN_ID_PATTERN = Regex("(?:TrxID|TxnId|Ref)[:\\s]*([A-Za-z0-9-]+)", RegexOption.IGNORE_CASE)
-    val BALANCE_PATTERN = Regex("(?:(?:New\\s+)?Balance|NetBal|Net\\s*Bal)[:\\s]*(?:Tk\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+    val BALANCE_PATTERN = Regex("(?:(?:Available|New)?\\s*Balance|NetBal|Net\\s*Bal)(?:\\s+is)?[:\\s]*(?:Tk\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
     val FEE_PATTERN = Regex("(?:Fee|Charge)\\s*(?:Tk\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
     val PHONE_PATTERN = Regex("\\b(01[3-9]\\d{8})\\b")
     val ACCOUNT_PATTERNS = listOf(
@@ -79,7 +79,7 @@ object SmsExtractors {
         val matches = linkedSetOf<String>()
         for (pattern in ACCOUNT_PATTERNS) {
             pattern.findAll(raw).forEach { m ->
-                m.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { matches.add(it) }
+                m.groupValues.getOrNull(1)?.trim()?.trimEnd('.', ',')?.takeIf { it.isNotBlank() }?.let { matches.add(it) }
             }
         }
         CARD_PATTERN.findAll(raw).forEach { m ->

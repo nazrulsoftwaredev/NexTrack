@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CompareArrows
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.BusinessCenter
 import androidx.compose.material.icons.rounded.Flag
@@ -49,12 +51,10 @@ fun QuickActionsSection(
 
     val actions = remember(colors) {
         listOf(
-            QuickActionUi("Income", Icons.Rounded.TrendingUp, colors.success, "income"),
-            QuickActionUi("Expense", Icons.Rounded.TrendingDown, colors.error, "expense"),
+            QuickActionUi("Income", Icons.AutoMirrored.Rounded.TrendingUp, colors.success, "income"),
+            QuickActionUi("Expense", Icons.AutoMirrored.Rounded.TrendingDown, colors.error, "expense"),
             QuickActionUi("Transfer", Icons.AutoMirrored.Rounded.CompareArrows, colors.primary, "transfer"),
             QuickActionUi("Due", Icons.Rounded.Flag, colors.warning, "due"),
-            QuickActionUi("Project", Icons.Rounded.BusinessCenter, colors.accent, "work"),
-            QuickActionUi("Wallet", Icons.Rounded.AccountBalanceWallet, colors.textSecondary, "wallet"),
         )
     }
 
@@ -125,8 +125,8 @@ private fun CompactActionCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(NexTheme.radius.md),
-        color = colors.card.copy(alpha = 0.70f),
-        border = BorderStroke(0.5.dp, color.copy(alpha = 0.10f)),
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.borderSubtle),
         modifier = modifier
     ) {
         Column(

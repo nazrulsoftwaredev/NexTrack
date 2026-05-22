@@ -1,33 +1,31 @@
 package com.nazrul.nextrack.features.due
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.domain.model.DueType
+import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.DateRangePickerRow
+import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.DueItemDetailModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.text.SimpleDateFormat
 import java.util.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,7 +33,11 @@ fun DueItemsHistoryScreen(
     onBack: () -> Unit,
     viewModel: DueDetailsViewModel = hiltViewModel()
 ) {
-    val due by viewModel.due.collectAsState()
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val due by viewModel.due.collectAsStateWithLifecycle()
     var fromDate by remember { mutableStateOf<Long?>(null) }
     var toDate by remember { mutableStateOf<Long?>(null) }
     var selectedItemForDetails by remember { mutableStateOf<DueItem?>(null) }
@@ -43,14 +45,13 @@ fun DueItemsHistoryScreen(
     var showFromDatePicker by remember { mutableStateOf(false) }
     var showToDatePicker by remember { mutableStateOf(false) }
 
-    Scaffold(
-        containerColor = Neutral900,
+    NexTrackScaffold(
         topBar = {
             AppTopBar(
                 title = "Item History",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)
                     }
                 },
                 actions = {
@@ -59,7 +60,7 @@ fun DueItemsHistoryScreen(
                             fromDate = null
                             toDate = null
                         }) {
-                            Icon(Icons.Default.Close, "Clear Filter", tint = Error400)
+                            Icon(Icons.Default.Close, "Clear Filter", tint = colors.error)
                         }
                     }
                 }
@@ -67,12 +68,11 @@ fun DueItemsHistoryScreen(
         }
     ) { padding ->
         due?.let { d ->
-            val accentColor = if (d.type == DueType.Receivable) Success400 else Warning400
+            val accentColor = if (d.type == DueType.Receivable) colors.success else colors.warning
             
             val filteredItems = d.items.filter { item ->
                 val afterFrom = fromDate?.let { item.addedAt >= it } ?: true
                 val beforeTo = toDate?.let { 
-                    // Set to end of day for To date
                     val cal = Calendar.getInstance().apply { 
                         timeInMillis = it
                         set(Calendar.HOUR_OF_DAY, 23)
@@ -94,7 +94,6 @@ fun DueItemsHistoryScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                // Date Range Picker Row
                 DateRangePickerRow(
                     startDate = fromDate,
                     endDate = toDate,
@@ -103,32 +102,32 @@ fun DueItemsHistoryScreen(
                 )
 
                 LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg)
                 ) {
                     groupedItems.forEach { (month, items) ->
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                             ) {
                                 Text(
                                     month,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Primary400
+                                    color = colors.primary
                                 )
                                 Box(
                                     modifier = Modifier
                                         .height(1.dp)
                                         .weight(1f)
-                                        .background(Neutral800)
+                                        .background(colors.surface)
                                 )
                                 Text(
                                     items.sumOf { it.totalPrice }.formatToBDT(),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Neutral400
+                                    color = colors.textSecondary
                                 )
                             }
                         }
@@ -151,12 +150,12 @@ fun DueItemsHistoryScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.DateRange, null, tint = Neutral700, modifier = Modifier.size(48.dp))
-                                    Spacer(Modifier.height(16.dp))
-                                    Text("No items in this range", color = Neutral500)
+                                    Icon(Icons.Default.DateRange, null, tint = colors.border, modifier = Modifier.size(spacing.huge))
+                                    Spacer(Modifier.height(spacing.lg))
+                                    Text("No items in this range", color = colors.textMuted)
                                     if (fromDate != null || toDate != null) {
                                         TextButton(onClick = { fromDate = null; toDate = null }) {
-                                            Text("Clear Filters", color = Primary400)
+                                            Text("Clear Filters", color = colors.primary)
                                         }
                                     }
                                 }

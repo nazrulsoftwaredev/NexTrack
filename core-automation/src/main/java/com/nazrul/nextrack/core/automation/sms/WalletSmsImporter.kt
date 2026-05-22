@@ -19,7 +19,7 @@ class WalletSmsImporter @Inject constructor(
 ) {
     suspend fun importForWallet(wallet: Wallet): Int {
         var totalImported = 0
-        var lastDate = 0L
+        var lastDate = wallet.createdAt  // Only import SMS after wallet was created
         var lastId = 0L
 
         // Fix 5: Batch dedup — load known txn IDs once
@@ -68,7 +68,9 @@ class WalletSmsImporter @Inject constructor(
             }
 
             if (toImport.isNotEmpty()) {
-                transactionRepository.insertTransactions(toImport)
+                for (txn in toImport) {
+                    transactionRepository.insertTransactionWithBalanceUpdate(txn)
+                }
                 totalImported += toImport.size
             }
 

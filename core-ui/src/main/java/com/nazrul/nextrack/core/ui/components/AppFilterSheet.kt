@@ -29,13 +29,13 @@ fun AppFilterSheet(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Neutral100)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = NexTheme.colors.textPrimary)
             content()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onClear, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
-                    Text("Clear All")
+                    Text("Clear All", color = NexTheme.colors.textSecondary)
                 }
-                Button(onClick = onApply, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Primary500)) {
+                Button(onClick = onApply, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = NexTheme.colors.primary)) {
                     Text("Apply", fontWeight = FontWeight.Bold)
                 }
             }
@@ -47,7 +47,7 @@ fun AppFilterSheet(
 @Composable
 fun FilterSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = Neutral400, fontWeight = FontWeight.SemiBold)
+        Text(title, style = MaterialTheme.typography.labelLarge, color = NexTheme.colors.textSecondary, fontWeight = FontWeight.SemiBold)
         content()
     }
 }

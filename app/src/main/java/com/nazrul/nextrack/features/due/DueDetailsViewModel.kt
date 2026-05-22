@@ -146,6 +146,7 @@ class DueDetailsViewModel @Inject constructor(
                 Transaction(
                     walletId = walletId,
                     networkEntityId = currentDue.networkEntityId,
+                    workLogId = currentDue.workLogId,
                     amount = amount,
                     type = if (currentDue.type == DueType.Receivable) "Income" else "Expense",
                     category = if (currentDue.type == DueType.Receivable) "Due Collection" else "Due Payment",

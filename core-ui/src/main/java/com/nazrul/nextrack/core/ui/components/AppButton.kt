@@ -13,27 +13,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.NexTheme
-import com.nazrul.nextrack.core.ui.theme.Neutral600
-import com.nazrul.nextrack.core.ui.theme.Primary500
 
 @Composable
 fun AppButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = Primary500,
-    contentColor: Color = Color.White,
+    containerColor: Color = NexTheme.colors.primary,
+    contentColor: Color = NexTheme.colors.textOnPrimary,
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     Button(
         onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(spacing.buttonHeight),
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor),
-        shape = RoundedCornerShape(NexTheme.radius.sm),
+        shape = RoundedCornerShape(radius.sm),
         content = content
     )
 }
@@ -43,8 +43,8 @@ fun AppButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = Primary500,
-    contentColor: Color = Color.White,
+    containerColor: Color = NexTheme.colors.primary,
+    contentColor: Color = NexTheme.colors.textOnPrimary,
     enabled: Boolean = true,
 ) {
     AppButton(onClick = onClick, modifier = modifier, containerColor = containerColor, contentColor = contentColor, enabled = enabled) {
@@ -59,13 +59,16 @@ fun AppOutlinedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(spacing.buttonHeight),
         enabled = enabled,
-        shape = RoundedCornerShape(NexTheme.radius.sm),
+        shape = RoundedCornerShape(radius.sm),
         border = ButtonDefaults.outlinedButtonBorder(enabled),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary500)
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = NexTheme.colors.primary)
     ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
     }

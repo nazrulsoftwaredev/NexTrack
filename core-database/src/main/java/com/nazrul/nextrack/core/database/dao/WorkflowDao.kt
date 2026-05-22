@@ -38,9 +38,20 @@ interface WorkflowDao {
 
     @Transaction
     suspend fun insertTemplateWithSteps(template: WorkflowTemplateEntity, steps: List<WorkflowStepEntity>) {
-        val id = insertTemplate(template)
-        deleteStepsForTemplate(id) // Clear existing if any
-        insertSteps(steps.map { it.copy(templateId = id) })
+        // 1. Check if a template with this category already exists to avoid duplication
+        val existing = getTemplateEntityByCategory(template.category)
+        val templateId = if (existing != null) {
+            // Update existing template
+            insertTemplate(template.copy(id = existing.id))
+            existing.id
+        } else {
+            // Insert new template
+            insertTemplate(template)
+        }
+        
+        // 2. Clear old steps and insert new ones
+        deleteStepsForTemplate(templateId)
+        insertSteps(steps.map { it.copy(id = 0, templateId = templateId) })
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

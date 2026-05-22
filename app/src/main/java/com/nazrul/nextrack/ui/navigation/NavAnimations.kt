@@ -9,7 +9,7 @@ object NavTransitions {
     val fadeExit: ExitTransition = Animations.fadeExit
     
     val pushEnter: EnterTransition = Animations.slideInFromRight
-    val pushExit: ExitTransition = Animations.slideOutToRight
+    val pushExit: ExitTransition = Animations.slideOutToLeft
     val popEnter: EnterTransition = Animations.slideInFromLeft
     val popExit: ExitTransition = Animations.slideOutToRight
     

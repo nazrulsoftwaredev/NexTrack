@@ -27,14 +27,24 @@ interface WalletDao {
     @Query("""
         SELECT w.id, w.name,
             COALESCE(
-                (SELECT SUM(CASE WHEN t.type = 'Income' THEN t.amount - t.fee 
-                                  WHEN t.type = 'Expense' THEN -(t.amount + t.fee) 
+                (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
+                                  WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
                                   ELSE 0 END)
                  FROM transactions t WHERE t.walletId = w.id), 0
             ) + w.initialBalance as computedBalance
         FROM wallets w
     """)
     fun getComputedBalances(): Flow<List<WalletBalanceResult>>
+
+    @Query("""
+        SELECT COALESCE(
+            (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
+                              WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
+                              ELSE 0 END)
+             FROM transactions t WHERE t.walletId = :walletId), 0
+        ) + (SELECT initialBalance FROM wallets WHERE id = :walletId)
+    """)
+    suspend fun getComputedBalanceForWallet(walletId: Long): Double?
 }
 
 data class WalletBalanceResult(

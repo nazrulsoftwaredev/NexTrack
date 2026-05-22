@@ -24,6 +24,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
         fun createRoute(walletId: Long) = "wallet_detail/$walletId"
     }
 
+    object WalletTransactions : Screen("wallet_transactions/{walletId}", "Transaction History", Icons.Default.History) {
+        fun createRoute(walletId: Long) = "wallet_transactions/$walletId"
+    }
+
     object DueDetails : Screen("due_details/{dueId}", "Due Details", Icons.Default.Flag) {
         fun createRoute(dueId: Long) = "due_details/$dueId"
     }
@@ -73,25 +77,30 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     }
 
     object Items : Screen("items", "Items", Icons.Default.Inventory2)
+    object AllProjects : Screen("all_projects", "All Projects", Icons.Default.BusinessCenter)
     object WorkflowSettings : Screen("workflow_settings", "Workflows", Icons.Default.Route)
     object Profile : Screen("profile", "Profile", Icons.Default.Person)
+    object Settings : Screen("settings", "Setting", Icons.Default.Settings)
+    object NotificationSettings : Screen("notification_settings", "Notifications", Icons.Default.Notifications)
+    object SmsSettings : Screen("sms_settings", "SMS Automation", Icons.Default.Sms)
+    object DataSettings : Screen("data_settings", "Data & Storage", Icons.Default.Storage)
+    object AppearanceSettings : Screen("appearance_settings", "Appearance", Icons.Default.Palette)
+    object AboutSettings : Screen("about_settings", "About", Icons.Default.Info)
+    object SmsTest : Screen("sms_test", "SMS Test", Icons.Default.BugReport)
 }
 
 val bottomNavItems = listOf(
     Screen.Dashboard,
     Screen.Wallets,
-    Screen.Calendar,
-    Screen.Network
+    Screen.Work,
+    Screen.Network,
+    Screen.Calendar
 )
 
 val profileHubItems = listOf(
-    Screen.Timeline,
     Screen.Analytics,
-    Screen.Work,
+    Screen.Timeline,
     Screen.Goals,
     Screen.Dues,
-    Screen.Items,
-    Screen.WorkflowSettings,
-    Screen.Profile,
-    Screen.Backup
+    Screen.Settings
 )

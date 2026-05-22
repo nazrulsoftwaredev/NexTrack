@@ -17,8 +17,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,22 +29,25 @@ fun PersonDuesScreen(
     onNavigateToDueDetails: (Long) -> Unit,
     viewModel: PersonDuesViewModel = hiltViewModel()
 ) {
-    val dues by viewModel.dues.collectAsState()
-    val person by viewModel.person.collectAsState()
-    val dueType by viewModel.dueType.collectAsState()
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
 
-    val accentColor = if (dueType == "Receivable") Success400 else Warning400
+    val dues by viewModel.dues.collectAsStateWithLifecycle()
+    val person by viewModel.person.collectAsStateWithLifecycle()
+    val dueType by viewModel.dueType.collectAsStateWithLifecycle()
+
+    val accentColor = if (dueType == "Receivable") colors.success else colors.warning
     val totalRemaining = remember(dues) { dues.sumOf { it.remainingAmount } }
     val totalAmount = remember(dues) { dues.sumOf { it.totalAmount } }
 
-    Scaffold(
-        containerColor = Neutral900,
+    NexTrackScaffold(
         topBar = {
             AppTopBar(
                 title = person?.name ?: "Dues",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Neutral200)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)
                     }
                 }
             )
@@ -50,16 +55,16 @@ fun PersonDuesScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg)
         ) {
             // Summary header
             item {
-                Surface(color = Neutral850, shape = RoundedCornerShape(20.dp)) {
+                Surface(color = colors.surfaceVariant, shape = RoundedCornerShape(radius.xl)) {
                     Column(
-                        Modifier.fillMaxWidth().padding(20.dp),
+                        Modifier.fillMaxWidth().padding(spacing.xl),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         Text(
                             text = totalRemaining.formatToBDT(),
@@ -70,20 +75,20 @@ fun PersonDuesScreen(
                         Text(
                             text = "Total Remaining from ${dues.size} dues",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Neutral500
+                            color = colors.textMuted
                         )
                         if (totalAmount > 0) {
                             val progress = ((totalAmount - totalRemaining) / totalAmount).toFloat()
                             LinearProgressIndicator(
                                 progress = { progress },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                modifier = Modifier.fillMaxWidth().height(spacing.sm).clip(CircleShape),
                                 color = accentColor,
-                                trackColor = Neutral750
+                                trackColor = colors.border
                             )
                             Text(
                                 text = "Paid: ${(totalAmount - totalRemaining).formatToBDT()} of ${totalAmount.formatToBDT()}",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Neutral500
+                                color = colors.textMuted
                             )
                         }
                     }
@@ -96,7 +101,7 @@ fun PersonDuesScreen(
                     "All Dues",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Neutral100
+                    color = colors.textPrimary
                 )
             }
 

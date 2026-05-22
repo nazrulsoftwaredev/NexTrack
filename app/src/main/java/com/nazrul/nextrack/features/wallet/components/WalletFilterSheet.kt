@@ -2,7 +2,6 @@ package com.nazrul.nextrack.features.wallet.components
 
 import androidx.compose.runtime.*
 import com.nazrul.nextrack.core.ui.components.AppFilterSheet
-import com.nazrul.nextrack.core.ui.components.AppSearchBar
 import com.nazrul.nextrack.core.ui.components.DateRangeFilterSection
 import com.nazrul.nextrack.core.ui.components.FilterChipGroup
 import com.nazrul.nextrack.core.ui.components.FilterSection
@@ -23,13 +22,7 @@ fun WalletFilterSheet(
         onClear = { filter = WalletFilter(walletIds = currentFilter.walletIds); onApply(WalletFilter(walletIds = currentFilter.walletIds)); onDismiss() },
         onApply = { onApply(filter); onDismiss() }
     ) {
-        AppSearchBar(
-            query = filter.query,
-            onQueryChange = { filter = filter.copy(query = it) },
-            placeholder = "Search transactions..."
-        )
-
-        FilterSection("Transaction Type") {
+        FilterSection("Type") {
             FilterChipGroup(
                 items = TransactionViewType.entries,
                 selected = filter.viewType.takeIf { it != TransactionViewType.ALL },
@@ -38,7 +31,7 @@ fun WalletFilterSheet(
             )
         }
 
-        FilterSection("Sort By") {
+        FilterSection("Sort") {
             FilterChipGroup(
                 items = WalletSortType.entries,
                 selected = filter.sortType.takeIf { it != WalletSortType.NEWEST },

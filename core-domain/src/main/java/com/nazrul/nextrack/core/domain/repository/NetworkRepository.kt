@@ -17,6 +17,7 @@ interface NetworkRepository {
     fun getTotalContactCount(): Flow<Int>
     fun getActiveDueCount(): Flow<Int>
     suspend fun getEntityById(id: Long): NetworkEntity?
+    fun getEntityFlow(id: Long): Flow<NetworkEntity?>
     suspend fun insertEntity(entity: NetworkEntity)
     suspend fun updateEntity(entity: NetworkEntity)
     suspend fun deleteEntity(entity: NetworkEntity)

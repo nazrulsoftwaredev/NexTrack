@@ -39,7 +39,6 @@ fun DashboardStatusChip(
         modifier = modifier,
         shape = RoundedCornerShape(NexTheme.radius.full),
         color = colors.surface.copy(alpha = 0.58f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs + 2.dp),

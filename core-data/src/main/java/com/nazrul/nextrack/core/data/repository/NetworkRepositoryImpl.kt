@@ -25,7 +25,12 @@ class NetworkRepositoryImpl @Inject constructor(
         return object : PagingSource<Int, NetworkMemberUiModel>() {
             private val delegate = dao.getEntitiesWithSummariesPagedFiltered(query, category)
 
-            override fun getRefreshKey(state: androidx.paging.PagingState<Int, NetworkMemberUiModel>): Int? = null
+            init {
+                delegate.registerInvalidatedCallback { invalidate() }
+            }
+
+            override fun getRefreshKey(state: androidx.paging.PagingState<Int, NetworkMemberUiModel>): Int? = 
+                state.anchorPosition
 
             override suspend fun load(params: LoadParams<Int>): LoadResult<Int, NetworkMemberUiModel> {
                 return try {
@@ -80,6 +85,10 @@ class NetworkRepositoryImpl @Inject constructor(
 
     override suspend fun getEntityById(id: Long): NetworkEntity? {
         return dao.getEntityById(id)?.toModel()
+    }
+
+    override fun getEntityFlow(id: Long): Flow<NetworkEntity?> {
+        return dao.getEntityFlow(id).map { it?.toModel() }
     }
 
     override suspend fun insertEntity(entity: NetworkEntity) {

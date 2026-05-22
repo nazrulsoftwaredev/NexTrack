@@ -6,6 +6,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import androidx.paging.filter
 import androidx.paging.map
 import com.nazrul.nextrack.core.domain.model.NetworkCardUiModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -59,12 +61,38 @@ class NetworkViewModel @Inject constructor(
     private val _categoryFilter = MutableStateFlow<String?>(null)
     val categoryFilter: StateFlow<String?> = _categoryFilter.asStateFlow()
 
+    private val _dueStatusFilter = MutableStateFlow<String?>(null)
+    val dueStatusFilter: StateFlow<String?> = _dueStatusFilter.asStateFlow()
+
+    // Dynamic categories from actual contacts
+    val availableCategories: StateFlow<List<String>> = networkRepository.getAllEntities()
+        .map { entities -> entities.map { it.relationshipType }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _refreshTrigger = MutableStateFlow(0)
+
+    init {
+        // Auto-refresh paged data when contact count changes (covers add/delete from any screen)
+        viewModelScope.launch {
+            networkRepository.getTotalContactCount().drop(1).collect { _refreshTrigger.value++ }
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    val membersPaged: Flow<PagingData<NetworkCardUiModel>> = combine(_searchQuery, _categoryFilter) { q, c -> q to c }
+    val membersPaged: Flow<PagingData<NetworkCardUiModel>> = combine(
+        _searchQuery,
+        _categoryFilter,
+        _dueStatusFilter,
+        _refreshTrigger
+    ) { q, c, d, r -> 
+        // Including all parameters in the combined object ensures distinctUntilChanged
+        // triggers correctly when any value, including the refresh trigger, changes.
+        FilterState(q, c, d, r)
+    }
         .debounce(300)
         .distinctUntilChanged()
-        .flatMapLatest { (query, category) ->
-            val ftsQuery = if (query.isNotBlank()) "$query*" else null
+        .flatMapLatest { state ->
+            val ftsQuery = if (state.query.isNotBlank()) "${state.query}*" else null
             Pager(
                 config = PagingConfig(
                     pageSize = 30,
@@ -72,14 +100,31 @@ class NetworkViewModel @Inject constructor(
                     enablePlaceholders = false
                 ),
                 pagingSourceFactory = {
-                    networkRepository.getEntitiesWithSummariesPaged(ftsQuery, category)
+                    networkRepository.getEntitiesWithSummariesPaged(ftsQuery, state.category)
                 }
             ).flow
         }
         .map { pagingData ->
+            val dueStatus = _dueStatusFilter.value
             pagingData.map { it.toCardUiModel() }
+                .filter { card ->
+                    when (dueStatus) {
+                        "Has Due" -> card.isDue
+                        "No Due" -> !card.isDue
+                        "Receivable" -> card.balance > 0
+                        "Payable" -> card.balance < 0
+                        else -> true
+                    }
+                }
         }
         .cachedIn(viewModelScope)
+
+    private data class FilterState(
+        val query: String,
+        val category: String?,
+        val dueStatus: String?,
+        val refreshTrigger: Int
+    )
 
     val kpiStats: StateFlow<KpiStats> = combine(
         networkRepository.getTotalReceivable(),
@@ -107,6 +152,12 @@ class NetworkViewModel @Inject constructor(
         .map { list -> list.map { it.toCardUiModel() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    fun applyFilter(category: String?, search: String, dueStatus: String? = null) {
+        _searchQuery.value = search
+        _categoryFilter.value = category
+        _dueStatusFilter.value = dueStatus
+    }
+
     fun onSearchQueryChange(query: String) {
         _searchQuery.value = query
     }
@@ -115,20 +166,30 @@ class NetworkViewModel @Inject constructor(
         _categoryFilter.value = category
     }
 
+    fun setDueStatusFilter(status: String?) {
+        _dueStatusFilter.value = status
+    }
+
     fun clearFilters() {
         _searchQuery.value = ""
         _categoryFilter.value = null
+        _dueStatusFilter.value = null
     }
 
     private fun NetworkMemberUiModel.toCardUiModel() = NetworkCardUiModel(
         id = entity.id,
         name = entity.name,
         avatarChar = entity.name.take(1).uppercase(),
-        subtext = entity.jobTitle ?: entity.relationshipType,
+        subtext = entity.jobTitle ?: entity.companyName ?: entity.relationshipType,
         relationshipType = entity.relationshipType,
         balance = balance,
         formattedBalance = "৳%,.0f".format(abs(balance)),
-        isDue = balance != 0.0
+        isDue = balance != 0.0,
+        totalPaid = totalReceivable - balance.coerceAtLeast(0.0),
+        totalReceivable = totalReceivable,
+        totalPayable = totalPayable,
+        transactionCount = transactionCount,
+        lastActivity = lastActivity
     )
 
     data class KpiStats(
@@ -164,6 +225,7 @@ class NetworkViewModel @Inject constructor(
     fun addEntity(entity: NetworkEntity) {
         viewModelScope.launch {
             addNetworkEntityUseCase(entity)
+            _refreshTrigger.value++
             com.nazrul.nextrack.core.ui.components.ToastChannel.contact("Contact added • ${entity.name}")
         }
     }
@@ -171,6 +233,7 @@ class NetworkViewModel @Inject constructor(
     fun deleteEntity(entity: NetworkEntity) {
         viewModelScope.launch {
             networkRepository.deleteEntity(entity)
+            _refreshTrigger.value++
             com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Contact deleted")
         }
     }

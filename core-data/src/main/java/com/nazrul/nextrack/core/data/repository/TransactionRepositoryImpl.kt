@@ -25,8 +25,13 @@ class TransactionRepositoryImpl @Inject constructor(
         return object : PagingSource<Int, Transaction>() {
             private val delegate = dao.getAllTransactionsPaged()
 
+            init {
+                delegate.registerInvalidatedCallback { invalidate() }
+                registerInvalidatedCallback { delegate.invalidate() }
+            }
+
             override fun getRefreshKey(state: androidx.paging.PagingState<Int, Transaction>): Int? =
-                null
+                state.anchorPosition
 
             override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Transaction> {
                 return try {
@@ -91,8 +96,14 @@ class TransactionRepositoryImpl @Inject constructor(
                 sortOrder = sortOrder
             )
 
+            init {
+                // Forward invalidation from Room's PagingSource
+                delegate.registerInvalidatedCallback { invalidate() }
+                registerInvalidatedCallback { delegate.invalidate() }
+            }
+
             override fun getRefreshKey(state: androidx.paging.PagingState<Int, Transaction>): Int? =
-                null
+                state.anchorPosition
 
             override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Transaction> {
                 return try {
@@ -127,15 +138,10 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun insertTransactionWithBalanceUpdate(transaction: Transaction) {
         val id = dao.insertTransactionWithBalanceUpdate(transaction.toEntity())
-        if (id > 0) {
-            syncTrigger.onDataChanged("transactions", id.toString(), transaction.copy(id = id).toSyncMap())
-        } else {
-            // Balance update failed but still insert the transaction for data integrity
-            val fallbackId = dao.insertTransaction(transaction.toEntity())
-            if (fallbackId > 0) {
-                syncTrigger.onDataChanged("transactions", fallbackId.toString(), transaction.copy(id = fallbackId).toSyncMap())
-            }
+        if (id == -1L) {
+            throw IllegalStateException("Wallet ${transaction.walletId} not found, transaction not inserted")
         }
+        syncTrigger.onDataChanged("transactions", id.toString(), transaction.copy(id = id).toSyncMap())
     }
 
     override suspend fun updateTransaction(transaction: Transaction) {

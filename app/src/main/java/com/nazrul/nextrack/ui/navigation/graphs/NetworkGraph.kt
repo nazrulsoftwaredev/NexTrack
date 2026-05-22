@@ -22,12 +22,12 @@ fun NavGraphBuilder.networkGraph(
         ScreenContainer(
             title = "Network",
             subtitle = "Contacts & clients",
-            shellState = shellState
+            shellState = shellState,
+            showSearch = true
         ) {
             NetworkScreen(
-                onNavigateToAddNetworkEntity = { navigator.navigate(Screen.AddNetworkEntity.route) },
-                onNavigateToMemberDetails = { id -> navigator.navigate(Screen.MemberDetails.createRoute(id)) },
-                searchQuery = shellState.searchQuery
+                onNavigateToAddNetworkEntity = { navigator.navigateSub(Screen.AddNetworkEntity.route) },
+                onNavigateToMemberDetails = { id -> navigator.navigateSub(Screen.MemberDetails.createRoute(id)) },
             )
         }
     }
@@ -42,8 +42,8 @@ fun NavGraphBuilder.networkGraph(
     ) {
         MemberDetailsScreen(
             onBack = { navigator.back() },
-            onEdit = { memberId -> navigator.navigate(Screen.EditNetworkEntity.createRoute(memberId)) },
-            onNavigateToDueDetails = { dueId -> navigator.navigate(Screen.DueDetails.createRoute(dueId)) }
+            onEdit = { memberId -> navigator.navigateSub(Screen.EditNetworkEntity.createRoute(memberId)) },
+            onNavigateToDueDetails = { dueId -> navigator.navigateSub(Screen.DueDetails.createRoute(dueId)) }
         )
     }
 

@@ -1,6 +1,5 @@
 package com.nazrul.nextrack.core.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -19,14 +18,13 @@ fun AppCard(
     containerColor: Color = NexTheme.colors.card,
     contentColor: Color = NexTheme.colors.textPrimary,
     shape: Shape = RoundedCornerShape(NexTheme.radius.lg),
-    border: BorderStroke? = BorderStroke(NexTheme.elevation.xs, NexTheme.colors.border.copy(alpha = 0.3f)),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor),
         shape = shape,
-        border = border,
+        border = null,
         elevation = CardDefaults.cardElevation(defaultElevation = NexTheme.elevation.none)
     ) {
         Column(modifier = Modifier.padding(NexTheme.spacing.lg)) {

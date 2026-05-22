@@ -2,6 +2,8 @@ package com.nazrul.nextrack.core.database.dao
 
 import androidx.paging.PagingSource
 import androidx.room.*
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import com.nazrul.nextrack.core.database.entity.TransactionEntity
 import com.nazrul.nextrack.core.database.entity.WalletEntity
 import kotlinx.coroutines.flow.Flow
@@ -14,13 +16,33 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY date DESC")
     abstract fun getAllTransactionsPaged(): PagingSource<Int, TransactionEntity>
 
-    @Query("SELECT SUM(amount) FROM transactions WHERE type IN ('Income', 'income') AND date BETWEEN :start AND :end")
+    @Query("""
+        SELECT SUM(t.amount) FROM transactions t
+        INNER JOIN wallets w ON t.walletId = w.id
+        WHERE t.type IN ('Income', 'income') 
+        AND t.date BETWEEN :start AND :end
+        AND w.type IN ('Physical', 'Mobile Banking')
+    """)
     abstract fun getTotalIncome(start: Long, end: Long): Flow<Double?>
 
-    @Query("SELECT SUM(amount) FROM transactions WHERE type IN ('Expense', 'expense') AND date BETWEEN :start AND :end")
+    @Query("""
+        SELECT SUM(t.amount) FROM transactions t
+        INNER JOIN wallets w ON t.walletId = w.id
+        WHERE t.type IN ('Expense', 'expense') 
+        AND t.date BETWEEN :start AND :end
+        AND w.type IN ('Physical', 'Mobile Banking')
+    """)
     abstract fun getTotalExpense(start: Long, end: Long): Flow<Double?>
 
-    @Query("SELECT category, COUNT(*) as count, SUM(amount) as total FROM transactions WHERE type IN ('Expense', 'expense') AND date BETWEEN :start AND :end GROUP BY category ORDER BY total DESC")
+    @Query("""
+        SELECT t.category, COUNT(*) as count, SUM(t.amount) as total 
+        FROM transactions t
+        INNER JOIN wallets w ON t.walletId = w.id
+        WHERE t.type IN ('Expense', 'expense') 
+        AND t.date BETWEEN :start AND :end 
+        AND w.type IN ('Physical', 'Mobile Banking')
+        GROUP BY t.category ORDER BY total DESC
+    """)
     abstract fun getCategoryAnalytics(start: Long, end: Long): Flow<List<CategoryResult>>
 
     @Query("SELECT * FROM transactions WHERE walletId = :walletId ORDER BY date DESC LIMIT :limit")
@@ -35,26 +57,12 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY id DESC LIMIT :limit")
     abstract suspend fun getRecentTransactionsList(limit: Int): List<TransactionEntity>
 
-    @Query("""
-        SELECT * FROM transactions 
-        WHERE (:walletIds IS NULL OR walletId IN (:walletIds))
-        AND (:categories IS NULL OR category IN (:categories))
-        AND (:types IS NULL OR type IN (:types))
-        AND (:query IS NULL OR note LIKE '%' || :query || '%' OR category LIKE '%' || :query || '%' OR merchant LIKE '%' || :query || '%')
-        AND (:startDate IS NULL OR date >= :startDate)
-        AND (:endDate IS NULL OR date <= :endDate)
-        AND (:minAmount IS NULL OR amount >= :minAmount)
-        AND (:maxAmount IS NULL OR amount <= :maxAmount)
-        ORDER BY 
-            CASE WHEN :sortBy = 'DATE' AND :sortOrder = 'DESC' THEN date END DESC,
-            CASE WHEN :sortBy = 'DATE' AND :sortOrder = 'ASC' THEN date END ASC,
-            CASE WHEN :sortBy = 'AMOUNT' AND :sortOrder = 'DESC' THEN amount END DESC,
-            CASE WHEN :sortBy = 'AMOUNT' AND :sortOrder = 'ASC' THEN amount END ASC,
-            CASE WHEN :sortBy = 'CATEGORY' AND :sortOrder = 'ASC' THEN category END ASC,
-            CASE WHEN :sortBy = 'CATEGORY' AND :sortOrder = 'DESC' THEN category END DESC,
-            date DESC
-    """)
-    abstract fun getTransactionsFilteredPaged(
+    @RawQuery(observedEntities = [TransactionEntity::class])
+    abstract fun getTransactionsFilteredPagedRaw(
+        query: SupportSQLiteQuery
+    ): PagingSource<Int, TransactionEntity>
+
+    fun getTransactionsFilteredPaged(
         query: String? = null,
         categories: List<String>? = null,
         types: List<String>? = null,
@@ -65,7 +73,60 @@ abstract class TransactionDao {
         maxAmount: Double? = null,
         sortBy: String = "DATE",
         sortOrder: String = "DESC"
-    ): PagingSource<Int, TransactionEntity>
+    ): PagingSource<Int, TransactionEntity> {
+        val sb = StringBuilder("SELECT * FROM transactions WHERE 1=1")
+        val args = mutableListOf<Any>()
+
+        if (!walletIds.isNullOrEmpty()) {
+            sb.append(" AND walletId IN (${walletIds.joinToString(",") { "?" }})")
+            args.addAll(walletIds)
+        }
+        if (!categories.isNullOrEmpty()) {
+            sb.append(" AND category IN (${categories.joinToString(",") { "?" }})")
+            args.addAll(categories)
+        }
+        if (!types.isNullOrEmpty()) {
+            sb.append(" AND type IN (${types.joinToString(",") { "?" }})")
+            args.addAll(types)
+        }
+        if (!query.isNullOrBlank()) {
+            sb.append(" AND (note LIKE ? OR category LIKE ? OR merchant LIKE ?)")
+            val like = "%$query%"
+            args.addAll(listOf(like, like, like))
+        }
+        if (startDate != null) {
+            sb.append(" AND date >= ?")
+            args.add(startDate)
+        }
+        if (endDate != null) {
+            sb.append(" AND date <= ?")
+            args.add(endDate)
+        }
+        if (minAmount != null) {
+            sb.append(" AND amount >= ?")
+            args.add(minAmount)
+        }
+        if (maxAmount != null) {
+            sb.append(" AND amount <= ?")
+            args.add(maxAmount)
+        }
+
+        val validSort = if (sortBy in listOf("DATE", "AMOUNT", "CATEGORY")) sortBy else "DATE"
+        val validOrder = if (sortOrder == "ASC") "ASC" else "DESC"
+        val col = when (validSort) {
+            "AMOUNT" -> "amount"
+            "CATEGORY" -> "category"
+            else -> "date"
+        }
+        sb.append(" ORDER BY $col $validOrder")
+
+        return getTransactionsFilteredPagedRaw(
+            SimpleSQLiteQuery(
+                sb.toString(),
+                args.toTypedArray()
+            )
+        )
+    }
 
     @Query("""
         SELECT transactions.* FROM transactions
@@ -167,20 +228,24 @@ abstract class TransactionDao {
     }
 
     @Query("""
-        SELECT SUM(CASE WHEN type IN ('Income', 'income') THEN amount ELSE 0 END) as income,
-               SUM(CASE WHEN type IN ('Expense', 'expense') THEN amount ELSE 0 END) as expense
-        FROM transactions 
-        WHERE date BETWEEN :start AND :end
+        SELECT SUM(CASE WHEN t.type IN ('Income', 'income') THEN t.amount ELSE 0 END) as income,
+               SUM(CASE WHEN t.type IN ('Expense', 'expense') THEN t.amount ELSE 0 END) as expense
+        FROM transactions t
+        INNER JOIN wallets w ON t.walletId = w.id
+        WHERE t.date BETWEEN :start AND :end
+        AND w.type IN ('Physical', 'Mobile Banking')
     """)
     abstract fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummaryResult>
 
     @Query("""
-        SELECT strftime('%d/%m', date/1000, 'unixepoch') as label,
-               SUM(amount) as amount,
-               MIN(date) as date
-        FROM transactions 
-        WHERE type IN ('Income', 'income') AND date BETWEEN :start AND :end
-        GROUP BY strftime('%d/%m', date/1000, 'unixepoch')
+        SELECT strftime('%d/%m', t.date/1000, 'unixepoch') as label,
+               SUM(t.amount) as amount,
+               MIN(t.date) as date
+        FROM transactions t
+        INNER JOIN wallets w ON t.walletId = w.id
+        WHERE t.type IN ('Income', 'income') AND t.date BETWEEN :start AND :end
+        AND w.type IN ('Physical', 'Mobile Banking')
+        GROUP BY strftime('%d/%m', t.date/1000, 'unixepoch')
         ORDER BY date ASC
     """)
     abstract fun getIncomeTrendByDay(start: Long, end: Long): Flow<List<IncomeTrendResult>>
@@ -210,13 +275,15 @@ abstract class TransactionDao {
     abstract fun getMonthlySummaries(walletId: Long): Flow<List<MonthlySummary>>
 
     @Query("""
-        SELECT strftime('%d/%m', date/1000, 'unixepoch') as label,
-               SUM(CASE WHEN type IN ('Income', 'income') THEN amount ELSE 0 END) as income,
-               SUM(CASE WHEN type IN ('Expense', 'expense') THEN amount ELSE 0 END) as expense,
-               MIN(date) as date
-        FROM transactions 
-        WHERE date BETWEEN :start AND :end
-        GROUP BY strftime('%Y-%m-%d', date/1000, 'unixepoch')
+        SELECT strftime('%d/%m', t.date/1000, 'unixepoch') as label,
+               SUM(CASE WHEN t.type IN ('Income', 'income') THEN t.amount ELSE 0 END) as income,
+               SUM(CASE WHEN t.type IN ('Expense', 'expense') THEN t.amount ELSE 0 END) as expense,
+               MIN(t.date) as date
+        FROM transactions t
+        INNER JOIN wallets w ON t.walletId = w.id
+        WHERE t.date BETWEEN :start AND :end
+        AND w.type IN ('Physical', 'Mobile Banking')
+        GROUP BY strftime('%Y-%m-%d', t.date/1000, 'unixepoch')
         ORDER BY date ASC
     """)
     abstract fun getDailyTrend(start: Long, end: Long): Flow<List<DailyTrendResult>>

@@ -8,7 +8,6 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import com.nazrul.nextrack.core.ui.theme.NexTheme
-import com.nazrul.nextrack.core.ui.theme.Neutral850
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -20,7 +19,7 @@ fun AppBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = Neutral850,
+        containerColor = NexTheme.colors.surfaceVariant,
         shape = RoundedCornerShape(topStart = NexTheme.radius.xl, topEnd = NexTheme.radius.xl),
         tonalElevation = NexTheme.elevation.none,
         content = content

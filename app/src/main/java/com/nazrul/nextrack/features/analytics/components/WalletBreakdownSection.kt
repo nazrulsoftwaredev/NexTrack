@@ -13,7 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.domain.model.Wallet
-import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.core.ui.theme.NexColors
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 
 @Composable
@@ -91,5 +92,5 @@ fun WalletBreakdownSection(wallets: List<Wallet>) {
 
 @Composable
 private fun getWalletColor(type: String, colors: NexColors): Color = when (type.uppercase()) {
-    "CASH" -> Success400; "MFS" -> Error400; "BANK" -> colors.primary; "SAVINGS" -> Warning400; else -> Accent400
+    "CASH" -> colors.success; "MFS" -> colors.error; "BANK" -> colors.primary; "SAVINGS" -> colors.warning; else -> colors.accent
 }

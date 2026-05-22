@@ -13,6 +13,9 @@ interface WorkLogDao {
     @Query("SELECT * FROM work_logs WHERE id = :id")
     suspend fun getWorkLogById(id: Long): WorkLogEntity?
 
+    @Query("SELECT * FROM work_logs WHERE id = :id")
+    fun getWorkLogFlow(id: Long): Flow<WorkLogEntity?>
+
     @Query("SELECT * FROM work_logs WHERE networkEntityId = :networkEntityId")
     fun getWorkLogsByClient(networkEntityId: Long): Flow<List<WorkLogEntity>>
 

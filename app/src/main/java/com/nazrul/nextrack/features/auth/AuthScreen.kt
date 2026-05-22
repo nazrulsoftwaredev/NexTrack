@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,18 +26,24 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.nazrul.nextrack.R
-import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.core.ui.components.AppButton
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.UUID
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun AuthScreen(
     viewModel: AuthViewModel = hiltViewModel()
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val signInError by viewModel.signInError.collectAsState()
+    val signInError by viewModel.signInError.collectAsStateWithLifecycle()
     var isLoading by remember { mutableStateOf(false) }
 
     LaunchedEffect(signInError) {
@@ -51,12 +56,12 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Neutral900)
+            .background(colors.background)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(32.dp),
+                .padding(spacing.xxxl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -66,23 +71,23 @@ fun AuthScreen(
                 contentDescription = "NexTrack Logo",
                 modifier = Modifier.size(80.dp)
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.lg))
             Text(
                 text = "NexTrack",
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Black,
-                color = Primary500
+                color = colors.primary
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
             Text(
                 text = "Your personal finance companion",
                 style = MaterialTheme.typography.bodyLarge,
-                color = Neutral400,
+                color = colors.textSecondary,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(64.dp))
+            Spacer(modifier = Modifier.height(spacing.massive))
 
-            Button(
+            AppButton(
                 onClick = {
                     isLoading = true
                     scope.launch {
@@ -128,16 +133,15 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Neutral750),
+                containerColor = colors.surfaceVariant,
                 enabled = !isLoading
             ) {
                 if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Primary500, strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = colors.primary, strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text("Signing in...", style = MaterialTheme.typography.titleMedium, color = Neutral400)
+                    Text("Signing in...", style = MaterialTheme.typography.titleMedium, color = colors.textSecondary)
                 } else {
-                    Text("Sign in with Google", style = MaterialTheme.typography.titleMedium, color = Neutral100)
+                    Text("Sign in with Google", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 }
             }
         }
@@ -152,20 +156,20 @@ fun AuthScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Neutral900.copy(alpha = 0.85f)),
+                    .background(colors.background.copy(alpha = 0.85f)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(
-                        color = Primary500,
+                        color = colors.primary,
                         strokeWidth = 3.dp,
                         modifier = Modifier.size(48.dp)
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(spacing.lg))
                     Text(
                         "Signing you in...",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Neutral300
+                        color = colors.textSecondary
                     )
                 }
             }

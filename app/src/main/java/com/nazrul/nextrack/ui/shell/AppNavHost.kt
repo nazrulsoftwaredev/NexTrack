@@ -13,8 +13,7 @@ import com.nazrul.nextrack.ui.navigation.graphs.*
 fun AppNavHost(
     navigator: NexNavigator,
     shellState: AppShellState,
-    onLogout: () -> Unit,
-    onPhotoUpdated: (String) -> Unit
+    onLogout: () -> Unit
 ) {
     NavHost(
         navController = navigator.navController,
@@ -29,7 +28,7 @@ fun AppNavHost(
         walletGraph(navigator, shellState)
         workGraph(navigator, shellState)
         networkGraph(navigator, shellState)
-        settingsGraph(navigator, shellState, onLogout, onPhotoUpdated)
+        settingsGraph(navigator, shellState, onLogout)
         detailsGraph(navigator, shellState)
     }
 }

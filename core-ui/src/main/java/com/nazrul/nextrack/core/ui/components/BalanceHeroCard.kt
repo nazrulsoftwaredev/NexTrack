@@ -29,13 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nazrul.nextrack.core.ui.theme.Neutral100
-import com.nazrul.nextrack.core.ui.theme.Neutral200
-import com.nazrul.nextrack.core.ui.theme.Neutral400
-import com.nazrul.nextrack.core.ui.theme.Neutral750
 import com.nazrul.nextrack.core.ui.theme.NexTheme
-import com.nazrul.nextrack.core.ui.theme.Primary400
-import com.nazrul.nextrack.core.ui.theme.Primary500
 
 @Composable
 fun BalanceHeroCard(
@@ -45,13 +39,23 @@ fun BalanceHeroCard(
     isVisible: Boolean,
     onToggleVisibility: () -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 20.dp)
+    contentPadding: PaddingValues = BalanceHeroCardDefaults.contentPadding
 ) {
-    Column(modifier = modifier
-        .fillMaxWidth()
-        .padding(contentPadding)) {
-        Text(text = greeting, style = MaterialTheme.typography.bodyMedium, color = Neutral400)
-        Spacer(modifier = Modifier.height(12.dp))
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    val radius = NexTheme.radius
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(contentPadding)
+    ) {
+        Text(
+            text = greeting,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary
+        )
+        Spacer(modifier = Modifier.height(spacing.md))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -59,8 +63,11 @@ fun BalanceHeroCard(
         ) {
             Text(
                 text = if (isVisible) balance else "••••••••",
-                style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-1).sp),
-                color = Neutral100,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    letterSpacing = (-1).sp,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = colors.textPrimary,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -71,27 +78,44 @@ fun BalanceHeroCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Neutral750)
+                    .background(colors.surfaceVariant.copy(alpha = 0.4f))
             ) {
                 Icon(
                     imageVector = if (isVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                     contentDescription = null,
-                    tint = Neutral200,
+                    tint = colors.textPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spacing.lg))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clip(RoundedCornerShape(NexTheme.radius.full))
-                .background(Primary500.copy(alpha = 0.1f))
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(radius.full))
+                .background(colors.primary.copy(alpha = 0.1f))
+                .padding(horizontal = spacing.md, vertical = spacing.sm)
         ) {
-            Icon(Icons.Rounded.CallMade, null, tint = Primary400, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(text = trend, style = MaterialTheme.typography.labelLarge, color = Primary400)
+            Icon(
+                imageVector = Icons.Rounded.CallMade,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(spacing.xs))
+            Text(
+                text = trend,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.primary
+            )
         }
     }
+}
+
+object BalanceHeroCardDefaults {
+    val contentPadding: PaddingValues
+        @Composable get() = PaddingValues(
+            horizontal = NexTheme.spacing.xxl,
+            vertical = NexTheme.spacing.xl
+        )
 }

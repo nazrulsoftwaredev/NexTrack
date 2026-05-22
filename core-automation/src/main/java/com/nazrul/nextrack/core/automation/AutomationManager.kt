@@ -44,6 +44,10 @@ class AutomationManager @Inject constructor(
 
     override suspend fun onWorkCompleted(workLog: WorkLog) {
         _events.emit(AutomationEvent.SuggestIncome(workLog))
+        val start = workLog.startTime
+        val end = workLog.endTime
+        val hours = if (start != null && end != null) (end - start) / 3_600_000.0 else 0.0
+        notificationHelper.notifyWorkCompleted(workLog.title, hours)
     }
 
     override suspend fun onTransactionCreated(amount: Double, category: String) {

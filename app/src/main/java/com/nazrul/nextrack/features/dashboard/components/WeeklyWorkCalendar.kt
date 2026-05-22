@@ -130,7 +130,7 @@ private fun DayItem(
         targetValue = when {
             isSelected -> colors.primary
             hasWork -> colors.primary.copy(alpha = 0.12f)
-            else -> colors.surface.copy(alpha = 0.4f)
+            else -> colors.card.copy(alpha = 0.6f)
         },
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "day_container"
@@ -143,7 +143,7 @@ private fun DayItem(
     val borderColor = when {
         isSelected -> colors.primary.copy(alpha = 0.5f)
         hasWork -> colors.primary.copy(alpha = 0.2f)
-        else -> Color.White.copy(alpha = 0.08f)
+        else -> colors.borderSubtle
     }
 
     Surface(
@@ -190,7 +190,8 @@ private fun WorkLogSmallItem(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(NexTheme.radius.md),
-        color = colors.surface.copy(alpha = 0.4f),
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.borderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

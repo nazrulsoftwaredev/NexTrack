@@ -172,7 +172,8 @@ class DueViewModel @Inject constructor(
                     walletId = walletId, networkEntityId = due.networkEntityId, amount = amount,
                     type = if (due.type == DueType.Receivable) "Income" else "Expense",
                     category = if (due.type == DueType.Receivable) "Due Collection" else "Due Payment",
-                    note = "Payment for due: ${due.notes}", date = System.currentTimeMillis()
+                    note = "Payment for due: ${due.notes}", date = System.currentTimeMillis(),
+                    workLogId = due.workLogId
                 ))
                 addTimelineEntryUseCase(
                     title = if (due.type == DueType.Receivable) "Due Collected" else "Due Paid",
@@ -196,6 +197,13 @@ class DueViewModel @Inject constructor(
 
     fun updateDue(due: Due) {
         viewModelScope.launch { dueRepository.updateDue(due); com.nazrul.nextrack.core.ui.components.ToastChannel.success("Due updated") }
+    }
+
+    fun applyFilter(status: String?, search: String, startDate: Long?, endDate: Long?) {
+        _filterStatus.value = status
+        _searchQuery.value = search
+        _startDate.value = startDate
+        _endDate.value = endDate
     }
 
     fun setFilterStatus(status: String?) { _filterStatus.value = status }

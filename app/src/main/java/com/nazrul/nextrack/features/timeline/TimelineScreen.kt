@@ -1,39 +1,30 @@
 package com.nazrul.nextrack.features.timeline
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.nazrul.nextrack.core.domain.model.TimelineEntry
 import com.nazrul.nextrack.core.ui.components.SkeletonLoader
-import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,99 +32,129 @@ fun TimelineScreen(
     onOpenWorkLog: (Long) -> Unit = {},
     onOpenTransaction: (Long) -> Unit = {},
     onOpenDue: (Long) -> Unit = {},
+    searchQuery: String = "",
     viewModel: TimelineViewModel = hiltViewModel()
 ) {
-    val pagedEntries = viewModel.pagedEntries.collectAsLazyPagingItems()
-    val selectedFilter by viewModel.selectedFilter.collectAsState()
-    val startDate by viewModel.startDate.collectAsState()
-    val endDate by viewModel.endDate.collectAsState()
-    val daysWithData by viewModel.daysWithData.collectAsState()
-
-    var showFilterSheet by remember { mutableStateOf(false) }
     val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
 
-    // Staggered entrance animation state
-    var showContent by rememberSaveable { mutableStateOf(false) }
+    val pagedEntries = viewModel.pagedEntries.collectAsLazyPagingItems()
+    val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
+    val startDate by viewModel.startDate.collectAsStateWithLifecycle()
+    val endDate by viewModel.endDate.collectAsStateWithLifecycle()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    LaunchedEffect(searchQuery) { viewModel.setSearchQuery(searchQuery) }
+
+    // Production Optimization: Track filter/search changes for synchronized scroll reset
+    var previousSearch by remember { mutableStateOf(searchQuery) }
+    var previousFilter by remember { mutableStateOf(selectedFilter) }
+    var pendingScrollToTop by remember { mutableStateOf(false) }
+
+    LaunchedEffect(searchQuery, selectedFilter, startDate, endDate) {
+        if (previousSearch != searchQuery || previousFilter != selectedFilter) {
+            pendingScrollToTop = true
+        }
+        previousSearch = searchQuery
+        previousFilter = selectedFilter
+    }
+
+    // ✅ FIX: Wait for Paging to finish loading before resetting scroll
+    var isRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(pagedEntries.loadState.refresh) {
-        if (pagedEntries.loadState.refresh is androidx.paging.LoadState.NotLoading && !showContent) {
-            delay(50)
-            showContent = true
+        if (pagedEntries.loadState.refresh is LoadState.Loading) {
+            isRefreshing = true
+        }
+        if (pagedEntries.loadState.refresh is LoadState.NotLoading && isRefreshing && pendingScrollToTop) {
+            listState.scrollToItem(0)
+            pendingScrollToTop = false
+            isRefreshing = false
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        // Layered radial glow background matching Dashboard
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(400.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF1E3A8A).copy(alpha = 0.12f),
-                            Color.Transparent
-                        ),
-                        radius = 600f
-                    )
-                )
-        )
+    var showFilterSheet by remember { mutableStateOf(false) }
 
+    Box(modifier = Modifier
+        .fillMaxSize()
+        .background(colors.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Filter button + pills
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                com.nazrul.nextrack.core.ui.components.AppFilterPills(
-                    pills = buildList {
-                        if (selectedFilter != TimelineFilter.ALL) add(com.nazrul.nextrack.core.ui.components.FilterPill("Type: ${selectedFilter.name.lowercase().replaceFirstChar { it.uppercase() }}") { viewModel.setFilter(TimelineFilter.ALL) })
-                        if (startDate != null || endDate != null) add(com.nazrul.nextrack.core.ui.components.FilterPill("Date filtered") { viewModel.clearDateRange() })
-                    },
-                    onClearAll = { viewModel.setFilter(TimelineFilter.ALL); viewModel.clearDateRange() },
-                    modifier = Modifier.weight(1f)
-                )
-                com.nazrul.nextrack.core.ui.components.AppFilterButton(
-                    onClick = { showFilterSheet = true },
-                    isActive = selectedFilter != TimelineFilter.ALL || startDate != null
-                )
+            // Filter pills data
+            val pills = remember(selectedFilter, startDate, endDate) {
+                buildList {
+                    if (selectedFilter != TimelineFilter.ALL) add(
+                        com.nazrul.nextrack.core.ui.components.FilterPill(
+                            "Type: ${
+                                selectedFilter.name.lowercase().replaceFirstChar { it.uppercase() }
+                            }"
+                        ) { viewModel.setFilter(TimelineFilter.ALL) })
+                    if (startDate != null || endDate != null) add(
+                        com.nazrul.nextrack.core.ui.components.FilterPill(
+                            "Date filtered"
+                        ) { viewModel.clearDateRange() })
+                }
             }
 
-            if (pagedEntries.itemCount == 0 && pagedEntries.loadState.refresh is androidx.paging.LoadState.Loading) {
-                TimelineSkeleton()
-            } else if (pagedEntries.itemCount == 0) {
-                EmptyTimelineState()
-            } else {
-                StaggeredEntrance(visible = showContent, index = 2) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 100.dp)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 100.dp)
+            ) {
+                // Filter button + pills inside list for stable layout
+                item(key = "filter_header") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.lg, vertical = spacing.sm),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        var lastDateGroup: String? = null
-                        for (index in 0 until pagedEntries.itemCount) {
-                            val entry = pagedEntries[index] ?: continue
-                            val dateGroup = entry.timestamp.toDateGroup()
-                            if (dateGroup != lastDateGroup) {
-                                lastDateGroup = dateGroup
-                                item(key = "header_$dateGroup") {
-                                    DateGroupHeader(dateGroup)
-                                }
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (pills.isNotEmpty()) {
+                                com.nazrul.nextrack.core.ui.components.AppFilterPills(
+                                    pills = pills,
+                                    onClearAll = { viewModel.setFilter(TimelineFilter.ALL); viewModel.clearDateRange() })
                             }
-                            item(key = "entry_${entry.id}") {
-                                val nextEntry = if (index + 1 < pagedEntries.itemCount) pagedEntries.peek(index + 1) else null
-                                val isLastInGroup = nextEntry == null || nextEntry.timestamp.toDateGroup() != dateGroup
-                                ActivityRow(
-                                    entry = entry,
-                                    isLastInGroup = isLastInGroup,
-                                    onClick = {
-                                        when (entry.type) {
-                                            "WORK" -> entry.linkedId?.let { onOpenWorkLog(it) }
-                                            "TRANSACTION" -> entry.linkedId?.let { onOpenTransaction(it) }
-                                            "DUE" -> entry.linkedId?.let { onOpenDue(it) }
+                        }
+                        com.nazrul.nextrack.core.ui.components.AppFilterButton(
+                            onClick = { showFilterSheet = true },
+                            isActive = selectedFilter != TimelineFilter.ALL || startDate != null
+                        )
+                    }
+                }
+
+                if (pagedEntries.itemCount == 0 && pagedEntries.loadState.refresh is LoadState.Loading) {
+                    item { TimelineSkeleton() }
+                } else if (pagedEntries.itemCount == 0 && pagedEntries.loadState.refresh is LoadState.NotLoading) {
+                    item { EmptyTimelineState() }
+                } else {
+                    var lastDateGroup: String? = null
+                    for (index in 0 until pagedEntries.itemCount) {
+                        val entry = pagedEntries[index] ?: continue
+                        val dateGroup = entry.timestamp.toDateGroup()
+                        if (dateGroup != lastDateGroup) {
+                            lastDateGroup = dateGroup
+                            item(key = "header_$dateGroup", contentType = "header") {
+                                DateGroupHeader(dateGroup)
+                            }
+                        }
+                        item(
+                            key = "entry_${entry.id}",
+                            contentType = "activity_row"
+                        ) {
+                            val nextEntry =
+                                if (index + 1 < pagedEntries.itemCount) pagedEntries.peek(index + 1) else null
+                            val isLastInGroup =
+                                nextEntry == null || nextEntry.timestamp.toDateGroup() != dateGroup
+                            ActivityRow(
+                                entry = entry, isLastInGroup = isLastInGroup, onClick = {
+                                    when (entry.type) {
+                                        "WORK" -> entry.linkedId?.let { onOpenWorkLog(it) }
+                                        "TRANSACTION" -> entry.linkedId?.let {
+                                            onOpenTransaction(it)
                                         }
+                                        "DUE" -> entry.linkedId?.let { onOpenDue(it) }
                                     }
-                                )
-                            }
+                                })
                         }
                     }
                 }
@@ -147,12 +168,9 @@ fun TimelineScreen(
                 currentStartDate = startDate,
                 currentEndDate = endDate,
                 onApply = { filter, start, end ->
-                    viewModel.setFilter(filter)
-                    viewModel.setStartDate(start)
-                    viewModel.setEndDate(end)
+                    viewModel.applyFilter(filter, start, end)
                 },
-                onDismiss = { showFilterSheet = false }
-            )
+                onDismiss = { showFilterSheet = false })
         }
     }
 }
@@ -160,14 +178,16 @@ fun TimelineScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineFilterRow(
-    selectedFilter: TimelineFilter,
-    onFilterSelected: (TimelineFilter) -> Unit
+    selectedFilter: TimelineFilter, onFilterSelected: (TimelineFilter) -> Unit
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
 
     LazyColumn(
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
         contentPadding = PaddingValues(horizontal = spacing.screenPadding, vertical = spacing.xs),
     ) {
         item {
@@ -192,7 +212,7 @@ fun TimelineFilterRow(
                             labelColor = colors.textSecondary
                         ),
                         border = null,
-                        shape = RoundedCornerShape(NexTheme.radius.sm)
+                        shape = RoundedCornerShape(radius.sm)
                     )
                 }
             }
@@ -202,21 +222,18 @@ fun TimelineFilterRow(
 
 @Composable
 fun ActivityRow(
-    entry: TimelineEntry,
-    isLastInGroup: Boolean,
-    onClick: () -> Unit
+    entry: TimelineEntry, isLastInGroup: Boolean, onClick: () -> Unit
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+
     val (icon, tint) = when (entry.type) {
         "TRANSACTION" -> {
-            if (entry.title.contains("Income", ignoreCase = true))
-                Icons.Rounded.ArrowUpward to Success400
-            else
-                Icons.Rounded.ArrowDownward to Error500
+            if (entry.title.contains("Income", ignoreCase = true)) Icons.Rounded.ArrowUpward to colors.success
+            else Icons.Rounded.ArrowDownward to colors.error
         }
         "WORK" -> Icons.Rounded.WorkOutline to colors.primary
-        "DUE" -> Icons.Rounded.AccessTime to Warning400
+        "DUE" -> Icons.Rounded.AccessTime to colors.warning
         "TRANSFER" -> Icons.Rounded.SwapHoriz to colors.primary
         else -> Icons.Rounded.Circle to colors.textMuted
     }
@@ -230,43 +247,41 @@ fun ActivityRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = spacing.screenPadding),
-        verticalAlignment = Alignment.Top
+            .padding(horizontal = spacing.screenPadding), verticalAlignment = Alignment.Top
     ) {
         // Timeline connector
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(40.dp)
+            horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(36.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .background(tint.copy(alpha = 0.1f), CircleShape),
+                    .size(36.dp)
+                    .background(tint.copy(alpha = 0.08f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
             if (!isLastInGroup) {
                 Box(
                     modifier = Modifier
-                        .width(2.dp)
-                        .height(32.dp)
+                        .width(1.5.dp)
+                        .height(24.dp)
                         .background(colors.textMuted.copy(alpha = 0.05f))
                 )
             }
         }
 
-        Spacer(modifier = Modifier.width(spacing.lg))
+        Spacer(modifier = Modifier.width(spacing.sm))
 
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(bottom = spacing.xxl)
+                .padding(bottom = spacing.lg)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -274,46 +289,48 @@ fun ActivityRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    val smartTitle = remember(entry.title, entry.content) {
+                        if (entry.type == "TRANSACTION") {
+                            val category = entry.title.substringAfter(": ").trim()
+                            val note = entry.content.substringBefore(" [TxnID").let {
+                                it.substringAfter(" - ").takeIf { part -> part != it } ?: ""
+                            }
+                            if (note.isNotBlank()) "$category • $note" else category
+                        } else {
+                            entry.title
+                        }
+                    }
                     Text(
-                        text = if (entry.type == "TRANSACTION") entry.title.substringAfter(": ").trim() else entry.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
+                        text = smartTitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
                         color = colors.textPrimary,
                         maxLines = 1
                     )
-                    val subtitle = if (entry.type == "TRANSACTION") {
-                        val note = entry.content.substringBefore(" [TxnID").let {
-                            it.substringAfter(" - ").takeIf { part -> part != it } ?: ""
-                        }
-                        if (note.isNotBlank()) "$note • ${entry.timestamp.toTimeStr()}"
-                        else entry.timestamp.toTimeStr()
-                    } else {
-                        "${entry.type.lowercase().replaceFirstChar { it.uppercase() }} • ${entry.timestamp.toTimeStr()}"
-                    }
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
+                        text = entry.timestamp.toDateTimeStr(),
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textMuted
                     )
                 }
 
                 if (amount != null) {
-                    val isIncome = tint == Success400
+                    val isIncome = tint == colors.success
                     Text(
                         text = (if (isIncome) "+" else "-") + amount,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        color = if (isIncome) Success400 else Error500
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isIncome) colors.success else colors.error
                     )
                 }
             }
-            
+
             if (entry.content.isNotBlank() && entry.type != "TRANSACTION") {
-                 Text(
+                Text(
                     text = entry.content,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary,
-                    modifier = Modifier.padding(top = spacing.xs),
+                    modifier = Modifier.padding(top = 2.dp),
                     maxLines = 2
                 )
             }
@@ -325,11 +342,17 @@ fun ActivityRow(
 fun DateGroupHeader(title: String) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+
     Text(
         text = title.uppercase(),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = spacing.screenPadding, end = spacing.screenPadding, top = spacing.xxl, bottom = spacing.lg),
+            .padding(
+                start = spacing.screenPadding,
+                end = spacing.screenPadding,
+                top = spacing.xxl,
+                bottom = spacing.lg
+            ),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Black,
         color = colors.textMuted,
@@ -339,7 +362,10 @@ fun DateGroupHeader(title: String) {
 
 @Composable
 fun TimelineSkeleton() {
+    val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     Column(modifier = Modifier.padding(horizontal = spacing.screenPadding)) {
         repeat(8) {
             Row(
@@ -349,14 +375,17 @@ fun TimelineSkeleton() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SkeletonLoader(
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(NexTheme.radius.xl)
+                    modifier = Modifier.size(40.dp), shape = RoundedCornerShape(radius.xl)
                 )
                 Spacer(modifier = Modifier.width(spacing.lg))
                 Column(modifier = Modifier.weight(1f)) {
-                    SkeletonLoader(modifier = Modifier.width(120.dp).height(16.dp))
+                    SkeletonLoader(modifier = Modifier
+                        .width(120.dp)
+                        .height(spacing.lg))
                     Spacer(modifier = Modifier.height(spacing.sm))
-                    SkeletonLoader(modifier = Modifier.width(80.dp).height(12.dp))
+                    SkeletonLoader(modifier = Modifier
+                        .width(80.dp)
+                        .height(spacing.md))
                 }
             }
         }
@@ -367,9 +396,10 @@ fun TimelineSkeleton() {
 fun EmptyTimelineState() {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -396,23 +426,13 @@ fun EmptyTimelineState() {
 }
 
 // Helpers
-fun Long.toTimeStr(): String {
-    return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(this))
+fun Long.toDateTimeStr(): String {
+    val date = Date(this)
+    val dayFormat = SimpleDateFormat("MMM d", Locale.getDefault())
+    val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
+    return "${dayFormat.format(date)}, ${timeFormat.format(date)}"
 }
 
 fun Long.toDateGroup(): String {
-    val today = Calendar.getInstance()
-    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
-    val time = Calendar.getInstance().apply { timeInMillis = this@toDateGroup }
-
-    return when {
-        isSameDay(today, time) -> "Today"
-        isSameDay(yesterday, time) -> "Yesterday"
-        else -> SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(this))
-    }
-}
-
-private fun isSameDay(c1: Calendar, c2: Calendar): Boolean {
-    return c1.get(Calendar.YEAR) == c2.get(Calendar.YEAR) &&
-            c1.get(Calendar.DAY_OF_YEAR) == c2.get(Calendar.DAY_OF_YEAR)
+    return SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault()).format(Date(this))
 }

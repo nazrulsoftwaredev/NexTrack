@@ -11,6 +11,7 @@ import com.nazrul.nextrack.features.wallet.AddWalletScreen
 import com.nazrul.nextrack.features.wallet.WalletActivityScreen
 import com.nazrul.nextrack.features.wallet.WalletScreen
 import com.nazrul.nextrack.features.wallet.detail.WalletDetailScreen
+import com.nazrul.nextrack.features.wallet.detail.WalletTransactionsScreen
 import com.nazrul.nextrack.navigation.Screen
 import com.nazrul.nextrack.ui.components.ScreenContainer
 import com.nazrul.nextrack.ui.navigation.NavTransitions
@@ -38,10 +39,9 @@ fun NavGraphBuilder.walletGraph(
             shellState = shellState
         ) {
             WalletScreen(
-                onNavigateToAddWallet = { navigator.navigate(Screen.AddWallet.route) },
-                onNavigateToWalletDetail = { id -> navigator.navigate(Screen.WalletDetail.createRoute(id)) },
-                onNavigateToAllActivity = { navigator.navigate(Screen.WalletActivity.route) },
-                searchQuery = shellState.searchQuery
+                onNavigateToAddWallet = { navigator.navigateSub(Screen.AddWallet.route) },
+                onNavigateToWalletDetail = { id -> navigator.navigateSub(Screen.WalletDetail.createRoute(id)) },
+                onNavigateToAllActivity = { navigator.navigateSub(Screen.WalletActivity.route) },
             )
         }
     }
@@ -54,7 +54,21 @@ fun NavGraphBuilder.walletGraph(
         popEnterTransition = { NavTransitions.popEnter },
         popExitTransition = { NavTransitions.popExit }
     ) {
-        WalletDetailScreen(onBackClick = { navigator.back() })
+        WalletDetailScreen(
+            onBackClick = { navigator.back() },
+            onViewAllTransactions = { id -> navigator.navigateSub(Screen.WalletTransactions.createRoute(id)) }
+        )
+    }
+
+    composable(
+        Screen.WalletTransactions.route,
+        arguments = listOf(navArgument("walletId") { type = NavType.LongType }),
+        enterTransition = { NavTransitions.pushEnter },
+        exitTransition = { NavTransitions.pushExit },
+        popEnterTransition = { NavTransitions.popEnter },
+        popExitTransition = { NavTransitions.popExit }
+    ) {
+        WalletTransactionsScreen(onBack = { navigator.back() })
     }
 
     composable(

@@ -1,11 +1,11 @@
 package com.nazrul.nextrack.features.dashboard.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,14 +16,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.domain.model.TimelineEntry
-import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
+
+private enum class TimelineType {
+    Income,
+    Expense,
+    Transfer,
+    Work,
+    Due,
+    Other
+}
 
 @Composable
 fun RecentTimelineList(
@@ -31,40 +41,23 @@ fun RecentTimelineList(
     onEntryClick: (TimelineEntry) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = NexTheme.colors
+
     val spacing = NexTheme.spacing
 
-    val grouped = remember(entries) {
-        entries.groupBy { getDateLabel(it.timestamp) }
-    }
-
-    Surface(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = colors.card.copy(alpha = 0.50f),
-        border = BorderStroke(0.5.dp, colors.borderSubtle)
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
-        Column(modifier = Modifier.padding(spacing.md)) {
-            grouped.entries.forEachIndexed { groupIndex, (dateLabel, items) ->
-                if (groupIndex > 0) {
-                    Spacer(Modifier.height(spacing.md))
-                }
-                // Date header
-                Text(
-                    text = dateLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.textMuted,
-                    modifier = Modifier.padding(bottom = spacing.sm, start = spacing.xs)
+
+        entries
+            .take(8)
+            .forEach { entry ->
+
+                CompactTimelineRow(
+                    entry = entry,
+                    onClick = { onEntryClick(entry) }
                 )
-                // Timeline items
-                items.forEach { entry ->
-                    CompactTimelineRow(
-                        entry = entry,
-                        onClick = { onEntryClick(entry) }
-                    )
-                }
             }
-        }
     }
 }
 
@@ -73,108 +66,186 @@ private fun CompactTimelineRow(
     entry: TimelineEntry,
     onClick: () -> Unit
 ) {
+
     val colors = NexTheme.colors
-    val (icon, tint) = when (entry.type) {
-        "TRANSACTION" -> {
-            if (entry.title.contains("Income", ignoreCase = true))
-                Icons.Rounded.ArrowUpward to Success400
-            else
-                Icons.Rounded.ArrowDownward to Error500
+    val spacing = NexTheme.spacing
+
+    val timelineType = remember(entry.type, entry.title) {
+        when {
+            entry.type == "TRANSACTION" &&
+                    entry.title.contains("Income", ignoreCase = true) ->
+                TimelineType.Income
+
+            entry.type == "TRANSACTION" ->
+                TimelineType.Expense
+
+            entry.type == "TRANSFER" ->
+                TimelineType.Transfer
+
+            entry.type == "WORK" ->
+                TimelineType.Work
+
+            entry.type == "DUE" ->
+                TimelineType.Due
+
+            else ->
+                TimelineType.Other
         }
-        "WORK" -> Icons.Rounded.WorkOutline to colors.primary
-        "DUE" -> Icons.Rounded.AccessTime to Warning400
-        "TRANSFER" -> Icons.Rounded.SwapHoriz to colors.primary
-        else -> Icons.Rounded.Circle to colors.textMuted
+    }
+
+    val accentColor = when (timelineType) {
+        TimelineType.Income -> colors.success
+        TimelineType.Expense -> colors.error
+        TimelineType.Transfer -> colors.primary
+        TimelineType.Work -> colors.primary
+        TimelineType.Due -> colors.warning
+        TimelineType.Other -> colors.textMuted
+    }
+
+    val icon: ImageVector = when (timelineType) {
+        TimelineType.Income ->
+            Icons.AutoMirrored.Rounded.TrendingUp
+
+        TimelineType.Expense ->
+            Icons.Rounded.Payments
+
+        TimelineType.Transfer ->
+            Icons.Rounded.SwapHoriz
+
+        TimelineType.Work ->
+            Icons.Rounded.WorkOutline
+
+        TimelineType.Due ->
+            Icons.Rounded.AccessTime
+
+        TimelineType.Other ->
+            Icons.Rounded.Circle
     }
 
     val amount = remember(entry.content) {
-        val match = Regex("৳[\\d,.]+").find(entry.content)
-        match?.value
+        Regex("৳[\\d,.]+")
+            .find(entry.content)
+            ?.value
+    }
+
+    val title = remember(entry.title, entry.content, entry.type) {
+
+        if (entry.type == "TRANSACTION") {
+
+            val category = entry.title
+                .substringAfter(": ")
+                .trim()
+
+            val note = entry.content
+                .substringBefore(" [TxnID")
+                .substringAfter(" - ", "")
+                .trim()
+
+            if (note.isNotBlank()) {
+                "$category • $note"
+            } else {
+                category
+            }
+
+        } else {
+            entry.title
+        }
+    }
+
+    val formattedDate = remember(entry.timestamp) {
+        formatDateTime(entry.timestamp)
     }
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(NexTheme.radius.sm),
-        color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        shape= RoundedCornerShape(NexTheme.radius.md)
     ) {
+
         Row(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+            modifier = Modifier.padding(
+                horizontal = spacing.md,
+                vertical = 10.dp
+            ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Icon
+
+            // Minimal Icon
             Box(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(tint.copy(alpha = 0.08f)),
+                    .background(accentColor.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center
             ) {
+
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = tint,
+                    tint = accentColor,
                     modifier = Modifier.size(16.dp)
                 )
             }
-            Spacer(Modifier.width(12.dp))
-            // Title + Details
-            Column(modifier = Modifier.weight(1f)) {
+
+            Spacer(modifier = Modifier.width(spacing.sm))
+
+            // Content
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+
                 Text(
-                    text = if (entry.type == "TRANSACTION") entry.title.substringAfter(": ").trim() else entry.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textPrimary,
+                    text = title,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                val subtitle = if (entry.type == "TRANSACTION") {
-                    val note = entry.content.substringBefore(" [TxnID").let {
-                        it.substringAfter(" - ").takeIf { part -> part != it } ?: ""
-                    }
-                    if (note.isNotBlank()) "$note • ${formatTime(entry.timestamp)}"
-                    else formatTime(entry.timestamp)
-                } else {
-                    "${entry.type.lowercase().replaceFirstChar { it.uppercase() }} • ${formatTime(entry.timestamp)}"
-                }
+
                 Text(
-                    text = subtitle,
+                    text = formattedDate,
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
                 )
             }
-            // Amount or Type
-            if (amount != null) {
-                val isPositive = tint == Success400
+
+            // Amount
+            amount?.let {
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                val formattedAmount = remember(timelineType, amount) {
+                    when (timelineType) {
+                        TimelineType.Income -> "+$amount"
+                        TimelineType.Expense -> "-$amount"
+                        else -> amount
+                    }
+                }
+
                 Text(
-                    text = (if (isPositive) "+" else "-") + amount,
-                    style = MaterialTheme.typography.titleMedium,
+                    text = formattedAmount,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isPositive) Success400 else Error500
+                    color = accentColor,
+                    maxLines = 1
                 )
             }
         }
     }
 }
 
-private fun getDateLabel(timestamp: Long): String {
-    val cal = Calendar.getInstance()
-    val today = cal.get(Calendar.DAY_OF_YEAR)
-    val year = cal.get(Calendar.YEAR)
+private fun formatDateTime(timestamp: Long): String {
 
-    cal.timeInMillis = timestamp
-    val txDay = cal.get(Calendar.DAY_OF_YEAR)
-    val txYear = cal.get(Calendar.YEAR)
+    val formatter = SimpleDateFormat(
+        "MMM d • h:mm a",
+        Locale.getDefault()
+    )
 
-    return when {
-        txYear == year && txDay == today -> "Today"
-        txYear == year && txDay == today - 1 -> "Yesterday"
-        else -> SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(timestamp))
-    }
-}
-
-private fun formatTime(timestamp: Long): String {
-    return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(timestamp))
+    return formatter.format(Date(timestamp))
 }

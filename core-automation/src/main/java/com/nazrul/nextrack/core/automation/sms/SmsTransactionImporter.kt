@@ -133,7 +133,9 @@ class SmsTransactionImporter @Inject constructor(
             }
 
             if (batch.isNotEmpty()) {
-                transactionRepository.insertTransactions(batch)
+                for (txn in batch) {
+                    transactionRepository.insertTransactionWithBalanceUpdate(txn)
+                }
             }
 
             val lastMessage = messages.last()
@@ -171,10 +173,8 @@ class SmsTransactionImporter @Inject constructor(
                 walletIndex[digits.takeLast(4)]?.let { return it.id }
             }
         }
-        // Fallback to full matcher
-        SmsAccountMatcher.resolveWallet(wallets, parsed, parser)?.let { return it.id }
-        // Last resort: assign to first available wallet (ensures recent SMS transactions are visible)
-        return wallets.firstOrNull()?.id
+        // Fallback to full matcher — returns null if SMS doesn't match any user-added wallet
+        return SmsAccountMatcher.resolveWallet(wallets, parsed, parser)?.id
     }
 
     data class ImportResult(

@@ -2,6 +2,7 @@ package com.nazrul.nextrack.core.sync.auth
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.nazrul.nextrack.core.common.result.NexException
 import com.nazrul.nextrack.core.domain.model.AuthState
 import com.nazrul.nextrack.core.domain.model.User
 import com.nazrul.nextrack.core.domain.repository.AuthRepository
@@ -61,44 +62,46 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun updateDisplayName(name: String): Result<Unit> = try {
         val profileUpdates = com.google.firebase.auth.userProfileChangeRequest { displayName = name }
         firebaseAuth.currentUser?.updateProfile(profileUpdates)?.await()
-        Result.success(Unit)
-    } catch (e: Exception) { Result.failure(e) }
-
-    override suspend fun updatePhotoUrl(url: String): Result<Unit> = try {
-        val profileUpdates = com.google.firebase.auth.userProfileChangeRequest { photoUri = android.net.Uri.parse(url) }
-        firebaseAuth.currentUser?.updateProfile(profileUpdates)?.await()
+        firebaseAuth.currentUser?.reload()?.await()
         Result.success(Unit)
     } catch (e: Exception) { Result.failure(e) }
 
     override suspend fun deleteAccount(): Result<Unit> {
         return try {
-            // 1. Delete all Firestore data while still authenticated
-            // Optimized to be faster in FirestoreSyncRepositoryImpl
             val firestoreResult = firestoreSyncRepository.deleteAllUserData()
             if (firestoreResult.isFailure) {
                 return Result.failure(
                     firestoreResult.exceptionOrNull() ?: Exception("Failed to delete cloud data")
                 )
             }
-
-            // 2. Delete Firebase Auth account
-            // This may throw FirebaseAuthRecentLoginRequiredException if the user has not logged in recently
             firebaseAuth.currentUser?.delete()?.await()
-
-            // 3. Clear local database and stop workers (only if Auth deletion succeeded)
-            withContext(NonCancellable) {
-                localDataCleaner.clearAll()
-            }
-
+            withContext(NonCancellable) { localDataCleaner.clearAll() }
             Result.success(Unit)
+        } catch (e: com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
+            Timber.w(e, "Re-authentication required for account deletion")
+            Result.failure(NexException.ReAuthRequiredException())
         } catch (e: Exception) {
             Timber.e(e, "Account deletion failed")
-            val message = when (e) {
-                is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException ->
-                    "Sensitive operations require recent login. Please sign out and sign in again before deleting your account."
-                else -> e.message ?: "Unknown error occurred"
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteAccountWithReauth(idToken: String): Result<Unit> {
+        return try {
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            firebaseAuth.currentUser?.reauthenticate(credential)?.await()
+            val firestoreResult = firestoreSyncRepository.deleteAllUserData()
+            if (firestoreResult.isFailure) {
+                return Result.failure(
+                    firestoreResult.exceptionOrNull() ?: Exception("Failed to delete cloud data")
+                )
             }
-            Result.failure(Exception(message))
+            firebaseAuth.currentUser?.delete()?.await()
+            withContext(NonCancellable) { localDataCleaner.clearAll() }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Timber.e(e, "Account deletion with re-auth failed")
+            Result.failure(e)
         }
     }
 

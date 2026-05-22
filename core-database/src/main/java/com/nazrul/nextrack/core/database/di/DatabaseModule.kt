@@ -275,6 +275,19 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_26_27 = object : Migration(26, 27) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `analytics_cache` (
+                    `key` TEXT NOT NULL,
+                    `value` TEXT NOT NULL,
+                    `lastUpdated` INTEGER NOT NULL,
+                    PRIMARY KEY(`key`)
+                )
+            """.trimIndent())
+        }
+    }
+
     private val MIGRATION_27_28 = object : Migration(27, 28) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE dues ADD COLUMN subType TEXT DEFAULT NULL")
@@ -284,6 +297,38 @@ object DatabaseModule {
     private val MIGRATION_28_29 = object : Migration(28, 29) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE wallets ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    private val MIGRATION_29_30 = object : Migration(29, 30) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // 1. Cleanup workflow_templates (keep one per category, delete others and their steps)
+            db.execSQL("""
+                DELETE FROM workflow_templates 
+                WHERE id NOT IN (
+                    SELECT MIN(id) FROM workflow_templates GROUP BY LOWER(category)
+                )
+            """)
+
+            // 2. Cleanup workflow_steps (keep one per templateId + title)
+            db.execSQL("""
+                DELETE FROM workflow_steps 
+                WHERE id NOT IN (
+                    SELECT MIN(id) FROM workflow_steps GROUP BY templateId, LOWER(title)
+                )
+            """)
+
+            // 3. Cleanup work_log_steps (keep one per workLogId + title)
+            db.execSQL("""
+                DELETE FROM work_log_steps 
+                WHERE id NOT IN (
+                    SELECT MIN(id) FROM work_log_steps GROUP BY workLogId, LOWER(title)
+                )
+            """)
+
+            // 4. Create unique indices
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_workflow_steps_templateId_title` ON `workflow_steps` (`templateId`, `title`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_work_log_steps_workLogId_title` ON `work_log_steps` (`workLogId`, `title`)")
         }
     }
 
@@ -301,7 +346,8 @@ object DatabaseModule {
                 MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, 
                 MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, 
                 MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
-                MIGRATION_24_25, MIGRATION_25_26, MIGRATION_27_28, MIGRATION_28_29
+                MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
+                MIGRATION_28_29, MIGRATION_29_30
             )
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {

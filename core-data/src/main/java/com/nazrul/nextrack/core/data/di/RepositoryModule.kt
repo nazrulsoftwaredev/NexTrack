@@ -83,4 +83,10 @@ abstract class RepositoryModule {
     abstract fun bindWorkflowRepository(
         impl: WorkflowRepositoryImpl
     ): WorkflowRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSettingsRepository(
+        impl: SettingsRepositoryImpl
+    ): SettingsRepository
 }

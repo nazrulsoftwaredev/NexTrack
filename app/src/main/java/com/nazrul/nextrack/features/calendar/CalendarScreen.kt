@@ -75,18 +75,26 @@ import com.nazrul.nextrack.features.common.WorkDetailModal
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nazrul.nextrack.core.ui.theme.NexTheme.spacing
 
 @Composable
 fun CalendarScreen(
     onAddWorkLog: (Long) -> Unit = {},
     onOpenLog: (Long) -> Unit = {},
+    searchQuery: String = "",
+    shellState: com.nazrul.nextrack.ui.shell.AppShellState? = null,
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val haptic = LocalHapticFeedback.current
 
-    // Breathing Ambient Background Light (Matching Dashboard)
+    // Breathing Ambient Background Light
     val infiniteTransition = rememberInfiniteTransition(label = "ambient")
     val ambientAlpha by infiniteTransition.animateFloat(
         initialValue = 0.04f, targetValue = 0.08f, animationSpec = infiniteRepeatable(
@@ -94,142 +102,158 @@ fun CalendarScreen(
         ), label = "ambient_alpha"
     )
 
-    val primaryColor = NexTheme.colors.primary
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(NexTheme.colors.background)
-    ) {
-        // Ambient glow
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(ambientAlpha)
-                .graphicsLayer {
-                    translationX = -300f
-                    translationY = -200f
-                }) {
-            Spacer(modifier = Modifier
-                .size(600.dp)
-                .graphicsLayer { alpha = 0.4f }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            listOf(primaryColor, Color.Transparent)
-                        )
-                    )
-                })
-        }
+    val primaryColor = colors.primary
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures { _, dragAmount ->
-                        if (dragAmount > 50 && !uiState.isMonthExpanded) {
-                            viewModel.toggleMonthExpansion()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        } else if (dragAmount < -50 && uiState.isMonthExpanded) {
-                            viewModel.toggleMonthExpansion()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
+    com.nazrul.nextrack.core.ui.components.NexTrackScaffold(
+        topBar = {
+            com.nazrul.nextrack.core.ui.components.AppTopBar(
+                title = "Calendar",
+                subtitle = SimpleDateFormat("MMMM yyyy", LocalLocale.current.platformLocale).format(uiState.selectedDate.time),
+                userInitials = shellState?.userInitials ?: "U",
+                userPhotoUrl = shellState?.userPhotoUrl,
+                onProfileClick = shellState?.onProfileClick ?: {},
+                actions = {
+                    IconButton(onClick = {
+                        viewModel.goToToday()
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }) {
+                        Icon(Icons.Default.Today, "Today", tint = colors.primary)
                     }
-                },
-            contentPadding = PaddingValues(bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xxl)
-        ) {
-
-
-            item {
-                SummarySection(
-                    modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl).padding(top = NexTheme.spacing.screenPadding),
-                    monthlyStats = uiState.monthlyStats
+                }
+            )
+        },
+        floatingActionButton = {
+            Box(modifier = Modifier.padding(bottom = 80.dp)) {
+                com.nazrul.nextrack.core.ui.components.AppFAB(
+                    onClick = { onAddWorkLog(uiState.selectedDate.timeInMillis) },
+                    icon = Icons.Default.Add,
+                    label = "New"
                 )
             }
-
-            item {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = NexTheme.spacing.xxl)
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures { _, dragAmount ->
-                                if (dragAmount > 50) {
-                                    viewModel.navigateMonth(-1)
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                } else if (dragAmount < -50) {
-                                    viewModel.navigateMonth(1)
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                }
-                            }
-                        },
-                    shape = RoundedCornerShape(NexTheme.radius.xl),
-                    color = NexTheme.colors.surface.copy(alpha = 0.4f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
-                ) {
-                    Column(modifier = Modifier.padding(NexTheme.spacing.screenPadding)) {
-                        MonthNavigationHeader(
-                            selectedDate = uiState.selectedDate,
-                            onPreviousMonth = {
-                                viewModel.navigateMonth(-1)
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            },
-                            onNextMonth = {
-                                viewModel.navigateMonth(1)
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            },
-                            onTodayClick = {
-                                viewModel.goToToday()
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            })
-                        Spacer(modifier = Modifier.height(NexTheme.spacing.itemGap))
-                        MonthGridView(
-                            selectedDate = uiState.selectedDate,
-                            workLogsByDate = uiState.workLogsByDate,
-                            onDateSelected = {
-                                viewModel.onDateSelected(it)
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            })
-                    }
-                }
+        }
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Ambient glow
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(ambientAlpha)
+                    .graphicsLayer {
+                        translationX = -300f
+                        translationY = -200f
+                    }) {
+                Spacer(modifier = Modifier
+                    .size(600.dp)
+                    .graphicsLayer { alpha = 0.4f }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                listOf(primaryColor, Color.Transparent)
+                            )
+                        )
+                    })
             }
 
-            val selectedDateKey =
-                "${uiState.selectedDate.get(Calendar.YEAR)}-${uiState.selectedDate.get(Calendar.MONTH)}-${
-                    uiState.selectedDate.get(Calendar.DAY_OF_MONTH)
-                }"
-            val logsForSelectedDate =
-                uiState.workLogsByDate[selectedDateKey]?.sortedBy { it.startTime } ?: emptyList()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(
+                    start = spacing.screenPadding,
+                    end = spacing.screenPadding,
+                    bottom = 100.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing.lg)
+            ) {
+                item {
+                    SummarySection(
+                        modifier = Modifier.padding(top = spacing.sm),
+                        monthlyStats = uiState.monthlyStats
+                    )
+                }
 
-            if (logsForSelectedDate.isEmpty()) {
                 item {
-                    EmptyState(
-                        modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl),
-                        onAddWorkLog = { onAddWorkLog(uiState.selectedDate.timeInMillis) }
-                    )
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(Unit) {
+                                detectHorizontalDragGestures { _, dragAmount ->
+                                    if (dragAmount > 65) {
+                                        viewModel.navigateMonth(-1)
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    } else if (dragAmount < -65) {
+                                        viewModel.navigateMonth(1)
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                }
+                            },
+                        shape = RoundedCornerShape(radius.xl),
+                        color = colors.surface.copy(alpha = 0.4f),
+                        border = BorderStroke(1.dp, colors.divider.copy(alpha = 0.1f))
+                    ) {
+                        Column(modifier = Modifier.padding(spacing.lg)) {
+                            MonthNavigationHeader(
+                                selectedDate = uiState.selectedDate,
+                                onPreviousMonth = {
+                                    viewModel.navigateMonth(-1)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onNextMonth = {
+                                    viewModel.navigateMonth(1)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                })
+                            Spacer(modifier = Modifier.height(spacing.md))
+                            MonthGridView(
+                                selectedDate = uiState.selectedDate,
+                                workLogsByDate = uiState.workLogsByDate,
+                                onDateSelected = {
+                                    viewModel.onDateSelected(it)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                })
+                        }
+                    }
                 }
-            } else {
-                item {
-                    val isSelectedToday = isSameDay(uiState.selectedDate, Calendar.getInstance())
-                    Text(
-                        if (isSelectedToday) "Today" else SimpleDateFormat(
-                            "EEEE, dd MMM",
-                            LocalLocale.current.platformLocale
-                        ).format(uiState.selectedDate.time),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = NexTheme.colors.textPrimary,
-                        modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl)
-                    )
-                }
-                items(logsForSelectedDate, key = { it.id }) { log ->
-                    ModernAgendaCard(
-                        modifier = Modifier.padding(horizontal = NexTheme.spacing.xxl),
-                        workLog = log, onClick = {
-                            onOpenLog(log.id)
-                        })
+
+                val selectedDateKey =
+                    "${uiState.selectedDate.get(Calendar.YEAR)}-${uiState.selectedDate.get(Calendar.MONTH)}-${
+                        uiState.selectedDate.get(Calendar.DAY_OF_MONTH)
+                    }"
+                val logsForSelectedDate =
+                    (uiState.workLogsByDate[selectedDateKey]?.sortedBy { it.startTime } ?: emptyList())
+                        .filter { log ->
+                            searchQuery.isBlank() || log.title.contains(searchQuery, true) ||
+                                    log.category.contains(searchQuery, true) ||
+                                    log.description.contains(searchQuery, true)
+                        }
+
+                if (logsForSelectedDate.isEmpty()) {
+                    item {
+                        EmptyState(
+                            onAddWorkLog = { onAddWorkLog(uiState.selectedDate.timeInMillis) }
+                        )
+                    }
+                } else {
+                    item {
+                        val isSelectedToday = isSameDay(uiState.selectedDate, Calendar.getInstance())
+                        Text(
+                            text = if (isSelectedToday) "Today" else SimpleDateFormat(
+                                "EEEE, dd MMM",
+                                LocalLocale.current.platformLocale
+                            ).format(uiState.selectedDate.time),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(top = spacing.sm)
+                        )
+                    }
+                    items(logsForSelectedDate, key = { it.id }) { log ->
+                        ModernAgendaCard(
+                            workLog = log,
+                            onClick = { onOpenLog(log.id) }
+                        )
+                    }
                 }
             }
         }
@@ -247,23 +271,26 @@ fun SummarySection(
     monthlyStats: SummaryStats,
     modifier: Modifier = Modifier
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     Surface(
         modifier = modifier
             .fillMaxWidth(),
-        shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = NexTheme.colors.background.copy(alpha = 0.42f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+        shape = RoundedCornerShape(radius.xl),
+        color = colors.background.copy(alpha = 0.42f),
     ) {
         Box(
             modifier = Modifier
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            NexTheme.colors.primary.copy(alpha = 0.15f), Color.Transparent
+                            colors.primary.copy(alpha = 0.15f), Color.Transparent
                         ), radius = 800f
                     )
                 )
-                .padding(NexTheme.spacing.xxl)
+                .padding(spacing.xxl)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -274,16 +301,16 @@ fun SummarySection(
                     Text(
                         text = "Monthly Revenue",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = NexTheme.colors.textSecondary,
+                        color = colors.textSecondary,
                         fontWeight = FontWeight.Normal
                     )
 
-                    Spacer(modifier = Modifier.height(NexTheme.spacing.xs))
+                    Spacer(modifier = Modifier.height(spacing.xs))
 
                     Text(
                         text = "৳${monthlyStats.totalEarnings.toInt()}",
                         style = MaterialTheme.typography.displaySmall,
-                        color = NexTheme.colors.textPrimary,
+                        color = colors.textPrimary,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -292,19 +319,19 @@ fun SummarySection(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.lg)
                 ) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "Project Success",
                             style = MaterialTheme.typography.labelSmall,
-                            color = NexTheme.colors.textMuted,
+                            color = colors.textMuted,
                             fontWeight = FontWeight.Normal
                         )
                         Text(
                             text = "${monthlyStats.completedTasks}/${monthlyStats.totalTasks}",
                             style = MaterialTheme.typography.titleMedium,
-                            color = NexTheme.colors.success,
+                            color = colors.success,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -312,8 +339,8 @@ fun SummarySection(
                     CircularProgressIndicator(
                         progress = { if (monthlyStats.totalTasks > 0) monthlyStats.completedTasks.toFloat() / monthlyStats.totalTasks else 0f },
                         modifier = Modifier.size(36.dp),
-                        color = NexTheme.colors.success,
-                        trackColor = NexTheme.colors.surfaceVariant,
+                        color = colors.success,
+                        trackColor = colors.surfaceVariant,
                         strokeWidth = 3.dp
                     )
                 }
@@ -327,27 +354,30 @@ fun ModernAgendaCard(
     workLog: WorkLog, onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     val locale = LocalLocale.current.platformLocale
     val timeFormat = remember(locale) { SimpleDateFormat("hh:mm a", locale) }
     val startTime = workLog.startTime?.let { timeFormat.format(Date(it)) } ?: "Flexible"
 
-    val primaryColor = NexTheme.colors.primary
+    val primaryColor = colors.primary
     val categoryColor = getCategoryColor(workLog.category, primaryColor)
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(NexTheme.radius.xl))
+            .clip(RoundedCornerShape(radius.xl))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = NexTheme.colors.surface.copy(alpha = 0.2f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+        shape = RoundedCornerShape(radius.xl),
+        color = colors.surface.copy(alpha = 0.2f),
     ) {
         Row(
             modifier = Modifier
                 .height(IntrinsicSize.Min)
-                .padding(NexTheme.spacing.screenPadding),
-            horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)
+                .padding(spacing.screenPadding),
+            horizontalArrangement = Arrangement.spacedBy(spacing.lg)
         ) {
             Box(
                 modifier = Modifier
@@ -359,7 +389,7 @@ fun ModernAgendaCard(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.xs)
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -370,7 +400,7 @@ fun ModernAgendaCard(
                         text = workLog.title,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
-                        color = NexTheme.colors.textPrimary
+                        color = colors.textPrimary
                     )
 
                     if (workLog.income > 0) {
@@ -378,49 +408,49 @@ fun ModernAgendaCard(
                             text = "৳${workLog.income.toInt()}",
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = NexTheme.colors.textPrimary
+                            color = colors.textPrimary
                         )
                     }
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = workLog.category,
                         style = MaterialTheme.typography.labelMedium,
-                        color = NexTheme.colors.textMuted
+                        color = colors.textMuted
                     )
 
                     Box(
                         modifier = Modifier
                             .size(3.dp)
                             .clip(CircleShape)
-                            .background(NexTheme.colors.textMuted)
+                            .background(colors.textMuted)
                     )
 
                     Text(
                         text = startTime,
                         style = MaterialTheme.typography.labelMedium,
-                        color = NexTheme.colors.textMuted
+                        color = colors.textMuted
                     )
 
                     if (workLog.status == "Completed") {
-                        Spacer(modifier = Modifier.width(NexTheme.spacing.xs))
+                        Spacer(modifier = Modifier.width(spacing.xs))
                         Box(
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(NexTheme.colors.success.copy(alpha = 0.8f))
+                                .background(colors.success.copy(alpha = 0.8f))
                         )
                     } else if (workLog.status == "In Progress") {
-                        Spacer(modifier = Modifier.width(NexTheme.spacing.xs))
+                        Spacer(modifier = Modifier.width(spacing.xs))
                         Box(
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(NexTheme.colors.primary.copy(alpha = 0.8f))
+                                .background(colors.primary.copy(alpha = 0.8f))
                         )
                     }
                 }
@@ -431,25 +461,29 @@ fun ModernAgendaCard(
 
 @Composable
 fun EmptyState(onAddWorkLog: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = NexTheme.spacing.huge),
+            .padding(vertical = spacing.huge),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)
+        verticalArrangement = Arrangement.spacedBy(spacing.lg)
     ) {
         Text(
             "Nothing planned today",
             style = MaterialTheme.typography.titleMedium,
-            color = NexTheme.colors.textSecondary,
+            color = colors.textSecondary,
             fontWeight = FontWeight.SemiBold
         )
         TextButton(
             onClick = onAddWorkLog,
-            contentPadding = PaddingValues(horizontal = NexTheme.spacing.xxl, vertical = NexTheme.spacing.sm)
+            contentPadding = PaddingValues(horizontal = spacing.xxl, vertical = spacing.sm)
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(NexTheme.spacing.sm))
+            Spacer(modifier = Modifier.width(spacing.sm))
             Text(
                 "Add Work Log",
                 style = MaterialTheme.typography.labelLarge,
@@ -476,8 +510,11 @@ fun MonthNavigationHeader(
     selectedDate: Calendar,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    onTodayClick: () -> Unit
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     val locale = LocalLocale.current.platformLocale
     val monthFormat = remember(locale) { SimpleDateFormat("MMMM yyyy", locale) }
     val dateFormat = remember(locale) { SimpleDateFormat("EEEE, dd MMM", locale) }
@@ -492,33 +529,22 @@ fun MonthNavigationHeader(
                 text = dateFormat.format(selectedDate.time),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = NexTheme.colors.textPrimary
+                color = colors.textPrimary
             )
             Text(
                 text = monthFormat.format(selectedDate.time),
                 style = MaterialTheme.typography.labelSmall,
-                color = NexTheme.colors.textSecondary,
+                color = colors.textSecondary,
                 fontWeight = FontWeight.Medium
             )
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = onTodayClick, modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    Icons.Default.Today,
-                    contentDescription = "Today",
-                    tint = NexTheme.colors.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(NexTheme.spacing.xs))
             IconButton(onClick = onPreviousMonth, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = NexTheme.colors.textSecondary)
+                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = colors.textSecondary)
             }
             IconButton(onClick = onNextMonth, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = NexTheme.colors.textSecondary)
+                Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = colors.textSecondary)
             }
         }
     }
@@ -530,6 +556,10 @@ fun MonthGridView(
     workLogsByDate: Map<String, List<WorkLog>>,
     onDateSelected: (Calendar) -> Unit
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     val baseCalendar = remember(selectedDate.get(Calendar.MONTH), selectedDate.get(Calendar.YEAR)) {
         (selectedDate.clone() as Calendar).apply {
             set(Calendar.DAY_OF_MONTH, 1)
@@ -539,30 +569,28 @@ fun MonthGridView(
     val daysInMonth = baseCalendar.getActualMaximum(Calendar.DAY_OF_MONTH)
     val firstDayOfWeek = (baseCalendar.get(Calendar.DAY_OF_WEEK) - 1)
 
-    Column {
-        Row(modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(bottom = spacing.sm)) {
             listOf("S", "M", "T", "W", "T", "F", "S").forEach { day ->
                 Text(
                     text = day,
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.sp,
-                    color = NexTheme.colors.textPrimary.copy(alpha = 0.3f)
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    color = colors.textMuted
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(NexTheme.spacing.sm))
-
         var currentDay = 1
         for (week in 0..5) {
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (dayOfWeek in 0..6) {
                     if ((week == 0 && dayOfWeek < firstDayOfWeek) || currentDay > daysInMonth) {
                         Box(modifier = Modifier
                             .weight(1f)
-                            .aspectRatio(1.2f))
+                            .aspectRatio(0.85f))
                     } else {
                         val dayDate = (baseCalendar.clone() as Calendar).apply {
                             set(Calendar.DAY_OF_MONTH, currentDay)
@@ -576,24 +604,23 @@ fun MonthGridView(
                         val hasLogs = logs.isNotEmpty()
 
                         val logDensity = (logs.size * 0.2f).coerceAtMost(0.6f)
-                        val primaryColor = NexTheme.colors.primary
+                        val primaryColor = colors.primary
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .aspectRatio(1f)
-                                .padding(2.dp)
+                                .aspectRatio(0.85f)
                                 .then(
                                     if (isSelected) {
                                         Modifier.shadow(
                                             elevation = 10.dp,
-                                            shape = RoundedCornerShape(NexTheme.radius.md),
+                                            shape = RoundedCornerShape(radius.md),
                                             ambientColor = primaryColor.copy(alpha = 0.4f),
                                             spotColor = primaryColor.copy(alpha = 0.4f)
                                         )
                                     } else Modifier
                                 )
-                                .clip(RoundedCornerShape(NexTheme.radius.md))
+                                .clip(RoundedCornerShape(radius.md))
                                 .background(
                                     color = when {
                                         isSelected -> primaryColor
@@ -610,28 +637,28 @@ fun MonthGridView(
                             ) {
                                 Text(
                                     text = currentDay.toString(),
-                                    color = if (isSelected) Color.White else NexTheme.colors.textPrimary,
-                                    fontSize = 13.sp,
+                                    color = if (isSelected) colors.textPrimary else colors.textPrimary,
+                                    fontSize = 14.sp,
                                     fontWeight = if (isSelected || hasLogs) FontWeight.Bold else FontWeight.Medium
                                 )
 
                                 if (hasLogs) {
-                                    Spacer(modifier = Modifier.height(NexTheme.spacing.xs))
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         logs.take(3).forEach { log ->
                                             val dotColor = when (log.status) {
-                                                "Completed" -> NexTheme.colors.success
+                                                "Completed" -> colors.success
                                                 "In Progress" -> primaryColor
-                                                else -> Color(0xFFFFA500)
+                                                else -> colors.warning
                                             }
                                             Box(
                                                 modifier = Modifier
-                                                    .size(4.dp)
+                                                    .size(5.dp)
                                                     .clip(CircleShape)
                                                     .background(
-                                                        if (isSelected) Color.White.copy(0.8f)
+                                                        if (isSelected) colors.textPrimary.copy(0.8f)
                                                         else dotColor.copy(0.8f)
                                                     )
                                             )

@@ -35,10 +35,10 @@ import androidx.compose.ui.zIndex
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.domain.model.Item
 import com.nazrul.nextrack.core.ui.components.AppBottomSheet
-import com.nazrul.nextrack.core.ui.components.PremiumSearchInput
+import com.nazrul.nextrack.core.ui.components.textField.InputSearchTextField
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
-import com.nazrul.nextrack.core.ui.components.AppTextField
+import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import kotlinx.coroutines.delay
@@ -52,6 +52,7 @@ fun TransactionDetailModal(
     transaction: Transaction, onDismiss: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("dd MMMM yyyy, hh:mm a", Locale.getDefault()) }
+    val colors = NexTheme.colors
 
     AppBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -70,12 +71,12 @@ fun TransactionDetailModal(
                         text = transaction.category,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = colors.textPrimary
                     )
                     Text(
                         text = transaction.type,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (transaction.type == "Income") Success else Warning,
+                        color = if (transaction.type == "Income") colors.success else colors.warning,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -84,11 +85,11 @@ fun TransactionDetailModal(
                     text = "${if (transaction.type == "Income") "+" else "-"} ${transaction.amount.formatToBDT()}",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Black,
-                    color = if (transaction.type == "Income") Success else Error
+                    color = if (transaction.type == "Income") colors.success else colors.error
                 )
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            HorizontalDivider(color = colors.divider)
 
             DetailItem(label = "Date & Time", value = dateFormat.format(Date(transaction.date)))
 
@@ -115,6 +116,7 @@ fun DueItemDetailModal(
     item: DueItem, onDismiss: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("dd MMMM yyyy, hh:mm a", Locale.getDefault()) }
+    val colors = NexTheme.colors
 
     AppBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -133,12 +135,12 @@ fun DueItemDetailModal(
                         text = item.name,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = colors.textPrimary
                     )
                     Text(
                         text = if (item.isPaid) "Paid" else "Pending",
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (item.isPaid) Success else Warning,
+                        color = if (item.isPaid) colors.success else colors.warning,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -147,11 +149,11 @@ fun DueItemDetailModal(
                     text = item.totalPrice.formatToBDT(),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Black,
-                    color = if (item.isPaid) Success else Color.White
+                    color = if (item.isPaid) colors.success else colors.textPrimary
                 )
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            HorizontalDivider(color = colors.divider)
 
             Row(Modifier.fillMaxWidth()) {
                 DetailItem(
@@ -181,16 +183,17 @@ fun DueItemDetailModal(
 
 @Composable
 private fun DetailItem(label: String, value: String, modifier: Modifier = Modifier) {
+    val colors = NexTheme.colors
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.75f)
+            color = colors.textSecondary
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodyLarge,
-            color = Color.White,
+            color = colors.textPrimary,
             fontWeight = FontWeight.Medium
         )
     }
@@ -203,6 +206,7 @@ fun WorkDetailModal(
 ) {
     val dateFormat = remember { SimpleDateFormat("dd MMMM yyyy", Locale.getDefault()) }
     val timeFormat = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
+    val colors = NexTheme.colors
 
     AppBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -222,35 +226,35 @@ fun WorkDetailModal(
                         text = workLog.title,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = colors.textPrimary
                     )
                     Text(
                         text = workLog.category,
                         style = MaterialTheme.typography.labelLarge,
-                        color = Primary,
+                        color = colors.primary,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
                 Surface(
                     color = when (workLog.status) {
-                        "Completed" -> Success.copy(alpha = 0.1f)
-                        "In Progress" -> Warning.copy(alpha = 0.1f)
-                        else -> Primary.copy(alpha = 0.1f)
+                        "Completed" -> colors.success.copy(alpha = 0.1f)
+                        "In Progress" -> colors.warning.copy(alpha = 0.1f)
+                        else -> colors.primary.copy(alpha = 0.1f)
                     }, shape = RoundedCornerShape(8.dp), border = BorderStroke(
                         1.dp, when (workLog.status) {
-                            "Completed" -> Success
-                            "In Progress" -> Warning
-                            else -> Primary
+                            "Completed" -> colors.success
+                            "In Progress" -> colors.warning
+                            else -> colors.primary
                         }.copy(alpha = 0.3f)
                     )
                 ) {
                     Text(
                         text = workLog.status,
                         color = when (workLog.status) {
-                            "Completed" -> Success
-                            "In Progress" -> Warning
-                            else -> Primary
+                            "Completed" -> colors.success
+                            "In Progress" -> colors.warning
+                            else -> colors.primary
                         },
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -263,19 +267,19 @@ fun WorkDetailModal(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .background(colors.surfaceVariant.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
                         .padding(12.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(Primary.copy(alpha = 0.1f)),
+                            .background(colors.primary.copy(alpha = 0.1f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             client.name.take(1).uppercase(),
-                            color = Primary,
+                            color = colors.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -284,19 +288,19 @@ fun WorkDetailModal(
                         Text(
                             "Client",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.75f)
+                            color = colors.textSecondary
                         )
                         Text(
                             client.name,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = Color.White,
+                            color = colors.textPrimary,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            HorizontalDivider(color = colors.divider)
 
             Row(Modifier.fillMaxWidth()) {
                 DetailItem(
@@ -402,6 +406,7 @@ private fun AddTransactionModal(
     var note by remember { mutableStateOf("") }
 
     val focusRequester = remember { FocusRequester() }
+    val colors = NexTheme.colors
 
     // Auto-focus amount field
     LaunchedEffect(Unit) {
@@ -430,7 +435,7 @@ private fun AddTransactionModal(
                 text = if (type == "Income") "Quick Income" else "Quick Expense",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = colors.textPrimary
             )
 
             // Wallet Selection as Cards
@@ -438,7 +443,7 @@ private fun AddTransactionModal(
                 Text(
                     text = "Select Wallet",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.75f)
+                    color = colors.textSecondary
                 )
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -487,9 +492,9 @@ private fun AddTransactionModal(
                             .fillMaxWidth()
                             .padding(top = 60.dp) // Position below text field
                             .zIndex(1f), // Ensure it's on top
-                        color = Surface,
+                        color = colors.card,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+                        border = BorderStroke(1.dp, colors.borderSubtle),
                         tonalElevation = 8.dp
                     ) {
                         Column {
@@ -503,9 +508,9 @@ private fun AddTransactionModal(
                                             showSuggestions = false
                                         }
                                         .padding(16.dp),
-                                    color = Color.White)
+                                    color = colors.textPrimary)
                                 if (entity != filteredEntities.last()) {
-                                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                    HorizontalDivider(color = colors.divider)
                                 }
                             }
                         }
@@ -534,9 +539,9 @@ private fun AddTransactionModal(
                             onClick = { type = t },
                             modifier = Modifier.weight(1f),
                             containerColor = if (isSelected) {
-                                if (t == "Income") Success else Warning
-                            } else Color.White.copy(alpha = 0.1f),
-                            contentColor = if (isSelected) Color.Black else Color.White
+                                if (t == "Income") colors.success else colors.warning
+                            } else colors.surfaceVariant.copy(alpha = 0.3f),
+                            contentColor = if (isSelected) Color.White else colors.textPrimary
                         ) {
                             Text(t)
                         }
@@ -567,14 +572,15 @@ private fun AddTransactionModal(
 fun WalletSmallCard(
     wallet: Wallet, isSelected: Boolean, onClick: () -> Unit
 ) {
+    val colors = NexTheme.colors
     Box(
         modifier = Modifier
             .width(130.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) Primary.copy(alpha = 0.15f) else Surface)
+            .background(if (isSelected) colors.primary.copy(alpha = 0.15f) else colors.card)
             .border(
                 width = 2.dp,
-                color = if (isSelected) Primary else Color.White.copy(alpha = 0.08f),
+                color = if (isSelected) colors.primary else colors.borderSubtle,
                 shape = RoundedCornerShape(16.dp)
             )
             .clickable(onClick = onClick)
@@ -584,19 +590,19 @@ fun WalletSmallCard(
             Icon(
                 imageVector = Icons.Default.AccountBalanceWallet,
                 contentDescription = null,
-                tint = if (isSelected) Primary else Color.White.copy(alpha = 0.4f),
+                tint = if (isSelected) colors.primary else colors.textMuted,
                 modifier = Modifier.size(20.dp)
             )
             Text(
                 text = wallet.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = if (isSelected) Primary else Color.White,
+                color = if (isSelected) colors.primary else colors.textPrimary,
                 maxLines = 1
             )
             Text(
                 text = "৳${wallet.balance}",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.75f),
+                color = colors.textSecondary,
                 fontSize = 10.sp
             )
         }
@@ -616,6 +622,7 @@ fun AddWalletModal(
 
     val walletTypes = listOf("Physical", "MFS", "Bank")
     val focusRequester = remember { FocusRequester() }
+    val colors = NexTheme.colors
 
     LaunchedEffect(Unit) {
         delay(300)
@@ -636,7 +643,7 @@ fun AddWalletModal(
                 text = "Add New Wallet",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = colors.textPrimary
             )
 
             AppTextField(
@@ -746,6 +753,7 @@ private fun AddPayableContent(
 
     val focusRequester = remember { FocusRequester() }
     val dateFormat = remember { SimpleDateFormat("dd MMMM, yyyy", Locale.getDefault()) }
+    val colors = NexTheme.colors
 
     val totalSteps = if (selectedSubType == PayableSubType.Store) 2 else 5
     val isLastStep = step >= totalSteps
@@ -796,11 +804,11 @@ private fun AddPayableContent(
                 },
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = colors.textPrimary,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White.copy(alpha = 0.75f))
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.textSecondary)
             }
         }
 
@@ -811,34 +819,34 @@ private fun AddPayableContent(
                     Surface(
                         onClick = { selectedSubType = PayableSubType.Individual },
                         shape = RoundedCornerShape(16.dp),
-                        color = if (selectedSubType == PayableSubType.Individual) Primary.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.08f),
-                        border = BorderStroke(1.dp, if (selectedSubType == PayableSubType.Individual) Primary.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.1f)),
+                        color = if (selectedSubType == PayableSubType.Individual) colors.primary.copy(alpha = 0.1f) else colors.card,
+                        border = BorderStroke(1.dp, if (selectedSubType == PayableSubType.Individual) colors.primary.copy(alpha = 0.3f) else colors.borderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Default.Person, null, tint = if (selectedSubType == PayableSubType.Individual) Primary else Color.White.copy(alpha = 0.75f))
+                            Icon(Icons.Default.Person, null, tint = if (selectedSubType == PayableSubType.Individual) colors.primary else colors.textSecondary)
                             Column(Modifier.weight(1f)) {
-                                Text("Individual", fontWeight = FontWeight.Bold, color = Color.White)
-                                Text("Borrowed money from a person", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+                                Text("Individual", fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                                Text("Borrowed money from a person", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             }
-                            if (selectedSubType == PayableSubType.Individual) Icon(Icons.Default.CheckCircle, null, tint = Primary)
+                            if (selectedSubType == PayableSubType.Individual) Icon(Icons.Default.CheckCircle, null, tint = colors.primary)
                         }
                     }
 
                     Surface(
                         onClick = { selectedSubType = PayableSubType.Store },
                         shape = RoundedCornerShape(16.dp),
-                        color = if (selectedSubType == PayableSubType.Store) Primary.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.08f),
-                        border = BorderStroke(1.dp, if (selectedSubType == PayableSubType.Store) Primary.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.1f)),
+                        color = if (selectedSubType == PayableSubType.Store) colors.primary.copy(alpha = 0.1f) else colors.card,
+                        border = BorderStroke(1.dp, if (selectedSubType == PayableSubType.Store) colors.primary.copy(alpha = 0.3f) else colors.borderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Default.Store, null, tint = if (selectedSubType == PayableSubType.Store) Primary else Color.White.copy(alpha = 0.75f))
+                            Icon(Icons.Default.Store, null, tint = if (selectedSubType == PayableSubType.Store) colors.primary else colors.textSecondary)
                             Column(Modifier.weight(1f)) {
-                                Text("Store / Company", fontWeight = FontWeight.Bold, color = Color.White)
-                                Text("Credit purchases — track items", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+                                Text("Store / Company", fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                                Text("Credit purchases — track items", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             }
-                            if (selectedSubType == PayableSubType.Store) Icon(Icons.Default.CheckCircle, null, tint = Primary)
+                            if (selectedSubType == PayableSubType.Store) Icon(Icons.Default.CheckCircle, null, tint = colors.primary)
                         }
                     }
                 }
@@ -854,10 +862,10 @@ private fun AddPayableContent(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Select Person", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f))
+                        Text("Select Person", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
 
                         if (selectedEntity == null) {
-                            PremiumSearchInput(
+                            InputSearchTextField(
                                 value = clientQuery,
                                 onValueChange = { clientQuery = it; showClientSuggestions = true },
                                 placeholder = "Type to search...",
@@ -873,7 +881,7 @@ private fun AddPayableContent(
                                         items(filteredEntities) { entity ->
                                             SuggestionRow(
                                                 title = entity.name, subtitle = "Contact",
-                                                icon = Icons.Default.Person, color = Primary,
+                                                icon = Icons.Default.Person, color = colors.primary,
                                                 onClick = { selectedEntity = entity; showClientSuggestions = false; clientQuery = "" }
                                             )
                                         }
@@ -883,15 +891,15 @@ private fun AddPayableContent(
                         } else {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Primary.copy(alpha = 0.1f),
-                                border = BorderStroke(1.dp, Primary.copy(alpha = 0.2f)),
+                                color = colors.primary.copy(alpha = 0.1f),
+                                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.2f)),
                                 modifier = Modifier.fillMaxWidth().clickable { selectedEntity = null }
                             ) {
                                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Person, null, tint = Primary)
+                                    Icon(Icons.Default.Person, null, tint = colors.primary)
                                     Spacer(Modifier.width(12.dp))
-                                    Text(selectedEntity!!.name, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                    Icon(Icons.Default.Close, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                                    Text(selectedEntity!!.name, color = colors.textPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Icon(Icons.Default.Close, null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -922,14 +930,15 @@ private fun AddPayableContent(
                 Surface(
                     onClick = { showDatePicker = true },
                     shape = RoundedCornerShape(12.dp),
-                    color = Color.White.copy(alpha = 0.08f),
+                    color = colors.card,
+                    border = BorderStroke(1.dp, colors.borderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Default.CalendarToday, null, tint = Primary)
+                        Icon(Icons.Default.CalendarToday, null, tint = colors.primary)
                         Column {
-                            Text("Expected Date", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
-                            Text(dateFormat.format(Date(dueDate)), style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Expected Date", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Text(dateFormat.format(Date(dueDate)), style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -943,7 +952,8 @@ private fun AddPayableContent(
                 AppButton(
                     text = "Back", onClick = { step-- },
                     modifier = Modifier.weight(1f),
-                    containerColor = Color.White.copy(alpha = 0.1f)
+                    containerColor = colors.surfaceVariant.copy(alpha = 0.3f),
+                    contentColor = colors.textPrimary
                 )
             }
             AppButton(
@@ -987,6 +997,7 @@ private fun AddDueContent(
 
     val focusRequester = remember { FocusRequester() }
     val dateFormat = remember { SimpleDateFormat("dd MMMM, yyyy", Locale.getDefault()) }
+    val colors = NexTheme.colors
 
     LaunchedEffect(step) {
         if (step == 2) {
@@ -1032,11 +1043,11 @@ private fun AddDueContent(
                 },
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = colors.textPrimary,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White.copy(alpha = 0.75f))
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.textSecondary)
             }
         }
 
@@ -1054,11 +1065,11 @@ private fun AddDueContent(
                         Text(
                             text = "Select Person",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.75f)
+                            color = colors.textSecondary
                         )
 
                         if (selectedEntity == null) {
-                            PremiumSearchInput(
+                            InputSearchTextField(
                                 value = clientQuery,
                                 onValueChange = { clientQuery = it; showClientSuggestions = true },
                                 placeholder = "Type to search...",
@@ -1077,7 +1088,7 @@ private fun AddDueContent(
                                                 title = entity.name,
                                                 subtitle = "Contact",
                                                 icon = Icons.Default.Person,
-                                                color = Primary,
+                                                color = colors.primary,
                                                 onClick = {
                                                     selectedEntity = entity
                                                     showClientSuggestions = false
@@ -1091,26 +1102,26 @@ private fun AddDueContent(
                         } else {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Primary.copy(alpha = 0.1f),
-                                border = BorderStroke(1.dp, Primary.copy(alpha = 0.2f)),
+                                color = colors.primary.copy(alpha = 0.1f),
+                                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.2f)),
                                 modifier = Modifier.fillMaxWidth().clickable { selectedEntity = null }
                             ) {
                                 Row(
                                     modifier = Modifier.padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Person, null, tint = Primary)
+                                    Icon(Icons.Default.Person, null, tint = colors.primary)
                                     Spacer(Modifier.width(12.dp))
                                     Text(
                                         selectedEntity!!.name,
-                                        color = Color.White,
+                                        color = colors.textPrimary,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Icon(
                                         Icons.Default.Close,
                                         null,
-                                        tint = Color.White.copy(alpha = 0.7f),
+                                        tint = colors.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1149,7 +1160,8 @@ private fun AddDueContent(
                 Surface(
                     onClick = { showDatePicker = true },
                     shape = RoundedCornerShape(12.dp),
-                    color = Color.White.copy(alpha = 0.08f),
+                    color = colors.card,
+                    border = BorderStroke(1.dp, colors.borderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -1157,17 +1169,17 @@ private fun AddDueContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.CalendarToday, contentDescription = null, tint = Primary)
+                        Icon(Icons.Default.CalendarToday, contentDescription = null, tint = colors.primary)
                         Column {
                             Text(
                                 text = "Expected Date",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.75f)
+                                color = colors.textSecondary
                             )
                             Text(
                                 text = dateFormat.format(Date(dueDate)),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = Color.White,
+                                color = colors.textPrimary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1186,7 +1198,8 @@ private fun AddDueContent(
                     text = "Back",
                     onClick = { step-- },
                     modifier = Modifier.weight(1f),
-                    containerColor = Color.White.copy(alpha = 0.1f)
+                    containerColor = colors.surfaceVariant.copy(alpha = 0.3f),
+                    contentColor = colors.textPrimary
                 )
             }
 
@@ -1255,6 +1268,7 @@ fun AddDueItemContent(
     var currentQuantity by remember { mutableStateOf("1") }
     var isSearchFocused by remember { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val colors = NexTheme.colors
 
     val createdItems = remember { mutableStateListOf<Item>() }
     val availableItems = (items + createdItems)
@@ -1331,10 +1345,10 @@ fun AddDueItemContent(
                 text = "Add Due Items",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = colors.textPrimary
             )
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White.copy(alpha = 0.75f))
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.textSecondary)
             }
         }
 
@@ -1343,8 +1357,7 @@ fun AddDueItemContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                    .background(colors.surfaceVariant.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -1356,13 +1369,13 @@ fun AddDueItemContent(
                     Text(
                         text = "Added Items",
                         style = MaterialTheme.typography.labelMedium,
-                        color = NexTheme.colors.primary,
+                        color = colors.primary,
                         fontWeight = FontWeight.Black
                     )
                     Text(
                         text = "${selectedItems.size} items",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.4f)
+                        color = colors.textMuted
                     )
                 }
                 
@@ -1376,12 +1389,12 @@ fun AddDueItemContent(
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
-                                .background(Success400.copy(alpha = 0.1f), CircleShape),
+                                .background(colors.success.copy(alpha = 0.1f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 selection.item.name.take(1).uppercase(),
-                                color = Success400,
+                                color = colors.success,
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -1390,7 +1403,7 @@ fun AddDueItemContent(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = selection.item.name,
-                                color = Color.White,
+                                color = colors.textPrimary,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -1398,13 +1411,13 @@ fun AddDueItemContent(
                             )
                             Text(
                                 text = "${selection.quantity.toInt()} x ${selection.item.price.formatToBDT()}",
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = colors.textSecondary,
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
                         Text(
                             text = (selection.quantity * selection.item.price).formatToBDT(),
-                            color = Success400,
+                            color = colors.success,
                             fontWeight = FontWeight.Black,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -1412,20 +1425,20 @@ fun AddDueItemContent(
                             onClick = { selectedItems.removeAt(index) },
                             modifier = Modifier.size(32.dp).padding(start = 4.dp)
                         ) {
-                            Icon(Icons.Default.RemoveCircleOutline, null, tint = Error400.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.RemoveCircleOutline, null, tint = colors.error.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
                         }
                     }
                 }
                 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = colors.divider)
                 
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Total Amount", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
-                    Text(totalAmount.formatToBDT(), color = Success400, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+                    Text("Total Amount", color = colors.textSecondary, style = MaterialTheme.typography.labelLarge)
+                    Text(totalAmount.formatToBDT(), color = colors.success, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
                 }
             }
         }
@@ -1435,14 +1448,14 @@ fun AddDueItemContent(
             Text(
                 text = "Add Another Item",
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.75f),
+                color = colors.textSecondary,
                 modifier = Modifier.padding(start = 4.dp)
             )
 
             // Search Box
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    PremiumSearchInput(
+                    InputSearchTextField(
                         value = searchQuery,
                         onValueChange = { 
                             searchQuery = it
@@ -1452,7 +1465,7 @@ fun AddDueItemContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { isSearchFocused = it.isFocused },
-                        brandColor = Primary
+                        brandColor = colors.primary
                     )
 
                     AnimatedVisibility(
@@ -1468,7 +1481,7 @@ fun AddDueItemContent(
                                         Text(
                                             category,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Primary,
+                                            color = colors.primary,
                                             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
                                             fontWeight = FontWeight.Bold
                                         )
@@ -1478,7 +1491,7 @@ fun AddDueItemContent(
                                             title = item.name,
                                             subtitle = item.price.formatToBDT(),
                                             icon = Icons.Rounded.Category,
-                                            color = Color.White.copy(alpha = 0.7f),
+                                            color = colors.textSecondary,
                                             onClick = {
                                                 currentItem = item
                                                 searchQuery = item.name
@@ -1492,9 +1505,9 @@ fun AddDueItemContent(
                                         onClick = { showCreateItemDialog = true },
                                         modifier = Modifier.fillMaxWidth().padding(8.dp)
                                     ) {
-                                        Icon(Icons.Default.AddCircle, null, modifier = Modifier.size(18.dp), tint = Primary)
+                                        Icon(Icons.Default.AddCircle, null, modifier = Modifier.size(18.dp), tint = colors.primary)
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Create New Preset", color = Primary)
+                                        Text("Create New Preset", color = colors.primary)
                                     }
                                 }
                             }
@@ -1532,8 +1545,8 @@ fun AddDueItemContent(
                     },
                     modifier = Modifier.weight(0.65f).height(56.dp),
                     enabled = currentItem != null && currentQuantity.isNotEmpty(),
-                    containerColor = Primary.copy(alpha = 0.15f),
-                    contentColor = Primary
+                    containerColor = colors.primary.copy(alpha = 0.15f),
+                    contentColor = colors.primary
                 )
             }
         }
@@ -1542,8 +1555,8 @@ fun AddDueItemContent(
         Surface(
             onClick = { showDatePicker = true },
             shape = RoundedCornerShape(16.dp),
-            color = Color.White.copy(alpha = 0.08f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            color = colors.card,
+            border = BorderStroke(1.dp, colors.borderSubtle),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -1551,17 +1564,17 @@ fun AddDueItemContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.CalendarToday, contentDescription = null, tint = Primary)
+                Icon(Icons.Default.CalendarToday, contentDescription = null, tint = colors.primary)
                 Column {
                     Text(
                         text = "Expected Deadline",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.75f)
+                        color = colors.textSecondary
                     )
                     Text(
                         text = dateFormat.format(Date(selectedDate)),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White,
+                        color = colors.textPrimary,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1594,12 +1607,13 @@ private fun CreateItemDialog(
     var price by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
     val canSave = name.isNotBlank() && price.toDoubleOrNull() != null
+    val colors = NexTheme.colors
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Neutral850,
+        containerColor = colors.card,
         title = {
-            Text("Create New Item", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Create New Item", color = colors.textPrimary, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1635,10 +1649,10 @@ private fun CreateItemDialog(
             TextButton(
                 onClick = { price.toDoubleOrNull()?.let { onSave(name.trim(), it, category.trim()) } },
                 enabled = canSave
-            ) { Text("Save") }
+            ) { Text("Save", color = colors.primary) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) }
         }
     )
 }
@@ -1655,6 +1669,7 @@ fun RecordPaymentModal(
     var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
     val focusRequester = remember { FocusRequester() }
     val remainingAmount = due.totalAmount - due.paidAmount
+    val colors = NexTheme.colors
 
     LaunchedEffect(Unit) {
         delay(300)
@@ -1674,13 +1689,13 @@ fun RecordPaymentModal(
                 text = if (due.type == DueType.Receivable) "Record Payment" else "Make Payment",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = colors.textPrimary
             )
 
             Text(
                 text = "Remaining: ${remainingAmount.formatToBDT()}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.75f)
+                color = colors.textSecondary
             )
 
             // Quick Amount Buttons
@@ -1709,7 +1724,7 @@ fun RecordPaymentModal(
                 Text(
                     text = "Select Wallet",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.75f)
+                    color = colors.textSecondary
                 )
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1761,18 +1776,19 @@ fun RecordPaymentModal(
 private fun QuickAmountButton(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier
 ) {
+    val colors = NexTheme.colors
     Surface(
         onClick = onClick,
         modifier = modifier.height(40.dp),
         shape = RoundedCornerShape(8.dp),
-        color = Color.White.copy(alpha = 0.1f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
+        color = colors.surfaceVariant.copy(alpha = 0.3f),
+        border = BorderStroke(1.dp, colors.borderSubtle)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
+                color = colors.textPrimary,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -1781,15 +1797,16 @@ private fun QuickAmountButton(
 
 @Composable
 private fun SuggestionContainer(content: @Composable () -> Unit) {
+    val colors = NexTheme.colors
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
             .zIndex(10f),
         shape = RoundedCornerShape(16.dp),
-        color = Neutral800,
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.borderSubtle),
         tonalElevation = 8.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Box(modifier = Modifier.heightIn(max = 200.dp)) {
             content()
@@ -1805,6 +1822,7 @@ private fun SuggestionRow(
     color: Color,
     onClick: () -> Unit
 ) {
+    val colors = NexTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1827,18 +1845,18 @@ private fun SuggestionRow(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White
+                color = colors.textPrimary
             )
             Text(
                 subtitle,
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.7f)
+                color = colors.textSecondary
             )
         }
         Icon(
             Icons.Default.NorthWest,
             null,
-            tint = Color.White.copy(alpha = 0.3f),
+            tint = colors.textMuted,
             modifier = Modifier.size(16.dp)
         )
     }
@@ -1856,6 +1874,7 @@ fun AddProjectExpenseModal(
     var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
     var note by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
+    val colors = NexTheme.colors
 
     LaunchedEffect(Unit) {
         delay(300)
@@ -1872,7 +1891,7 @@ fun AddProjectExpenseModal(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text("Record Project Expense", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Record Project Expense", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
 
             AppTextField(
                 value = amount,
@@ -1892,7 +1911,7 @@ fun AddProjectExpenseModal(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Paid From", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f))
+                Text("Paid From", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(wallets) { wallet ->
                         WalletSmallCard(wallet = wallet, isSelected = selectedWallet?.id == wallet.id, onClick = { selectedWallet = wallet })
@@ -1933,6 +1952,7 @@ fun CloseProjectModal(
     var finalCost by remember { mutableStateOf("") }
     var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
     var markAsDue by remember { mutableStateOf(false) }
+    val colors = NexTheme.colors
 
     AppBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -1944,8 +1964,8 @@ fun CloseProjectModal(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text("Finish & Close Project", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(if (markAsDue) "Enter the amount the customer still owes you." else "Enter the amount the customer paid you for this project.", style = MaterialTheme.typography.bodyMedium, color = Neutral400)
+            Text("Finish & Close Project", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            Text(if (markAsDue) "Enter the amount the customer still owes you." else "Enter the amount the customer paid you for this project.", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
 
             AppTextField(
                 value = finalCost,
@@ -1957,7 +1977,7 @@ fun CloseProjectModal(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Receive Into", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f))
+                Text("Receive Into", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(wallets) { wallet ->
                         WalletSmallCard(wallet = wallet, isSelected = selectedWallet?.id == wallet.id, onClick = { selectedWallet = wallet })
@@ -1968,13 +1988,13 @@ fun CloseProjectModal(
             val total = finalCost.toDoubleOrNull() ?: 0.0
             
             Surface(
-                color = (if (markAsDue) Warning400 else Success400).copy(alpha = 0.1f),
+                color = (if (markAsDue) colors.warning else colors.success).copy(alpha = 0.1f),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, (if (markAsDue) Warning400 else Success400).copy(alpha = 0.2f))
+                border = BorderStroke(1.dp, (if (markAsDue) colors.warning else colors.success).copy(alpha = 0.2f))
             ) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (markAsDue) "Due Amount" else "Payment Amount", color = Color.White)
-                    Text(total.formatToBDT(), color = if (markAsDue) Warning400 else Success400, fontWeight = FontWeight.Bold)
+                    Text(if (markAsDue) "Due Amount" else "Payment Amount", color = colors.textPrimary)
+                    Text(total.formatToBDT(), color = if (markAsDue) colors.warning else colors.success, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -1982,7 +2002,7 @@ fun CloseProjectModal(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = markAsDue, onCheckedChange = { markAsDue = it })
                 Spacer(Modifier.width(8.dp))
-                Text("Mark remaining as Due", style = MaterialTheme.typography.bodyMedium, color = Neutral200)
+                Text("Mark remaining as Due", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
             }
 
             AppButton(

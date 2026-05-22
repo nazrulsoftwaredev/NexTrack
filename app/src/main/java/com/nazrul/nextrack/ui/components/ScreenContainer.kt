@@ -13,6 +13,7 @@ fun ScreenContainer(
     title: String,
     subtitle: String? = null,
     shellState: AppShellState,
+    @Suppress("UNUSED_PARAMETER") showSearch: Boolean = false,
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit) = {},
     content: @Composable () -> Unit
@@ -24,11 +25,6 @@ fun ScreenContainer(
             userInitials = shellState.userInitials,
             userPhotoUrl = shellState.userPhotoUrl,
             onProfileClick = shellState.onProfileClick,
-            searchActive = shellState.searchActive,
-            searchQuery = shellState.searchQuery,
-            searchHint = shellState.searchHint,
-            onSearchToggle = shellState.onSearchToggle,
-            onSearchQueryChange = shellState.onSearchQueryChange,
             navigationIcon = navigationIcon,
             actions = actions
         )

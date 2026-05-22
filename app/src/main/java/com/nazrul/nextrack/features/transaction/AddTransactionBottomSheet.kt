@@ -4,10 +4,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.ui.components.AppBottomSheet
 import com.nazrul.nextrack.core.ui.components.AppButton
-import com.nazrul.nextrack.core.ui.components.AppTextField
+import com.nazrul.nextrack.core.ui.components.textField.AppTextField
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -16,17 +17,21 @@ fun AddTransactionBottomSheet(
     onDismiss: () -> Unit,
     onConfirm: (Long, Double, String, String) -> Unit
 ) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
     var amount by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("Expense") }
     var category by remember { mutableStateOf("Other") }
     var selectedWalletId by remember { mutableStateOf(wallets.firstOrNull()?.id ?: 0L) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .padding(16.dp)
+                .padding(spacing.lg)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(spacing.lg)
         ) {
             Text("Add Transaction", style = MaterialTheme.typography.headlineSmall)
             
@@ -38,7 +43,7 @@ fun AddTransactionBottomSheet(
             )
 
             // Simple type selector
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 listOf("Income", "Expense").forEach { t ->
                     FilterChip(
                         selected = type == t,
@@ -50,7 +55,7 @@ fun AddTransactionBottomSheet(
 
             // Wallet selector (Simple dropdown or chips for now)
             Text("Select Wallet", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 wallets.forEach { wallet ->
                     FilterChip(
                         selected = selectedWalletId == wallet.id,
@@ -81,7 +86,7 @@ fun AddTransactionBottomSheet(
                 enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWalletId != 0L
             )
             
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(spacing.xxxl))
         }
     }
 }

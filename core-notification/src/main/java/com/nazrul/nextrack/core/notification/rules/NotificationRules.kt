@@ -1,0 +1,183 @@
+package com.nazrul.nextrack.core.notification.rules
+
+import com.nazrul.nextrack.core.domain.repository.DueRepository
+import com.nazrul.nextrack.core.domain.repository.GoalRepository
+import com.nazrul.nextrack.core.domain.repository.TransactionRepository
+import com.nazrul.nextrack.core.domain.repository.WalletRepository
+import com.nazrul.nextrack.core.notification.model.*
+import kotlinx.coroutines.flow.first
+import java.util.Calendar
+import javax.inject.Inject
+
+class OverdueDueRule @Inject constructor(
+    private val dueRepository: DueRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val now = System.currentTimeMillis()
+        val count = dueRepository.getOverdueDueCount(now)
+        if (count == 0) return emptyList()
+        val total = dueRepository.getOverdueTotalRemaining(now)
+        return listOf(SmartNotification(
+            id = "overdue_${now / 86400000}",
+            type = NotificationType.OVERDUE_DUE,
+            priority = NotificationPriority.HIGH,
+            title = "$count Overdue Due${if (count > 1) "s" else ""}",
+            body = "৳${"%,.0f".format(total)} pending collection",
+            destination = "dues",
+            dedupeKey = "overdue_daily",
+            cooldownMs = 86_400_000L
+        ))
+    }
+}
+
+class DueApproachingRule @Inject constructor(
+    private val dueRepository: DueRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val now = System.currentTimeMillis()
+        val threeDays = now + 3 * 86_400_000L
+        val count = dueRepository.getApproachingDueCount(now, threeDays)
+        if (count == 0) return emptyList()
+        return listOf(SmartNotification(
+            id = "approaching_${now / 86400000}",
+            type = NotificationType.DUE_APPROACHING,
+            priority = NotificationPriority.MEDIUM,
+            title = "$count payment${if (count > 1) "s" else ""} due soon",
+            body = "Review upcoming dues in the next 3 days",
+            destination = "dues",
+            dedupeKey = "due_approaching_daily",
+            cooldownMs = 21_600_000L // 6h
+        ))
+    }
+}
+
+class SpendingAlertRule @Inject constructor(
+    private val transactionRepository: TransactionRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = today.timeInMillis
+        val endOfDay = startOfDay + 86_400_000L
+        val thirtyDaysAgo = startOfDay - 30 * 86_400_000L
+
+        val todaySummary = transactionRepository.getDashboardSummary(startOfDay, endOfDay).first()
+        val monthSummary = transactionRepository.getDashboardSummary(thirtyDaysAgo, startOfDay).first()
+        val avgDaily = if (monthSummary.expense > 0) monthSummary.expense / 30.0 else return emptyList()
+
+        if (todaySummary.expense <= avgDaily * 1.5) return emptyList()
+
+        val pct = ((todaySummary.expense / avgDaily) * 100).toInt()
+        return listOf(SmartNotification(
+            id = "spending_${startOfDay}",
+            type = NotificationType.SPENDING_ALERT,
+            priority = NotificationPriority.HIGH,
+            title = "Spending Alert — ${pct}% of daily average",
+            body = "Today ৳${"%,.0f".format(todaySummary.expense)} vs average ৳${"%,.0f".format(avgDaily)}/day",
+            destination = "analytics",
+            dedupeKey = "spending_alert_daily",
+            cooldownMs = 86_400_000L
+        ))
+    }
+}
+
+class DailySummaryRule @Inject constructor(
+    private val transactionRepository: TransactionRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = today.timeInMillis
+        val endOfDay = startOfDay + 86_400_000L
+
+        val summary = transactionRepository.getDashboardSummary(startOfDay, endOfDay).first()
+        if (summary.income == 0.0 && summary.expense == 0.0) return emptyList()
+
+        return listOf(SmartNotification(
+            id = "summary_${startOfDay}",
+            type = NotificationType.DAILY_SUMMARY,
+            priority = NotificationPriority.LOW,
+            title = "Daily Financial Summary",
+            body = "Income ৳${"%,.0f".format(summary.income)} • Expense ৳${"%,.0f".format(summary.expense)} • Net ৳${"%,.0f".format(summary.income - summary.expense)}",
+            destination = "analytics",
+            dedupeKey = "daily_summary",
+            cooldownMs = 86_400_000L
+        ))
+    }
+}
+
+class GoalMilestoneRule @Inject constructor(
+    private val goalRepository: GoalRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val goals = goalRepository.getAllGoals().first()
+        return goals.filter { !it.isCompleted && it.targetAmount > 0 }.mapNotNull { goal ->
+            val progress = (goal.currentAmount / goal.targetAmount).toFloat()
+            val milestone = when {
+                progress >= 1.0f -> "Completed"
+                progress >= 0.75f -> "75% Reached"
+                progress >= 0.50f -> "Halfway"
+                progress >= 0.25f -> "25% Reached"
+                else -> return@mapNotNull null
+            }
+            SmartNotification(
+                id = "goal_${goal.id}_${(progress * 4).toInt()}",
+                type = NotificationType.GOAL_MILESTONE,
+                priority = NotificationPriority.LOW,
+                title = "Goal Progress — $milestone",
+                body = "${goal.title}: ${(progress * 100).toInt()}% of ৳${"%,.0f".format(goal.targetAmount)}",
+                destination = "goals",
+                dedupeKey = "goal_${goal.id}_milestone_${(progress * 4).toInt()}",
+                cooldownMs = Long.MAX_VALUE // once per milestone
+            )
+        }
+    }
+}
+
+class LowBalanceRule @Inject constructor(
+    private val walletRepository: WalletRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val wallets = walletRepository.getAllWallets().first()
+        return wallets.filter { it.balance in 0.01..500.0 }.map { wallet ->
+            SmartNotification(
+                id = "low_bal_${wallet.id}_${System.currentTimeMillis() / 86400000}",
+                type = NotificationType.LOW_BALANCE,
+                priority = NotificationPriority.MEDIUM,
+                title = "Low Balance — ${wallet.name}",
+                body = "৳${"%,.0f".format(wallet.balance)} remaining",
+                destination = "wallets",
+                dedupeKey = "low_balance_${wallet.id}",
+                cooldownMs = 43_200_000L // 12h
+            )
+        }
+    }
+}
+
+class WorkReminderRule @Inject constructor(
+    private val workLogRepository: com.nazrul.nextrack.core.domain.repository.WorkLogRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = today.timeInMillis
+        val endOfDay = startOfDay + 86_400_000L
+        val logs = workLogRepository.getWorkLogsByDateRange(startOfDay, endOfDay).first()
+        val pending = logs.filter { it.status.lowercase() == "in progress" || it.status.lowercase() == "pending" }
+        if (pending.isEmpty()) return emptyList()
+
+        return listOf(SmartNotification(
+            id = "work_${startOfDay}",
+            type = NotificationType.WORK_REMINDER,
+            priority = NotificationPriority.MEDIUM,
+            title = "${pending.size} active project${if (pending.size > 1) "s" else ""} today",
+            body = pending.take(3).joinToString(" • ") { it.title },
+            destination = "work",
+            dedupeKey = "work_reminder_daily",
+            cooldownMs = 43_200_000L // 12h
+        ))
+    }
+}

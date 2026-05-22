@@ -46,6 +46,13 @@ fun WalletTimeline(
                     is TransactionUiModel.Header -> "header_${item.title}"
                     null -> "loading_$index"
                 }
+            },
+            contentType = { index ->
+                when (transactions.peek(index)) {
+                    is TransactionUiModel.TransactionItem -> "transaction"
+                    is TransactionUiModel.Header -> "header"
+                    else -> "loading"
+                }
             }
         ) { index ->
             when (val item = transactions[index]) {
@@ -55,7 +62,8 @@ fun WalletTimeline(
                         WalletTransactionItem(
                             transaction = item.transaction,
                             onClick = { onTransactionClick(item.transaction) },
-                            onLongPress = { onTransactionLongPress(item.transaction) }
+                            onLongPress = { onTransactionLongPress(item.transaction) },
+                            modifier = Modifier
                         )
                     }
                 }

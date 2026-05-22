@@ -15,12 +15,14 @@ interface TimelineDao {
         WHERE (:type IS NULL OR type = :type)
         AND (:startTime IS NULL OR timestamp >= :startTime)
         AND (:endTime IS NULL OR timestamp <= :endTime)
+        AND (:search IS NULL OR title LIKE '%' || :search || '%' OR content LIKE '%' || :search || '%')
         ORDER BY timestamp DESC
     """)
     fun getTimelineEntriesPaged(
         type: String? = null,
         startTime: Long? = null,
-        endTime: Long? = null
+        endTime: Long? = null,
+        search: String? = null
     ): PagingSource<Int, TimelineEntity>
 
     @Query("SELECT DISTINCT CAST(timestamp / 86400000 AS INTEGER) FROM activity_timeline")

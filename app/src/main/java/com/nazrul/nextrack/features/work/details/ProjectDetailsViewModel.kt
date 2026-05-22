@@ -16,6 +16,7 @@ import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
 import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
 import com.nazrul.nextrack.core.ui.components.ToastChannel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -34,11 +35,18 @@ class ProjectDetailsViewModel @Inject constructor(
 
     private val projectId: Long = checkNotNull(savedStateHandle["projectId"])
 
-    private val _project = MutableStateFlow<WorkLog?>(null)
-    val project: StateFlow<WorkLog?> = _project.asStateFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val project: StateFlow<WorkLog?> = workLogRepository.getWorkLogFlow(projectId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val _client = MutableStateFlow<NetworkEntity?>(null)
-    val client: StateFlow<NetworkEntity?> = _client.asStateFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val client: StateFlow<NetworkEntity?> = project.flatMapLatest { log ->
+        if (log != null) {
+            networkRepository.getEntityFlow(log.networkEntityId)
+        } else {
+            flowOf(null)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val steps: StateFlow<List<WorkLogStep>> = workflowRepository.getStepsForWorkLog(projectId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -56,21 +64,6 @@ class ProjectDetailsViewModel @Inject constructor(
     private val _showFinishModal = MutableSharedFlow<Unit>()
     val showFinishModal: SharedFlow<Unit> = _showFinishModal.asSharedFlow()
 
-    init {
-        loadData()
-    }
-
-    private fun loadData() {
-        viewModelScope.launch {
-            val log = workLogRepository.getWorkLogById(projectId)
-            _project.value = log
-            log?.let {
-                val entity = networkRepository.getEntityById(it.networkEntityId)
-                _client.value = entity
-            }
-        }
-    }
-
     fun toggleStep(step: WorkLogStep) {
         viewModelScope.launch {
             val updatedStep = step.copy(
@@ -78,8 +71,7 @@ class ProjectDetailsViewModel @Inject constructor(
                 completedAt = if (!step.isCompleted) System.currentTimeMillis() else null
             )
             workflowRepository.updateWorkLogStep(updatedStep)
-            // No need to manually update _project.value here as it should be driven by flow
-            // But if we want immediate UI feedback for the progress bar:
+            // No need to manually update as it should be driven by flow
             
             // Get latest steps to calculate progress correctly
             val currentSteps = steps.value.map { 
@@ -95,7 +87,7 @@ class ProjectDetailsViewModel @Inject constructor(
         val completedCount = currentSteps.count { it.isCompleted }
         val progress = (completedCount.toFloat() / currentSteps.size * 100).toInt()
         
-        _project.value?.let { currentProject ->
+        project.value?.let { currentProject ->
             val newStatus = when {
                 progress == 100 -> "Completed"
                 progress > 0 && (currentProject.status == "Confirmed" || currentProject.status == "Scheduled") -> "In Progress"
@@ -104,7 +96,6 @@ class ProjectDetailsViewModel @Inject constructor(
             }
             val updatedProject = currentProject.copy(progress = progress, status = newStatus)
             workLogRepository.updateWorkLog(updatedProject)
-            _project.value = updatedProject
             
             if (progress == 100) {
                 _showFinishModal.emit(Unit)
@@ -115,16 +106,14 @@ class ProjectDetailsViewModel @Inject constructor(
     fun updateProject(updated: WorkLog) {
         viewModelScope.launch {
             workLogRepository.updateWorkLog(updated)
-            _project.value = updated
         }
     }
 
     fun updateStatus(newStatus: String) {
         viewModelScope.launch {
-            _project.value?.let { current ->
+            project.value?.let { current ->
                 val updated = current.copy(status = newStatus)
                 workLogRepository.updateWorkLog(updated)
-                _project.value = updated
             }
         }
     }
@@ -159,17 +148,16 @@ class ProjectDetailsViewModel @Inject constructor(
                 amount = amount,
                 date = System.currentTimeMillis(),
                 category = category,
-                note = "Project: ${_project.value?.title ?: ""}. $note",
+                note = "Project: ${project.value?.title ?: ""}. $note",
                 type = "Expense",
                 workLogId = projectId
             )
             addTransactionUseCase(transaction)
             
             // Update worklog expense total
-            _project.value?.let { current ->
+            project.value?.let { current ->
                 val updated = current.copy(expense = current.expense + amount)
                 workLogRepository.updateWorkLog(updated)
-                _project.value = updated
             }
         }
     }
@@ -182,16 +170,15 @@ class ProjectDetailsViewModel @Inject constructor(
                 amount = amount,
                 date = System.currentTimeMillis(),
                 category = "Project Payment",
-                note = "Payment for: ${_project.value?.title ?: ""}. $note",
+                note = "Payment for: ${project.value?.title ?: ""}. $note",
                 type = "Income",
                 workLogId = projectId
             )
             addTransactionUseCase(transaction)
             
-            _project.value?.let { current ->
+            project.value?.let { current ->
                 val updated = current.copy(paidAmount = current.paidAmount + amount)
                 workLogRepository.updateWorkLog(updated)
-                _project.value = updated
             }
             ToastChannel.success("Payment recorded: ৳$amount")
         }
@@ -199,7 +186,7 @@ class ProjectDetailsViewModel @Inject constructor(
 
     fun finishProject(finalCost: Double, walletId: Long, markAsDue: Boolean = false) {
         viewModelScope.launch {
-            _project.value?.let { current ->
+            project.value?.let { current ->
                 if (markAsDue && finalCost > 0) {
                     // Amount goes to due (receivable), not income
                     val due = com.nazrul.nextrack.core.domain.model.Due(
@@ -233,7 +220,6 @@ class ProjectDetailsViewModel @Inject constructor(
                     progress = 100
                 )
                 workLogRepository.updateWorkLog(updated)
-                _project.value = updated
                 
                 // Complete all steps
                 steps.value.forEach { step ->
@@ -249,7 +235,7 @@ class ProjectDetailsViewModel @Inject constructor(
 
     fun deleteProject(onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
-            _project.value?.let {
+            project.value?.let {
                 workLogRepository.deleteWorkLog(it)
                 ToastChannel.delete("Project deleted")
                 onSuccess()

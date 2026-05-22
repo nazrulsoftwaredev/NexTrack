@@ -33,31 +33,33 @@ val SpaceGroteskFontFamily = FontFamily(
 )
 
 // ─── Premium Fintech Type Scale ─────────────────────────────────────────────────
-// Strict hierarchy: Balance (48-56sp) > Screen Title (34sp) > Section (20sp) > Body > Meta
+// Tabular numbers (tnum) for financial alignment
+// Reduced display sizes for command-center density
 
 val Typography = Typography(
-    // Balance / Hero numbers — dominant, unmissable
+    // Balance / Hero numbers — reduced from 48 to 40 for dashboard density
     displayLarge = TextStyle(
         fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 48.sp,
-        lineHeight = 52.sp,
-        letterSpacing = (-1.5).sp
+        fontSize = 40.sp,
+        lineHeight = 44.sp,
+        letterSpacing = (-1.2).sp,
+        fontFeatureSettings = "tnum"
     ),
-    // Screen titles — bold anchor
+    // Screen titles
     displayMedium = TextStyle(
         fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
-        lineHeight = 40.sp,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.5).sp
     ),
     // Large section headers
     displaySmall = TextStyle(
         fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
         letterSpacing = (-0.3).sp
     ),
     // Section titles
@@ -98,7 +100,8 @@ val Typography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
+        letterSpacing = 0.1.sp,
+        fontFeatureSettings = "tnum"
     ),
     // Small labels
     titleSmall = TextStyle(
@@ -114,7 +117,8 @@ val Typography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp,
-        letterSpacing = 0.1.sp
+        letterSpacing = 0.1.sp,
+        fontFeatureSettings = "tnum"
     ),
     // Secondary body
     bodyMedium = TextStyle(
@@ -122,7 +126,8 @@ val Typography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.15.sp
+        letterSpacing = 0.15.sp,
+        fontFeatureSettings = "tnum"
     ),
     // Metadata / timestamps
     bodySmall = TextStyle(
@@ -130,7 +135,8 @@ val Typography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.2.sp
+        letterSpacing = 0.2.sp,
+        fontFeatureSettings = "tnum"
     ),
     // Button / chip labels
     labelLarge = TextStyle(
@@ -146,7 +152,8 @@ val Typography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.4.sp
+        letterSpacing = 0.4.sp,
+        fontFeatureSettings = "tnum"
     ),
     // Micro text
     labelSmall = TextStyle(

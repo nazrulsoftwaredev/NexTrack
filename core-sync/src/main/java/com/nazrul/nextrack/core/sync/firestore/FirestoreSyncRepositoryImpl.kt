@@ -283,6 +283,9 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             uploadItems()
             uploadNotifications()
             uploadAnalytics()
+            uploadWorkflowTemplates()
+            uploadWorkflowSteps()
+            uploadWorkLogSteps()
             updateSyncMetadata(uid)
 
             val now = System.currentTimeMillis()
@@ -345,7 +348,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
                 FirestoreConstants.DUE_PAYMENTS, FirestoreConstants.TIMELINE,
                 FirestoreConstants.GOALS, FirestoreConstants.ITEMS,
                 FirestoreConstants.NOTIFICATIONS, FirestoreConstants.ANALYTICS,
-                FirestoreConstants.METADATA
+                FirestoreConstants.WORKFLOW_TEMPLATES, FirestoreConstants.WORKFLOW_STEPS,
+                FirestoreConstants.WORK_LOG_STEPS, FirestoreConstants.METADATA
             )
 
             coroutineScope {
@@ -368,7 +372,10 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     private suspend fun downloadAllInOrder() {
         safeDownload("wallets") { downloadWallets() }
         safeDownload("network_entities") { downloadNetworkEntities() }
+        safeDownload("workflow_templates") { downloadWorkflowTemplates() }
+        safeDownload("workflow_steps") { downloadWorkflowSteps() }
         safeDownload("work_logs") { downloadWorkLogs() }
+        safeDownload("work_log_steps") { downloadWorkLogSteps() }
         safeDownload("dues") { downloadDues() }
         safeDownload("transactions") { downloadTransactions() }
         safeDownload("due_items") { downloadDueItems() }
@@ -378,6 +385,17 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         safeDownload("items") { downloadItems() }
         safeDownload("notifications") { downloadNotifications() }
         safeDownload("analytics") { downloadAnalytics() }
+        ensureDefaultWallet()
+    }
+
+    private suspend fun ensureDefaultWallet() {
+        val wallets = database.walletDao().getAllWallets().first()
+        if (wallets.none { it.type.equals("Physical", ignoreCase = true) }) {
+            database.walletDao().insertWallet(
+                WalletEntity(name = "Cash", type = "Physical", isDefault = true, isRemovable = false)
+            )
+            Timber.d("Created default Cash wallet")
+        }
     }
 
     private suspend fun safeDownload(name: String, block: suspend () -> Unit) {
@@ -389,121 +407,117 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         }
     }
 
-    // --- Upload methods ---
+    // --- Upload methods (safe batch-merge, no destructive delete) ---
+
+    private suspend fun batchUpload(
+        collectionName: String,
+        documents: List<Pair<String, Map<String, Any?>>>
+    ) {
+        if (documents.isEmpty()) return
+        val col = userCollection(collectionName)
+        documents.chunked(450).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { (docId, data) ->
+                batch.set(col.document(docId), data, SetOptions.merge())
+            }
+            batch.commit().await()
+        }
+    }
 
     private suspend fun uploadWallets() {
         val items = database.walletDao().getAllWallets().first()
-        val col = userCollection(FirestoreConstants.WALLETS)
-        // Clear remote first
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.id.toString()).set(entity.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.WALLETS, items.map { it.id.toString() to it.toMap() })
     }
 
     private suspend fun uploadNetworkEntities() {
         val items = database.networkDao().getAllEntities().first()
-        val col = userCollection(FirestoreConstants.NETWORK_ENTITIES)
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.id.toString()).set(entity.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.NETWORK_ENTITIES, items.map { it.id.toString() to it.toMap() })
     }
 
     private suspend fun uploadWorkLogs() {
         val items = database.workLogDao().getAllWorkLogs().first()
-        val col = userCollection(FirestoreConstants.WORK_LOGS)
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.id.toString()).set(entity.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.WORK_LOGS, items.map { it.id.toString() to it.toMap() })
     }
 
     private suspend fun uploadTransactions() {
         val items = database.transactionDao().getAllTransactions().first()
-        val col = userCollection(FirestoreConstants.TRANSACTIONS)
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.id.toString()).set(entity.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.TRANSACTIONS, items.map { it.id.toString() to it.toMap() })
     }
 
     private suspend fun uploadDues() {
         val items = database.dueDao().getAllDuesWithPayments().first()
-        val col = userCollection(FirestoreConstants.DUES)
-        deleteCollection(col)
-        items.forEach { dueWithPayments ->
-            col.document(dueWithPayments.due.id.toString()).set(dueWithPayments.due.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.DUES, items.map { it.due.id.toString() to it.due.toMap() })
     }
 
     private suspend fun uploadDueItems() {
-        // Collect all due items across all dues
         val dues = database.dueDao().getAllDuesWithPayments().first()
-        val col = userCollection(FirestoreConstants.DUE_ITEMS)
-        deleteCollection(col)
+        val allItems = mutableListOf<Pair<String, Map<String, Any?>>>()
         dues.forEach { dueWithPayments ->
             val items = database.dueDao().getItemsForDue(dueWithPayments.due.id).first()
-            items.forEach { item ->
-                col.document(item.id.toString()).set(item.toMap()).await()
-            }
+            items.forEach { item -> allItems.add(item.id.toString() to item.toMap()) }
         }
+        batchUpload(FirestoreConstants.DUE_ITEMS, allItems)
     }
 
     private suspend fun uploadDuePayments() {
         val dues = database.dueDao().getAllDuesWithPayments().first()
-        val col = userCollection(FirestoreConstants.DUE_PAYMENTS)
-        deleteCollection(col)
+        val allPayments = mutableListOf<Pair<String, Map<String, Any?>>>()
         dues.forEach { dueWithPayments ->
             dueWithPayments.payments.forEach { payment ->
-                col.document(payment.id.toString()).set(payment.toMap()).await()
+                allPayments.add(payment.id.toString() to payment.toMap())
             }
         }
+        batchUpload(FirestoreConstants.DUE_PAYMENTS, allPayments)
     }
 
     private suspend fun uploadTimeline() {
         val items = database.timelineDao().getAllTimelineEntries().first()
-        val col = userCollection(FirestoreConstants.TIMELINE)
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.id.toString()).set(entity.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.TIMELINE, items.map { it.id.toString() to it.toMap() })
     }
 
     private suspend fun uploadGoals() {
         val items = database.goalDao().getAllGoals().first()
-        val col = userCollection(FirestoreConstants.GOALS)
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.id.toString()).set(entity.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.GOALS, items.map { it.id.toString() to it.toMap() })
     }
 
     private suspend fun uploadItems() {
         val items = database.itemDao().getAllItems().first()
-        val col = userCollection(FirestoreConstants.ITEMS)
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.id.toString()).set(entity.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.ITEMS, items.map { it.id.toString() to it.toMap() })
     }
 
     private suspend fun uploadNotifications() {
         val items = database.notificationDao().getAllNotifications().first()
-        val col = userCollection(FirestoreConstants.NOTIFICATIONS)
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.id.toString()).set(entity.toMap()).await()
-        }
+        batchUpload(FirestoreConstants.NOTIFICATIONS, items.map { it.id.toString() to it.toMap() })
     }
 
     private suspend fun uploadAnalytics() {
         val items = database.analyticsDao().getAllAnalytics().first()
-        val col = userCollection(FirestoreConstants.ANALYTICS)
-        deleteCollection(col)
-        items.forEach { entity ->
-            col.document(entity.key).set(entity.toMap()).await()
+        batchUpload(FirestoreConstants.ANALYTICS, items.map { it.key to it.toMap() })
+    }
+
+    private suspend fun uploadWorkflowTemplates() {
+        val items = database.workflowDao().getAllTemplateEntitiesSync()
+        batchUpload(FirestoreConstants.WORKFLOW_TEMPLATES, items.map { it.id.toString() to it.toMap() })
+    }
+
+    private suspend fun uploadWorkflowSteps() {
+        val templates = database.workflowDao().getAllTemplateEntitiesSync()
+        val allSteps = mutableListOf<Pair<String, Map<String, Any?>>>()
+        templates.forEach { template ->
+            val steps = database.workflowDao().getStepsForTemplateSync(template.id)
+            steps.forEach { step -> allSteps.add(step.id.toString() to step.toMap()) }
         }
+        batchUpload(FirestoreConstants.WORKFLOW_STEPS, allSteps)
+    }
+
+    private suspend fun uploadWorkLogSteps() {
+        val workLogs = database.workLogDao().getAllWorkLogs().first()
+        val allSteps = mutableListOf<Pair<String, Map<String, Any?>>>()
+        workLogs.forEach { workLog ->
+            val steps = database.workLogStepDao().getStepsForWorkLog(workLog.id).first()
+            steps.forEach { step -> allSteps.add(step.id.toString() to step.toMap()) }
+        }
+        batchUpload(FirestoreConstants.WORK_LOG_STEPS, allSteps)
     }
 
     // --- Download methods ---
@@ -605,6 +619,68 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         val docs = userCollection(FirestoreConstants.ANALYTICS).get().await()
         docs.forEach { doc ->
             database.analyticsDao().insertAnalytics(doc.toAnalyticsEntity())
+        }
+    }
+
+    private suspend fun downloadWorkflowTemplates() {
+        val docs = userCollection(FirestoreConstants.WORKFLOW_TEMPLATES).get().await()
+        Timber.d("Firestore workflow_templates: ${docs.size()} documents")
+        docs.forEach { doc ->
+            try {
+                val entity = doc.toWorkflowTemplateEntity()
+                // Check if template with same category exists locally to avoid cascade delete
+                val existing = database.workflowDao().getTemplateEntityByCategory(entity.category)
+                if (existing == null) {
+                    database.workflowDao().insertTemplate(entity)
+                }
+                // If exists, keep local version to preserve step relationships
+            }
+            catch (e: Exception) { Timber.w(e, "Failed to insert workflow template ${doc.id}") }
+        }
+    }
+
+    private suspend fun downloadWorkflowSteps() {
+        val docs = userCollection(FirestoreConstants.WORKFLOW_STEPS).get().await()
+        Timber.d("Firestore workflow_steps: ${docs.size()} documents")
+        // Build a map of Firestore templateId -> local templateId
+        val localTemplates = database.workflowDao().getAllTemplateEntitiesSync()
+        val templateDocs = userCollection(FirestoreConstants.WORKFLOW_TEMPLATES).get().await()
+        val firestoreIdToCategory = templateDocs.associate { 
+            (it.getLong("id") ?: it.get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L) to (it.getString("category") ?: "")
+        }
+        val categoryToLocalId = localTemplates.associate { it.category to it.id }
+
+        docs.forEach { doc ->
+            try {
+                val entity = doc.toWorkflowStepEntity()
+                val category = firestoreIdToCategory[entity.templateId]
+                val localTemplateId = category?.let { categoryToLocalId[it] } ?: entity.templateId
+                database.workflowDao().insertSteps(listOf(entity.copy(templateId = localTemplateId)))
+            }
+            catch (e: Exception) { Timber.w(e, "Failed to insert workflow step ${doc.id}") }
+        }
+    }
+
+    private suspend fun downloadWorkLogSteps() {
+        val docs = userCollection(FirestoreConstants.WORK_LOG_STEPS).get().await()
+        Timber.d("Firestore work_log_steps: ${docs.size()} documents")
+        docs.forEach { doc ->
+            try {
+                // Skip invalid documents from old sync format (batch docs, non-numeric IDs)
+                if (doc.id.contains("_") || doc.id.toLongOrNull() == null) {
+                    // Clean up old format documents
+                    doc.reference.delete()
+                    return@forEach
+                }
+                val entity = doc.toWorkLogStepEntity()
+                // Skip ghost steps with empty title
+                if (entity.title.isBlank()) {
+                    doc.reference.delete()
+                    return@forEach
+                }
+                database.workLogStepDao().insertStep(entity)
+            }
+            catch (e: Exception) { Timber.w(e, "Failed to insert work log step ${doc.id}") }
         }
     }
 

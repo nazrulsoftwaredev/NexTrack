@@ -1,30 +1,20 @@
 package com.nazrul.nextrack.features.work.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
-import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog
+import com.nazrul.nextrack.core.ui.components.LongPressAction
+import com.nazrul.nextrack.core.ui.components.LongPressActionSheet
+import com.nazrul.nextrack.core.ui.components.ProjectItem
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CompactProjectRow(
     log: WorkLog,
@@ -33,109 +23,58 @@ fun CompactProjectRow(
     onStatusChange: (String) -> Unit = {},
     onDelete: () -> Unit = {}
 ) {
+    val colors = NexTheme.colors
+
     val statusColor = when (log.status) {
-        "Completed" -> Success400
-        "In Progress" -> Primary400
+        "Completed" -> colors.success
+        "In Progress" -> colors.primary
         "Confirmed" -> Color(0xFF4ECDC4)
-        "Pending" -> Warning400
-        "Cancelled" -> Error400
-        else -> Neutral500
+        "Pending" -> colors.warning
+        "Cancelled" -> colors.error
+        else -> colors.textMuted
     }
     val netProfit = log.paidAmount - log.expense
-    var showMenu by remember { mutableStateOf(false) }
+    var showActions by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .combinedClickable(onClick = onClick, onLongClick = { showMenu = true }),
-        color = Color.Transparent,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Box {
-            Row(
-                Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Status dot
-                Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
-                Spacer(Modifier.width(10.dp))
+    ProjectItem(
+        title = log.title,
+        statusColor = statusColor,
+        clientName = client?.name,
+        date = formatRelative(log.date),
+        progress = log.progress,
+        amount = if (log.income > 0 || netProfit != 0.0) {
+            if (netProfit != 0.0) netProfit.formatToBDT() else log.income.formatToBDT()
+        } else null,
+        amountColor = if (netProfit > 0) colors.success else if (netProfit < 0) colors.error else colors.textSecondary,
+        onClick = onClick,
+        onLongClick = { showActions = true }
+    )
 
-                // Content — 2 lines
-                Column(Modifier.weight(1f)) {
-                    // Line 1: Title
-                    Text(
-                        log.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Neutral100,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    // Line 2: Client · Category · Progress
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            client?.name ?: "—",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Neutral500,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 80.dp)
-                        )
-                        Text("·", color = Neutral700)
-                        Text(formatRelative(log.date), style = MaterialTheme.typography.labelSmall, color = Neutral500)
-                        if (log.progress in 1..99) {
-                            Text("·", color = Neutral700)
-                            Text("${log.progress}%", style = MaterialTheme.typography.labelSmall, color = statusColor, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                // Amount
-                if (log.income > 0 || netProfit != 0.0) {
-                    Text(
-                        if (netProfit != 0.0) netProfit.formatToBDT() else log.income.formatToBDT(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (netProfit > 0) Success400 else if (netProfit < 0) Error400 else Neutral300
-                    )
-                }
-            }
-
-            // Context menu
-            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                DropdownMenuItem(text = { Text("View") }, onClick = { showMenu = false; onClick() }, leadingIcon = { Icon(Icons.Default.OpenInNew, null) })
+    if (showActions) {
+        LongPressActionSheet(
+            title = log.title,
+            subtitle = "${log.status} • ${log.category}",
+            actions = buildList {
+                add(LongPressAction("View Details", Icons.Default.OpenInNew) { onClick(); showActions = false })
                 if (log.status == "Pending") {
-                    DropdownMenuItem(text = { Text("Confirm", color = Color(0xFF4ECDC4)) }, onClick = { showMenu = false; onStatusChange("Confirmed") }, leadingIcon = { Icon(Icons.Default.ThumbUp, null, tint = Color(0xFF4ECDC4)) })
-                    DropdownMenuItem(text = { Text("Cancel", color = Error400) }, onClick = { showMenu = false; onStatusChange("Cancelled") }, leadingIcon = { Icon(Icons.Default.Cancel, null, tint = Error400) })
+                    add(LongPressAction("Confirm", Icons.Default.CheckCircle) { onStatusChange("Confirmed"); showActions = false })
+                    add(LongPressAction("Cancel Project", Icons.Default.Cancel, destructive = true) { onStatusChange("Cancelled"); showActions = false })
                 } else if (log.status == "Confirmed" || log.status == "In Progress") {
-                    DropdownMenuItem(text = { Text("Mark Completed", color = Success400) }, onClick = { showMenu = false; onStatusChange("Completed") }, leadingIcon = { Icon(Icons.Default.CheckCircle, null, tint = Success400) })
+                    add(LongPressAction("Mark Completed", Icons.Default.Done) { onStatusChange("Completed"); showActions = false })
                 }
-                DropdownMenuItem(text = { Text("Delete", color = Error400) }, onClick = { showMenu = false; showDeleteConfirm = true }, leadingIcon = { Icon(Icons.Default.DeleteForever, null, tint = Error400) })
-            }
-        }
+                add(LongPressAction("Delete", Icons.Default.Delete, destructive = true) { showDeleteConfirm = true; showActions = false })
+            },
+            onDismiss = { showActions = false }
+        )
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            containerColor = Neutral850,
-            title = { Text("Delete Project?", color = Neutral100) },
-            text = { Text("This will permanently remove \"${log.title}\" and all associated data.", color = Neutral300) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    onDelete()
-                }) {
-                    Text("Delete", color = Error500)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancel", color = Neutral400)
-                }
-            }
+        DeleteConfirmDialog(
+            title = "Delete Project?",
+            message = "This will permanently remove \"${log.title}\" and all associated data.",
+            onConfirm = { onDelete(); showDeleteConfirm = false },
+            onDismiss = { showDeleteConfirm = false }
         )
     }
 }

@@ -79,6 +79,9 @@ interface NetworkDao {
     @Query("SELECT * FROM network_entities WHERE id = :id")
     suspend fun getEntityById(id: Long): NetworkEntity?
 
+    @Query("SELECT * FROM network_entities WHERE id = :id")
+    fun getEntityFlow(id: Long): Flow<NetworkEntity?>
+
     @Transaction
     @Query("""
         SELECT 
@@ -96,7 +99,7 @@ interface NetworkDao {
             GROUP BY dueId
         ) p ON d.id = p.dueId
         GROUP BY n.id
-        ORDER BY lastActivity DESC
+        ORDER BY COALESCE(lastActivity, n.createdAt) DESC
         LIMIT 10
     """)
     fun getRecentEntitiesWithSummaries(): Flow<List<NetworkEntityWithSummary>>

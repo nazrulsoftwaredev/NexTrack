@@ -10,6 +10,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.features.calendar.CalendarScreen
+import com.nazrul.nextrack.features.debug.SmsDebugScreen
 import com.nazrul.nextrack.features.due.DueDetailsScreen
 import com.nazrul.nextrack.features.due.DueItemsHistoryScreen
 import com.nazrul.nextrack.features.due.DueScreen
@@ -33,8 +34,8 @@ fun NavGraphBuilder.detailsGraph(
             subtitle = "Activity history",
             shellState = shellState
         ) {
-            TimelineScreen(searchQuery = shellState.searchQuery)
-        }
+            TimelineScreen()
+        } 
     }
 
     composable(Screen.Calendar.route) {
@@ -44,9 +45,8 @@ fun NavGraphBuilder.detailsGraph(
             shellState = shellState
         ) {
             CalendarScreen(
-                onAddWorkLog = { date -> navigator.navigate(Screen.AddWork.createRoute(date)) },
-                onOpenLog = { id -> navigator.navigate(Screen.ProjectDetails.createRoute(id)) },
-                searchQuery = shellState.searchQuery
+                onAddWorkLog = { date -> navigator.navigateSub(Screen.AddWork.createRoute(date)) },
+                onOpenLog = { id -> navigator.navigateSub(Screen.ProjectDetails.createRoute(id)) },
             )
         }
     }
@@ -55,7 +55,8 @@ fun NavGraphBuilder.detailsGraph(
         ScreenContainer(
             title = "Goals",
             subtitle = "Savings targets",
-            shellState = shellState
+            shellState = shellState,
+            showSearch = true
         ) {
             GoalsScreen()
         }
@@ -65,12 +66,12 @@ fun NavGraphBuilder.detailsGraph(
         ScreenContainer(
             title = "Dues",
             subtitle = "Receivables & payables",
-            shellState = shellState
+            shellState = shellState,
+            showSearch = true
         ) {
             DueScreen(
-                onNavigateToDetails = { id -> navigator.navigate(Screen.DueDetails.createRoute(id)) },
-                onNavigateToPersonDues = { personId, dueType -> navigator.navigate(Screen.PersonDues.createRoute(personId, dueType)) },
-                searchQuery = shellState.searchQuery
+                onNavigateToDetails = { id -> navigator.navigateSub(Screen.DueDetails.createRoute(id)) },
+                onNavigateToPersonDues = { personId, dueType -> navigator.navigateSub(Screen.PersonDues.createRoute(personId, dueType)) },
             )
         }
     }
@@ -85,7 +86,7 @@ fun NavGraphBuilder.detailsGraph(
     ) {
         DueDetailsScreen(
             onBack = { navigator.back() },
-            onNavigateToAllItems = { id -> navigator.navigate(Screen.DueItemsHistory.createRoute(id)) }
+            onNavigateToAllItems = { id -> navigator.navigateSub(Screen.DueItemsHistory.createRoute(id)) }
         )
     }
 
@@ -102,7 +103,7 @@ fun NavGraphBuilder.detailsGraph(
     ) {
         PersonDuesScreen(
             onBack = { navigator.back() },
-            onNavigateToDueDetails = { id -> navigator.navigate(Screen.DueDetails.createRoute(id)) }
+            onNavigateToDueDetails = { id -> navigator.navigateSub(Screen.DueDetails.createRoute(id)) }
         )
     }
 
@@ -135,7 +136,7 @@ fun NavGraphBuilder.detailsGraph(
         popEnterTransition = { NavTransitions.popEnter },
         popExitTransition = { NavTransitions.popExit }
     ) {
-        com.nazrul.nextrack.features.debug.SmsDebugScreen(onBack = { navigator.back() })
+        SmsDebugScreen(onBack = { navigator.back() })
     }
 
     composable(
@@ -156,8 +157,8 @@ fun NavGraphBuilder.detailsGraph(
             actions = {} // No search on this specific top bar setup from original code
         ) {
             DueScreen(
-                onNavigateToDetails = { id -> navigator.navigate(Screen.DueDetails.createRoute(id)) },
-                onNavigateToPersonDues = { personId, dueType -> navigator.navigate(Screen.PersonDues.createRoute(personId, dueType)) },
+                onNavigateToDetails = { id -> navigator.navigateSub(Screen.DueDetails.createRoute(id)) },
+                onNavigateToPersonDues = { personId, dueType -> navigator.navigateSub(Screen.PersonDues.createRoute(personId, dueType)) },
                 initiallyShowAddDialog = true
             )
         }

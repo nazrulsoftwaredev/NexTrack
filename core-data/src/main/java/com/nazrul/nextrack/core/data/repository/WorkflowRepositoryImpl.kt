@@ -9,6 +9,7 @@ import com.nazrul.nextrack.core.domain.model.WorkflowTemplate
 import com.nazrul.nextrack.core.domain.repository.WorkflowRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -54,42 +55,44 @@ class WorkflowRepositoryImpl @Inject constructor(
         workLogStepDao.getStepsForWorkLog(workLogId).map { list -> list.map { it.toModel() } }
 
     override suspend fun insertWorkLogSteps(steps: List<WorkLogStep>) {
-        workLogStepDao.insertSteps(steps.map { it.toEntity() })
-        // Batch sync all steps as a single document
+        val entities = steps.map { it.toEntity() }
+        workLogStepDao.insertSteps(entities)
+        // Sync each step individually with correct fields
         if (steps.isNotEmpty()) {
             val workLogId = steps.first().workLogId
-            syncTrigger.onDataChanged("work_log_steps", "${workLogId}_batch", mapOf(
-                "workLogId" to workLogId,
-                "steps" to steps.map { mapOf("title" to it.title, "order" to it.order, "isCompleted" to it.isCompleted) }
-            ))
+            val inserted = workLogStepDao.getStepsForWorkLog(workLogId).first()
+            inserted.forEach { entity ->
+                syncTrigger.onDataChanged("work_log_steps", entity.id.toString(), mapOf(
+                    "id" to entity.id, "workLogId" to entity.workLogId, "title" to entity.title,
+                    "description" to entity.description, "stepOrder" to entity.stepOrder,
+                    "isCompleted" to entity.isCompleted, "completedAt" to entity.completedAt
+                ))
+            }
         }
     }
 
     override suspend fun updateWorkLogStep(step: WorkLogStep) {
         workLogStepDao.updateStep(step.toEntity())
-        syncTrigger.onDataChanged("work_log_steps", "${step.workLogId}_${step.order}", mapOf(
-            "workLogId" to step.workLogId,
-            "title" to step.title,
-            "order" to step.order,
-            "isCompleted" to step.isCompleted,
-            "completedAt" to step.completedAt
+        syncTrigger.onDataChanged("work_log_steps", step.id.toString(), mapOf(
+            "id" to step.id, "workLogId" to step.workLogId, "title" to step.title,
+            "description" to step.description, "stepOrder" to step.order,
+            "isCompleted" to step.isCompleted, "completedAt" to step.completedAt
         ))
     }
 
     override suspend fun insertWorkLogStep(step: WorkLogStep): Long {
         val id = workLogStepDao.insertStep(step.toEntity())
-        syncTrigger.onDataChanged("work_log_steps", "${step.workLogId}_${step.order}", mapOf(
-            "workLogId" to step.workLogId,
-            "title" to step.title,
-            "order" to step.order,
-            "isCompleted" to step.isCompleted
+        syncTrigger.onDataChanged("work_log_steps", id.toString(), mapOf(
+            "id" to id, "workLogId" to step.workLogId, "title" to step.title,
+            "description" to step.description, "stepOrder" to step.order,
+            "isCompleted" to step.isCompleted, "completedAt" to step.completedAt
         ))
         return id
     }
 
     override suspend fun deleteWorkLogStep(step: WorkLogStep) {
         workLogStepDao.deleteStep(step.toEntity())
-        syncTrigger.onDataDeleted("work_log_steps", "${step.workLogId}_${step.order}")
+        syncTrigger.onDataDeleted("work_log_steps", step.id.toString())
     }
 
     override suspend fun deleteStepsForWorkLog(workLogId: Long) {

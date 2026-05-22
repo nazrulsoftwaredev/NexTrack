@@ -1,10 +1,5 @@
 package com.nazrul.nextrack.core.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -16,132 +11,86 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nazrul.nextrack.core.ui.theme.Neutral100
-import com.nazrul.nextrack.core.ui.theme.Neutral400
-import com.nazrul.nextrack.core.ui.theme.Neutral800
-import com.nazrul.nextrack.core.ui.theme.Neutral900
-import com.nazrul.nextrack.core.ui.theme.Neutral950
-import com.nazrul.nextrack.core.ui.theme.Primary400
-import com.nazrul.nextrack.core.ui.theme.Primary500
+import androidx.compose.ui.unit.sp
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 
 @Composable
 fun FloatingBottomBar(
     items: List<NavigationItem>,
     currentRoute: String?,
     onItemClick: (String) -> Unit,
-    onCenterClick: () -> Unit,
     modifier: Modifier = Modifier,
-    centerIcon: ImageVector = Icons.Default.Add,
+    // Legacy params kept for source compat — ignored
+    onCenterClick: () -> Unit = {},
+    centerIcon: ImageVector? = null,
     @Suppress("UNUSED_PARAMETER") alpha: Float = 1f
 ) {
+    val colors = NexTheme.colors
+    val radius = NexTheme.radius
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 20.dp)
             .padding(bottom = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = Neutral950,
-            shadowElevation = 0.dp,
+            shape = RoundedCornerShape(28.dp),
+            color = colors.backgroundSecondary,
+            shadowElevation = 8.dp,
             tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier
-                    .height(58.dp)
+                    .height(64.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                    items.take(2).forEach { item ->
-                        DockNavItem(
-                            item = item,
-                            isSelected = currentRoute == item.route,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onItemClick(item.route) }
-                        )
-                    }
-
-                    // Center FAB — smaller, integrated
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 6.dp)
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(Primary500)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = onCenterClick
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(centerIcon, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    }
-
-                    items.drop(2).forEach { item ->
-                        DockNavItem(
-                            item = item,
-                            isSelected = currentRoute == item.route,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onItemClick(item.route) }
-                        )
-                    }
+                items.forEach { item ->
+                    NavItem(
+                        item = item,
+                        isSelected = currentRoute == item.route,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onItemClick(item.route) }
+                    )
                 }
             }
         }
     }
+}
 
 @Composable
-private fun DockNavItem(
+private fun NavItem(
     item: NavigationItem,
     isSelected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val tint by animateColorAsState(
-        targetValue = if (isSelected) Neutral100 else Neutral400,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "nav_tint"
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.1f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-        label = "nav_scale"
-    )
+    val colors = NexTheme.colors
+    val radius = NexTheme.radius
+
+    val tint = if (isSelected) colors.primary else colors.textMuted
 
     Box(
         modifier = modifier
-            .height(42.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .then(
-                if (isSelected) Modifier.background(
-                    Primary500.copy(alpha = 0.12f),
-                    RoundedCornerShape(14.dp)
-                ) else Modifier
-            )
+            .height(48.dp)
+            .clip(RoundedCornerShape(radius.md))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -157,16 +106,15 @@ private fun DockNavItem(
                 item.icon,
                 contentDescription = item.label,
                 tint = tint,
-                modifier = Modifier.size(20.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                modifier = Modifier.size(22.dp)
             )
-            if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .size(4.dp)
-                        .background(Primary500, CircleShape)
-                )
-            }
+            Text(
+                item.label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = tint,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.padding(top = 2.dp)
+            )
         }
     }
 }

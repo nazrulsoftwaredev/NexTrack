@@ -1,10 +1,13 @@
 package com.nazrul.nextrack.features.dashboard.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.TrendingDown
@@ -44,8 +47,9 @@ fun CashFlowSection(income: Double, expense: Double, isExpanded: Boolean, onTogg
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenPadding),
             shape = RoundedCornerShape(NexTheme.radius.xl),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            onClick = onToggle
+            colors = CardDefaults.cardColors(containerColor = colors.card),
+            onClick = onToggle,
+            border = BorderStroke(1.dp, colors.borderSubtle)
         ) {
             Box(modifier = Modifier.background(Brush.verticalGradient(listOf(accentColor.copy(alpha = 0.06f), Color.Transparent)))) {
                 Column(modifier = Modifier.fillMaxWidth().padding(spacing.screenPadding)) {
@@ -61,8 +65,8 @@ fun CashFlowSection(income: Double, expense: Double, isExpanded: Boolean, onTogg
                     }
                     Spacer(Modifier.height(spacing.screenPadding))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                        CashFlowMetricCard(Modifier.weight(1f), "Income", income, colors.success, Icons.Rounded.TrendingUp)
-                        CashFlowMetricCard(Modifier.weight(1f), "Expense", expense, colors.warning, Icons.Rounded.TrendingDown)
+                        CashFlowMetricCard(Modifier.weight(1f), "Income", income, colors.success, Icons.AutoMirrored.Rounded.TrendingUp)
+                        CashFlowMetricCard(Modifier.weight(1f), "Expense", expense, colors.warning, Icons.AutoMirrored.Rounded.TrendingDown)
                     }
                     if (isExpanded) {
                         Spacer(Modifier.height(spacing.screenPadding))
@@ -84,7 +88,12 @@ fun CashFlowSection(income: Double, expense: Double, isExpanded: Boolean, onTogg
 private fun CashFlowMetricCard(modifier: Modifier, title: String, amount: Double, color: Color, icon: ImageVector) {
     val spacing = NexTheme.spacing
     val colors = NexTheme.colors
-    Surface(modifier = modifier, shape = RoundedCornerShape(NexTheme.radius.md), color = color.copy(alpha = 0.06f)) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(NexTheme.radius.md),
+        color = colors.cardElevated,
+        border = BorderStroke(1.dp, colors.borderSubtle)
+    ) {
         Column(modifier = Modifier.padding(spacing.md + 2.dp), verticalArrangement = Arrangement.spacedBy(spacing.sm + 2.dp)) {
             Box(modifier = Modifier.size(36.dp).background(color.copy(alpha = 0.12f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))

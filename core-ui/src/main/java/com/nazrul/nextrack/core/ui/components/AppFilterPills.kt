@@ -22,6 +22,7 @@ fun AppFilterPills(
 ) {
     if (pills.isEmpty()) return
 
+    val colors = NexTheme.colors
     LazyRow(
         modifier = modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -34,9 +35,9 @@ fun AppFilterPills(
                 trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(14.dp)) },
                 shape = RoundedCornerShape(16.dp),
                 colors = InputChipDefaults.inputChipColors(
-                    selectedContainerColor = Primary500.copy(alpha = 0.15f),
-                    selectedLabelColor = Primary400,
-                    selectedTrailingIconColor = Primary400
+                    selectedContainerColor = colors.primary.copy(alpha = 0.15f),
+                    selectedLabelColor = colors.primary,
+                    selectedTrailingIconColor = colors.primary
                 ),
                 border = null
             )
@@ -44,7 +45,7 @@ fun AppFilterPills(
         if (pills.size > 1) {
             item {
                 TextButton(onClick = onClearAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text("Clear all", style = MaterialTheme.typography.labelSmall, color = Neutral500)
+                    Text("Clear all", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                 }
             }
         }

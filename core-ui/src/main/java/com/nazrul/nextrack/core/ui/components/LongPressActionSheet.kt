@@ -3,11 +3,6 @@ package com.nazrul.nextrack.core.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,7 +16,7 @@ import com.nazrul.nextrack.core.ui.theme.*
 data class LongPressAction(
     val label: String,
     val icon: ImageVector,
-    val color: Color = Neutral200,
+    val color: Color = Color.Unspecified,
     val destructive: Boolean = false,
     val onClick: () -> Unit
 )
@@ -34,6 +29,8 @@ fun LongPressActionSheet(
     actions: List<LongPressAction>,
     onDismiss: () -> Unit
 ) {
+    val colors = NexTheme.colors
+
     AppBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -43,17 +40,22 @@ fun LongPressActionSheet(
                 .navigationBarsPadding()
         ) {
             // Header
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Neutral100, maxLines = 1)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1)
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Neutral500, modifier = Modifier.padding(top = 2.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
             }
 
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = Neutral750)
+            HorizontalDivider(color = colors.divider)
             Spacer(Modifier.height(8.dp))
 
             // Actions
             actions.forEach { action ->
+                val actionColor = when {
+                    action.destructive -> colors.error
+                    action.color != Color.Unspecified -> action.color
+                    else -> colors.textPrimary
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -63,14 +65,14 @@ fun LongPressActionSheet(
                 ) {
                     Icon(
                         action.icon, null,
-                        tint = if (action.destructive) Error500 else action.color,
-                        modifier = Modifier.size(22.dp)
+                        tint = actionColor,
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(16.dp))
                     Text(
                         action.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (action.destructive) Error500 else Neutral100,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = actionColor,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -87,19 +89,21 @@ fun DeleteConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = NexTheme.colors
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Neutral850,
+        containerColor = colors.surfaceVariant,
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        title = { Text(title, color = Neutral100, fontWeight = FontWeight.Bold) },
-        text = { Text(message, color = Neutral400) },
+        title = { Text(title, color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+        text = { Text(message, color = colors.textSecondary) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Delete", color = Error500, fontWeight = FontWeight.Bold)
+                Text("Delete", color = colors.error, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = Neutral400) }
+            TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) }
         }
     )
 }

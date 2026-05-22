@@ -18,12 +18,13 @@ fun AppFilterButton(
     isActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val colors = NexTheme.colors
     OutlinedButton(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, if (isActive) Primary400.copy(alpha = 0.5f) else Neutral700),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (isActive) Primary400 else Neutral400),
+        border = BorderStroke(1.dp, if (isActive) colors.primary.copy(alpha = 0.5f) else colors.border),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (isActive) colors.primary else colors.textSecondary),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Icon(Icons.Default.FilterList, null, modifier = Modifier.size(16.dp))

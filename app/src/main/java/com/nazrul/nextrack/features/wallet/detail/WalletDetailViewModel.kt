@@ -40,6 +40,9 @@ class WalletDetailViewModel @Inject constructor(
     private val monthlySummaries = transactionRepository.getMonthlySummaries(walletId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val recentTransactions = transactionRepository.getTransactionsByWallet(walletId, limit = 5)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val analytics: StateFlow<WalletAnalytics> = _filter.flatMapLatest { filter ->
         val walletCreatedAt = wallet.value?.createdAt?.takeIf { it > 0 }
@@ -50,53 +53,56 @@ class WalletDetailViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WalletAnalytics())
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val transactions: Flow<PagingData<TransactionUiModel>> = _filter.flatMapLatest { filter ->
-        val (sortBy, sortOrder) = when (filter.sortType) {
-            WalletSortType.NEWEST -> "DATE" to "DESC"
-            WalletSortType.OLDEST -> "DATE" to "ASC"
-            WalletSortType.HIGHEST_AMOUNT -> "AMOUNT" to "DESC"
-            WalletSortType.LOWEST_AMOUNT -> "AMOUNT" to "ASC"
+    private var currentPagingSource: PagingSource<Int, Transaction>? = null
+
+    val transactions: Flow<PagingData<TransactionUiModel>> = Pager(
+        config = PagingConfig(
+            pageSize = 50,
+            prefetchDistance = 15,
+            enablePlaceholders = false,
+            initialLoadSize = 80
+        ),
+        pagingSourceFactory = {
+            val filter = _filter.value
+            val (sortBy, sortOrder) = when (filter.sortType) {
+                WalletSortType.NEWEST -> "DATE" to "DESC"
+                WalletSortType.OLDEST -> "DATE" to "ASC"
+                WalletSortType.HIGHEST_AMOUNT -> "AMOUNT" to "DESC"
+                WalletSortType.LOWEST_AMOUNT -> "AMOUNT" to "ASC"
+            }
+            val walletCreatedAt = wallet.value?.createdAt?.takeIf { it > 0 }
+
+            transactionRepository.getTransactionsFilteredPaged(
+                walletIds = filter.walletIds.toList(),
+                categories = when (filter.viewType) {
+                    TransactionViewType.TRANSFER -> listOf("Transfer In", "Transfer Out")
+                    else -> filter.categories.toList().takeIf { it.isNotEmpty() }
+                },
+                query = filter.query.takeIf { it.isNotBlank() },
+                startDate = filter.startDate ?: walletCreatedAt,
+                endDate = filter.endDate,
+                minAmount = filter.minAmount,
+                maxAmount = filter.maxAmount,
+                types = when (filter.viewType) {
+                    TransactionViewType.ALL -> null
+                    TransactionViewType.INCOME -> listOf("Income")
+                    TransactionViewType.EXPENSE -> listOf("Expense")
+                    TransactionViewType.TRANSFER -> null
+                },
+                sortBy = sortBy,
+                sortOrder = sortOrder
+            ).also { currentPagingSource = it }
+        }
+    ).flow.map { pagingData: PagingData<Transaction> ->
+        val filter = _filter.value
+        val mappedData: PagingData<TransactionUiModel> = pagingData.map { txn ->
+            TransactionUiModel.TransactionItem(txn)
         }
 
-        val walletCreatedAt = wallet.value?.createdAt?.takeIf { it > 0 }
-
-        val pager = Pager(
-            config = PagingConfig(
-                pageSize = 50,
-                prefetchDistance = 15,
-                enablePlaceholders = false,
-                initialLoadSize = 80
-            ),
-            pagingSourceFactory = {
-                transactionRepository.getTransactionsFilteredPaged(
-                    walletIds = filter.walletIds.toList(),
-                    categories = filter.categories.toList().takeIf { it.isNotEmpty() },
-                    query = filter.query.takeIf { it.isNotBlank() },
-                    startDate = filter.startDate ?: walletCreatedAt,
-                    endDate = filter.endDate,
-                    minAmount = filter.minAmount,
-                    maxAmount = filter.maxAmount,
-                    types = when (filter.viewType) {
-                        TransactionViewType.ALL -> null
-                        TransactionViewType.INCOME -> listOf("Income")
-                        TransactionViewType.EXPENSE -> listOf("Expense")
-                        TransactionViewType.TRANSFER -> listOf("Transfer")
-                    },
-                    sortBy = sortBy,
-                    sortOrder = sortOrder
-                )
-            }
-        )
-
-        pager.flow.map { pagingData: PagingData<Transaction> ->
-            val mappedData: PagingData<TransactionUiModel> = pagingData.map { txn -> 
-                TransactionUiModel.TransactionItem(txn) 
-            }
-            
+        if (filter.sortType == WalletSortType.NEWEST || filter.sortType == WalletSortType.OLDEST) {
             mappedData.insertSeparators { before: TransactionUiModel?, after: TransactionUiModel? ->
                 if (after == null || after !is TransactionUiModel.TransactionItem) return@insertSeparators null
-                
+
                 val afterMonthYear = TimelineUtils.getMonthYear(after.transaction.date)
                 val beforeMonthYear = if (before is TransactionUiModel.TransactionItem) {
                     TimelineUtils.getMonthYear(before.transaction.date)
@@ -113,8 +119,19 @@ class WalletDetailViewModel @Inject constructor(
                     null
                 }
             }
+        } else {
+            mappedData
         }
     }.cachedIn(viewModelScope)
+
+    init {
+        // Invalidate PagingSource when filter changes to reload with new params
+        viewModelScope.launch {
+            _filter.drop(1).collect {
+                currentPagingSource?.invalidate()
+            }
+        }
+    }
 
     fun updateSortType(sortType: WalletSortType) {
         _filter.update { it.copy(sortType = sortType) }
@@ -129,7 +146,16 @@ class WalletDetailViewModel @Inject constructor(
     }
 
     fun applyFilter(newFilter: WalletFilter) {
-        _filter.value = newFilter.copy(walletIds = setOf(walletId))
+        val adjustedEnd = newFilter.endDate?.let {
+            Calendar.getInstance().apply {
+                timeInMillis = it
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+        }
+        _filter.value = newFilter.copy(walletIds = setOf(walletId), endDate = adjustedEnd)
     }
 
     fun clearFilters() {
@@ -157,6 +183,12 @@ class WalletDetailViewModel @Inject constructor(
     fun toggleHeaderCollapse(headerTitle: String) {
         _collapsedHeaders.update { 
             if (it.contains(headerTitle)) it - headerTitle else it + headerTitle
+        }
+    }
+
+    fun updateWallet(wallet: Wallet) {
+        viewModelScope.launch {
+            walletRepository.updateWallet(wallet)
         }
     }
 
