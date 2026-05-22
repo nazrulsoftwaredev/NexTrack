@@ -49,6 +49,7 @@ class ProjectDetailsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val steps: StateFlow<List<WorkLogStep>> = workflowRepository.getStepsForWorkLog(projectId)
+        .also { flow -> viewModelScope.launch { flow.collect { timber.log.Timber.d("ProjectDetails: projectId=$projectId, steps=${it.size}") } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val projectTransactions: StateFlow<List<Transaction>> = transactionRepository.getTransactionsByWorkLog(projectId)
