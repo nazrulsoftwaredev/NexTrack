@@ -438,6 +438,42 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_33_34 = object : Migration(33, 34) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // FTS triggers for transactions_fts
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS transactions_ai AFTER INSERT ON transactions BEGIN INSERT INTO transactions_fts(rowid, note, category, merchant) VALUES (new.id, new.note, new.category, new.merchant); END;")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS transactions_ad AFTER DELETE ON transactions BEGIN INSERT INTO transactions_fts(transactions_fts, rowid, note, category, merchant) VALUES ('delete', old.id, old.note, old.category, old.merchant); END;")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS transactions_au AFTER UPDATE ON transactions BEGIN INSERT INTO transactions_fts(transactions_fts, rowid, note, category, merchant) VALUES ('delete', old.id, old.note, old.category, old.merchant); INSERT INTO transactions_fts(rowid, note, category, merchant) VALUES (new.id, new.note, new.category, new.merchant); END;")
+
+            // FTS triggers for network_entities_fts
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS network_entities_ai AFTER INSERT ON network_entities BEGIN INSERT INTO network_entities_fts(rowid, name, phone, jobTitle) VALUES (new.id, new.name, new.phone, new.jobTitle); END;")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS network_entities_ad AFTER DELETE ON network_entities BEGIN INSERT INTO network_entities_fts(network_entities_fts, rowid, name, phone, jobTitle) VALUES ('delete', old.id, old.name, old.phone, old.jobTitle); END;")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS network_entities_au AFTER UPDATE ON network_entities BEGIN INSERT INTO network_entities_fts(network_entities_fts, rowid, name, phone, jobTitle) VALUES ('delete', old.id, old.name, old.phone, old.jobTitle); INSERT INTO network_entities_fts(rowid, name, phone, jobTitle) VALUES (new.id, new.name, new.phone, new.jobTitle); END;")
+
+            // FTS triggers for work_logs_fts
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS work_logs_ai AFTER INSERT ON work_logs BEGIN INSERT INTO work_logs_fts(rowid, title, notes, category, location) VALUES (new.id, new.notes, new.category, new.location, new.title); END;")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS work_logs_ad AFTER DELETE ON work_logs BEGIN INSERT INTO work_logs_fts(work_logs_fts, rowid, title, notes, category, location) VALUES ('delete', old.id, old.notes, old.category, old.location, old.title); END;")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS work_logs_au AFTER UPDATE ON work_logs BEGIN INSERT INTO work_logs_fts(work_logs_fts, rowid, title, notes, category, location) VALUES ('delete', old.id, old.notes, old.category, old.location, old.title); INSERT INTO work_logs_fts(rowid, title, notes, category, location) VALUES (new.id, new.notes, new.category, new.location, new.title); END;")
+
+            // Rebuild all FTS tables to ensure consistency
+            db.execSQL("INSERT INTO transactions_fts(transactions_fts) VALUES('rebuild')")
+            db.execSQL("INSERT INTO network_entities_fts(network_entities_fts) VALUES('rebuild')")
+            db.execSQL("INSERT INTO work_logs_fts(work_logs_fts) VALUES('rebuild')")
+        }
+    }
+
+    private val MIGRATION_34_35 = object : Migration(34, 35) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Composite indices for soft-delete filtered queries
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_isDeleted_date` ON `transactions` (`isDeleted`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId_isDeleted_date` ON `transactions` (`walletId`, `isDeleted`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_logs_isDeleted_date` ON `work_logs` (`isDeleted`, `date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_isDeleted_dueDate` ON `dues` (`isDeleted`, `dueDate`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dues_status_dueDate` ON `dues` (`status`, `dueDate`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_network_entities_isDeleted` ON `network_entities` (`isDeleted`)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -454,7 +490,7 @@ object DatabaseModule {
                 MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
                 MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
                 MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
-                MIGRATION_32_33
+                MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35
             )
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {

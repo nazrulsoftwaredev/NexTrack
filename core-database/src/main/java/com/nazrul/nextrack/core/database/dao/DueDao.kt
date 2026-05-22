@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.database.dao
 
+import androidx.paging.PagingSource
 import androidx.room.*
 import com.nazrul.nextrack.core.database.entity.DueEntity
 import com.nazrul.nextrack.core.database.entity.DueItemEntity
@@ -12,6 +13,10 @@ interface DueDao {
     @Transaction
     @Query("SELECT * FROM dues WHERE isDeleted = 0 ORDER BY dueDate ASC")
     fun getAllDuesWithPayments(): Flow<List<DueWithPayments>>
+
+    @Transaction
+    @Query("SELECT * FROM dues WHERE isDeleted = 0 ORDER BY dueDate ASC")
+    fun getAllDuesPaged(): PagingSource<Int, DueWithPayments>
 
     @Transaction
     @Query("SELECT * FROM dues WHERE id = :id")

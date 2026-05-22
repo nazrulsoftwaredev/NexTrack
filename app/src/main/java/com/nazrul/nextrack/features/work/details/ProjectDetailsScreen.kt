@@ -40,6 +40,9 @@ import com.nazrul.nextrack.features.common.AddProjectExpenseModal
 import com.nazrul.nextrack.features.common.CloseProjectModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private fun statusColor(status: String, colors: NexColors): Color = when (status) {
     "Pending" -> colors.warning
@@ -114,6 +117,7 @@ fun ProjectDetailsScreen(
         project?.let { p ->
             val sColor = statusColor(p.status, colors)
             val totalExpense = transactions.filter { it.type == "Expense" }.sumOf { it.amount }
+            val totalRemainingDue = projectDues.sumOf { it.remainingAmount }
             val netProfit = p.paidAmount - totalExpense
             val radius = NexTheme.radius
 
@@ -147,6 +151,9 @@ fun ProjectDetailsScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 FinStat("Budget", p.income.formatToBDT(), colors.textPrimary)
                                 FinStat("Received", p.paidAmount.formatToBDT(), colors.success)
+                                if (totalRemainingDue > 0) {
+                                    FinStat("Due", totalRemainingDue.formatToBDT(), colors.warning)
+                                }
                                 FinStat("Expense", totalExpense.formatToBDT(), colors.error)
                                 FinStat("Profit", netProfit.formatToBDT(), if (netProfit >= 0) colors.success else colors.error)
                             }
@@ -285,12 +292,59 @@ fun ProjectDetailsScreen(
                             color = colors.surface,
                         ) {
                             Column(Modifier.padding(spacing.lg)) {
-                                Text("Dues", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                                Spacer(Modifier.height(spacing.sm))
+                                Text("Linked Dues", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                                Spacer(Modifier.height(spacing.md))
+                                
                                 projectDues.forEach { due ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Receivable", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                                        Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.warning)
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column {
+                                                Text("Receivable", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                                Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (due.isCompleted) colors.success else colors.warning)
+                                            }
+                                            if (due.isCompleted) {
+                                                Icon(Icons.Default.CheckCircle, null, tint = colors.success, modifier = Modifier.size(20.dp))
+                                            }
+                                        }
+                                        
+                                        if (due.paymentHistory.isNotEmpty()) {
+                                            Spacer(Modifier.height(spacing.sm))
+                                            Text("Payment History", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                                            val dateFormatter = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
+                                            due.paymentHistory.sortedByDescending { it.paidAt }.forEach { payment ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        dateFormatter.format(Date(payment.paidAt)),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = colors.textMuted
+                                                    )
+                                                    Text(
+                                                        payment.amount.formatToBDT(),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = colors.success
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        
+                                        if (!due.isCompleted) {
+                                            Spacer(Modifier.height(spacing.md))
+                                            Text(
+                                                "Manage this due in the Dues section to record payments.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textMuted,
+                                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                                            )
+                                        }
+                                        
+                                        if (due != projectDues.last()) {
+                                            HorizontalDivider(Modifier.padding(vertical = spacing.md), color = colors.divider.copy(alpha = 0.5f))
+                                        }
                                     }
                                 }
                             }

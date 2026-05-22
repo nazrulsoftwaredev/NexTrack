@@ -48,6 +48,9 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions WHERE walletId = :walletId AND isDeleted = 0 ORDER BY date DESC LIMIT :limit")
     abstract fun getRecentTransactionsByWallet(walletId: Long, limit: Int): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE walletId = :walletId AND isDeleted = 0 ORDER BY date DESC")
+    abstract fun getTransactionsByWalletPaged(walletId: Long): PagingSource<Int, TransactionEntity>
+
     @Query("SELECT * FROM transactions WHERE workLogId = :workLogId AND isDeleted = 0 ORDER BY date DESC")
     abstract fun getTransactionsByWorkLog(workLogId: Long): Flow<List<TransactionEntity>>
 
