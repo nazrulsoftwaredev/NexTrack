@@ -95,15 +95,15 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         stopRealtimeSync()
         val uid = firebaseAuth.currentUser?.uid ?: return
 
-        // First, do an ordered initial load to ensure parent entities exist
         scope.launch {
             try {
                 downloadAllInOrder()
             } catch (e: Exception) {
                 Timber.e(e, "Initial ordered download failed, listeners will handle data")
             }
-            // Start real-time listeners after initial load
-            startListeners()
+            if (firebaseAuth.currentUser?.uid == uid) {
+                try { startListeners() } catch (e: Exception) { Timber.e(e, "Failed to start listeners") }
+            }
         }
 
         Timber.d("Real-time sync started for user $uid")
@@ -421,12 +421,18 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     }
 
     private suspend fun downloadAllInOrder() {
+        val uid = firebaseAuth.currentUser?.uid ?: return
+        fun isStillAuthenticated() = firebaseAuth.currentUser?.uid == uid
+        
         safeDownload("wallets") { downloadWallets() }
+        if (!isStillAuthenticated()) return
         safeDownload("network_entities") { downloadNetworkEntities() }
+        if (!isStillAuthenticated()) return
         safeDownload("workflow_templates") { downloadWorkflowTemplates() }
         safeDownload("workflow_steps") { downloadWorkflowSteps() }
         safeDownload("work_logs") { downloadWorkLogs() }
         safeDownload("work_log_steps") { downloadWorkLogSteps() }
+        if (!isStillAuthenticated()) return
         safeDownload("dues") { downloadDues() }
         safeDownload("transactions") { downloadTransactions() }
         safeDownload("due_items") { downloadDueItems() }
