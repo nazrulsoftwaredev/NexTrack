@@ -118,8 +118,7 @@ fun ProjectDetailsScreen(
             val sColor = statusColor(p.status, colors)
             val totalExpense = transactions.filter { it.type == "Expense" }.sumOf { it.amount }
             val totalRemainingDue = projectDues.sumOf { it.remainingAmount }
-            val totalDuePaid = projectDues.sumOf { it.paidAmount }
-            val totalReceived = p.paidAmount + totalDuePaid
+            val totalReceived = transactions.filter { it.type == "Income" }.sumOf { it.amount }
             val netProfit = totalReceived - totalExpense
             val radius = NexTheme.radius
 
