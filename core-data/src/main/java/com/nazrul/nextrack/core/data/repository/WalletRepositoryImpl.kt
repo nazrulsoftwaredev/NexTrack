@@ -19,7 +19,10 @@ class WalletRepositoryImpl @Inject constructor(
     override fun getAllWallets(): Flow<List<Wallet>> {
         return combine(dao.getAllWallets(), dao.getComputedBalances()) { wallets, computed ->
             val balanceMap = computed.associateBy({ it.id }, { Money.toAmount(it.computedBalance) })
-            wallets.map { it.toModel().copy(balance = balanceMap[it.id] ?: it.toModel().balance) }
+            wallets.map { entity ->
+                val model = entity.toModel()
+                model.copy(balance = balanceMap[entity.id] ?: model.balance)
+            }
         }
     }
 
@@ -43,13 +46,15 @@ class WalletRepositoryImpl @Inject constructor(
 
     override suspend fun deleteWallet(wallet: Wallet) {
         if (wallet.isRemovable) {
-            dao.deleteWallet(wallet.toEntity())
+            dao.softDeleteWallet(wallet.id)
             syncTrigger.onDataDeleted("wallets", wallet.id.toString())
         }
     }
 
     private fun Wallet.toSyncMap(): Map<String, Any?> = mapOf(
         "id" to id, "name" to name, "type" to type,
-        "accountNumber" to accountNumber, "balance" to balance, "isDefault" to isDefault
+        "accountNumber" to accountNumber, "balance" to balance,
+        "initialBalance" to initialBalance, "isDefault" to isDefault,
+        "isRemovable" to isRemovable
     )
 }

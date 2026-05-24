@@ -18,7 +18,6 @@ import javax.inject.Inject
 import com.nazrul.nextrack.features.wallet.data.TimelineUtils
 import java.util.Calendar
 import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 class WalletDetailViewModel @Inject constructor(
@@ -37,9 +36,9 @@ class WalletDetailViewModel @Inject constructor(
     private val _collapsedHeaders = MutableStateFlow<Set<String>>(emptySet())
     val collapsedHeaders = _collapsedHeaders.asStateFlow()
 
-    val wallet = flow {
-        emit(walletRepository.getWalletById(walletId))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val wallet: StateFlow<Wallet?> = walletRepository.getAllWallets()
+        .map { wallets -> wallets.find { it.id == walletId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val monthlySummaries = transactionRepository.getMonthlySummaries(walletId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

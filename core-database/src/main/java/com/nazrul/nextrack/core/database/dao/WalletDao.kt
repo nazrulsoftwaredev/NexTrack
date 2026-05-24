@@ -24,6 +24,9 @@ interface WalletDao {
     @Delete
     suspend fun deleteWallet(wallet: WalletEntity)
 
+    @Query("UPDATE wallets SET isDeleted = 1, updatedAt = :now WHERE id = :id")
+    suspend fun softDeleteWallet(id: Long, now: Long = System.currentTimeMillis())
+
     @Query("""
         SELECT w.id, w.name,
             COALESCE(
