@@ -133,7 +133,7 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
                 val critical = configs.filter {
                     it.collection in setOf(FirestoreConstants.WALLETS, FirestoreConstants.NETWORK_ENTITIES)
                 }
-                critical.forEach { downloadManager.downloadFull(uid, it, _syncStatus) }
+                critical.forEach { downloadManager.downloadIncremental(uid, it, _syncStatus) }
             } catch (e: Exception) {
                 Timber.e(e, "Critical sync failed")
             }

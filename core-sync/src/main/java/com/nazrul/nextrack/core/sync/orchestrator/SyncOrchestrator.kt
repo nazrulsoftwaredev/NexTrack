@@ -85,7 +85,7 @@ class SyncOrchestrator @Inject constructor(
         val configs = buildConfigs().filter { it.collection in collections }
         configs.forEach { config ->
             awaitOrLaunch(config.collection) {
-                downloadManager.downloadFull(uid, config, _syncStatus)
+                downloadManager.downloadIncremental(uid, config, _syncStatus)
             }
         }
     }
@@ -103,7 +103,7 @@ class SyncOrchestrator @Inject constructor(
         val configs = buildConfigs().filter { it.collection in stale }
         configs.forEach { config ->
             awaitOrLaunch(config.collection) {
-                downloadManager.downloadFull(uid, config, _syncStatus)
+                downloadManager.downloadIncremental(uid, config, _syncStatus)
             }
         }
     }
