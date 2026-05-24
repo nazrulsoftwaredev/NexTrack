@@ -60,7 +60,7 @@ class NotificationHelper @Inject constructor(
         if (!hasPermission()) return
 
         val builder = NotificationCompat.Builder(context, notification.type.channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(notification.title)
             .setContentText(notification.body)
             .setPriority(notification.priority.androidPriority)

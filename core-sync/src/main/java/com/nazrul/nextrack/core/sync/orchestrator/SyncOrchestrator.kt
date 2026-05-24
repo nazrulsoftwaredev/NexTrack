@@ -38,6 +38,11 @@ class SyncOrchestrator @Inject constructor(
             FirestoreConstants.NOTIFICATIONS to 30 * 60_000L
         )
         const val DEFAULT_CACHE_DURATION = 10 * 60_000L
+
+        // Only collections with 'updatedAt' field in Firestore documents can use incremental sync
+        val INCREMENTAL_COLLECTIONS = setOf(
+            FirestoreConstants.WORK_LOGS
+        )
     }
 
     suspend fun syncDashboard() = syncCollections(setOf(
@@ -85,7 +90,11 @@ class SyncOrchestrator @Inject constructor(
         val configs = buildConfigs().filter { it.collection in collections }
         configs.forEach { config ->
             awaitOrLaunch(config.collection) {
-                downloadManager.downloadIncremental(uid, config, _syncStatus)
+                if (config.collection in INCREMENTAL_COLLECTIONS) {
+                    downloadManager.downloadIncremental(uid, config, _syncStatus)
+                } else {
+                    downloadManager.downloadFull(uid, config, _syncStatus)
+                }
             }
         }
     }
@@ -103,7 +112,11 @@ class SyncOrchestrator @Inject constructor(
         val configs = buildConfigs().filter { it.collection in stale }
         configs.forEach { config ->
             awaitOrLaunch(config.collection) {
-                downloadManager.downloadIncremental(uid, config, _syncStatus)
+                if (config.collection in INCREMENTAL_COLLECTIONS) {
+                    downloadManager.downloadIncremental(uid, config, _syncStatus)
+                } else {
+                    downloadManager.downloadFull(uid, config, _syncStatus)
+                }
             }
         }
     }
