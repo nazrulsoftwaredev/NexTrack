@@ -41,6 +41,11 @@ dependencies {
     implementation(libs.credentials.play.services)
     implementation(libs.google.id.identity)
 
+    // WorkManager
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

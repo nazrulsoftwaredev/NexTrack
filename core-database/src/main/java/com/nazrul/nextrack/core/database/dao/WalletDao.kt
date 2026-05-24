@@ -30,9 +30,9 @@ interface WalletDao {
                 (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
                                   WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
                                   ELSE 0 END)
-                 FROM transactions t WHERE t.walletId = w.id), 0
+                 FROM transactions t WHERE t.walletId = w.id AND t.isDeleted = 0), 0
             ) + w.initialBalance as computedBalance
-        FROM wallets w
+        FROM wallets w WHERE w.isDeleted = 0
     """)
     fun getComputedBalances(): Flow<List<WalletBalanceResult>>
 
@@ -41,7 +41,7 @@ interface WalletDao {
             (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
                               WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
                               ELSE 0 END)
-             FROM transactions t WHERE t.walletId = :walletId), 0
+             FROM transactions t WHERE t.walletId = :walletId AND t.isDeleted = 0), 0
         ) + (SELECT initialBalance FROM wallets WHERE id = :walletId)
     """)
     suspend fun getComputedBalanceForWallet(walletId: Long): Double?

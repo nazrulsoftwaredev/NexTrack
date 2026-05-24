@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.components.CashFlowSection
+import com.nazrul.nextrack.features.dashboard.components.DashboardSkeleton
 import com.nazrul.nextrack.features.dashboard.components.DashboardStatusChip
 import com.nazrul.nextrack.features.dashboard.components.DueWarningChip
 import com.nazrul.nextrack.features.dashboard.components.GoalTrackingSection
@@ -150,9 +150,7 @@ fun DashboardScreen(
         }
     }
 
-    val onToggleBalanceVisibility = remember {
-        { isBalanceVisible = !isBalanceVisible }
-    }
+    val onToggleBalanceVisibility: () -> Unit = { isBalanceVisible = !isBalanceVisible }
 
     val onToggleCashFlowExpansion = remember {
         { isCashFlowExpanded = !isCashFlowExpanded }
@@ -162,13 +160,9 @@ fun DashboardScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.background),
-            contentAlignment = Alignment.Center
+                .background(colors.background)
         ) {
-            CircularProgressIndicator(
-                color = colors.primary,
-                strokeWidth = 3.dp
-            )
+            DashboardSkeleton()
         }
     } else {
         PullToRefreshBox(

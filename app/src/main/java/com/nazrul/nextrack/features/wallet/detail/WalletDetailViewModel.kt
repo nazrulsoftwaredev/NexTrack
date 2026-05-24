@@ -17,12 +17,16 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.nazrul.nextrack.features.wallet.data.TimelineUtils
 import java.util.Calendar
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class WalletDetailViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
     private val transactionRepository: TransactionRepository,
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val walletId: Long = checkNotNull(savedStateHandle["walletId"])
@@ -125,6 +129,7 @@ class WalletDetailViewModel @Inject constructor(
     }.cachedIn(viewModelScope)
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncWallets() }
         // Invalidate PagingSource when filter changes to reload with new params
         viewModelScope.launch {
             _filter.drop(1).collect {

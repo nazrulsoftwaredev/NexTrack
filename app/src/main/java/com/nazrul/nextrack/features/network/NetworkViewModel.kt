@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.abs
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 sealed interface NetworkUiState {
     object Loading : NetworkUiState
@@ -52,7 +54,9 @@ sealed interface NetworkUiState {
 @HiltViewModel
 class NetworkViewModel @Inject constructor(
     private val addNetworkEntityUseCase: AddNetworkEntityUseCase,
-    private val networkRepository: com.nazrul.nextrack.core.domain.repository.NetworkRepository
+    private val networkRepository: com.nazrul.nextrack.core.domain.repository.NetworkRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -72,6 +76,7 @@ class NetworkViewModel @Inject constructor(
     private val _refreshTrigger = MutableStateFlow(0)
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncNetwork() }
         // Auto-refresh paged data when contact count changes (covers add/delete from any screen)
         viewModelScope.launch {
             networkRepository.getTotalContactCount().drop(1).collect { _refreshTrigger.value++ }

@@ -15,6 +15,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 data class GoalDetailsUiState(
     val goal: Goal? = null,
@@ -30,7 +32,9 @@ class GoalDetailsViewModel @Inject constructor(
     private val getTransactionsUseCase: GetTransactionsUseCase,
     private val getWalletsUseCase: GetWalletsUseCase,
     private val addGoalContributionUseCase: AddGoalContributionUseCase,
-    private val goalRepository: GoalRepository
+    private val goalRepository: GoalRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val goalId: Long = checkNotNull(savedStateHandle["goalId"])
@@ -39,6 +43,7 @@ class GoalDetailsViewModel @Inject constructor(
     val uiState: StateFlow<GoalDetailsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncGoals() }
         loadGoalDetails()
     }
 

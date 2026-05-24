@@ -12,11 +12,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class WorkflowViewModel @Inject constructor(
-    private val repository: WorkflowRepository
+    private val repository: WorkflowRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { syncOrchestrator.syncWork() }
+    }
+
 
     val templates: StateFlow<List<WorkflowTemplate>> = repository.getAllTemplates()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

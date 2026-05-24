@@ -8,15 +8,17 @@ import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import com.nazrul.nextrack.core.domain.usecase.goal.GetGoalsUseCase
 import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import javax.inject.Inject
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val getWalletsUseCase: GetWalletsUseCase,
@@ -24,7 +26,8 @@ class DashboardViewModel @Inject constructor(
     private val dueRepository: DueRepository,
     private val transactionRepository: TransactionRepository,
     private val workLogRepository: WorkLogRepository,
-    private val timelineRepository: com.nazrul.nextrack.core.domain.repository.TimelineRepository
+    private val timelineRepository: com.nazrul.nextrack.core.domain.repository.TimelineRepository,
+    private val syncOrchestrator: SyncOrchestrator
 ) : ViewModel() {
 
     private val _isRefreshing = MutableStateFlow(false)
@@ -45,6 +48,8 @@ class DashboardViewModel @Inject constructor(
     private val endOfWeek = Calendar.getInstance().apply {
         timeInMillis = startOfToday; add(Calendar.DAY_OF_YEAR, 7)
     }.timeInMillis
+
+    private val _dataReady = MutableStateFlow(false)
 
     val uiState: StateFlow<DashboardUiState> = combine(
         getWalletsUseCase(),
@@ -70,6 +75,11 @@ class DashboardViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val recentTimeline = array[7] as List<TimelineEntry>
 
+        // Mark data as ready once wallets arrive
+        if (wallets.isNotEmpty() && !_dataReady.value) {
+            _dataReady.value = true
+        }
+
         DashboardUiState(
             totalBalance = wallets.filter { it.type == "Physical" || it.type == "Mobile Banking" }.sumOf { it.balance },
             pendingReceivables = pendingReceivables,
@@ -84,13 +94,27 @@ class DashboardViewModel @Inject constructor(
             wallets = wallets,
             activeGoals = activeGoals,
             networkEntities = emptyList(),
-            isLoading = false
+            isLoading = !_dataReady.value
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, DashboardUiState())
+    }
+    .debounce(150) // Wait for all flows to settle before emitting to UI
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardUiState())
+
+    init {
+        // Timeout: dismiss loading after 4s even if wallets haven't arrived (e.g. new user with no data)
+        viewModelScope.launch {
+            delay(4000)
+            _dataReady.value = true
+        }
+        viewModelScope.launch {
+            syncOrchestrator.syncDashboard()
+        }
+    }
 
     fun refresh() {
         viewModelScope.launch {
             _isRefreshing.value = true
+            syncOrchestrator.forceSync(setOf("wallets", "network_entities", "work_logs", "goals", "timeline"))
             delay(300)
             _isRefreshing.value = false
         }

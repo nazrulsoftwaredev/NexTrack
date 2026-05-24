@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.nazrul.nextrack.core.domain.repository.SyncStatus
+import com.nazrul.nextrack.core.domain.sync.SyncStatus
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
@@ -43,7 +43,7 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
     var showContent by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val isSyncing = syncStatus is SyncStatus.Syncing
+    val isSyncing = syncStatus is SyncStatus.Uploading || syncStatus is SyncStatus.Downloading
 
     LaunchedEffect(Unit) { showContent = true }
     LaunchedEffect(uiEvent) {
@@ -203,8 +203,11 @@ private fun SyncStatusCard(syncStatus: SyncStatus, isSyncing: Boolean) {
 
     val (icon, label, color) = when (syncStatus) {
         is SyncStatus.Success -> Triple(Icons.Default.CloudDone, "Last synced: ${formatTimestamp((syncStatus as SyncStatus.Success).timestamp)}", colors.success)
-        is SyncStatus.Syncing -> Triple(Icons.Default.Sync, "Syncing...", colors.primary)
+        is SyncStatus.Uploading -> Triple(Icons.Default.Sync, "Uploading...", colors.primary)
+        is SyncStatus.Downloading -> Triple(Icons.Default.Sync, "Downloading...", colors.primary)
+        is SyncStatus.Retrying -> Triple(Icons.Default.Sync, "Retrying...", colors.primary)
         is SyncStatus.Error -> Triple(Icons.Default.CloudOff, "Sync failed", colors.error)
+        is SyncStatus.Conflict -> Triple(Icons.Default.CloudOff, "Conflict detected", colors.error)
         else -> Triple(Icons.Default.CloudQueue, "Not synced yet", colors.textMuted)
     }
 

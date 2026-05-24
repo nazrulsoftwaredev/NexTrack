@@ -11,11 +11,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class ItemsViewModel @Inject constructor(
-    private val itemRepository: ItemRepository
+    private val itemRepository: ItemRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { syncOrchestrator.syncItems() }
+    }
+
 
     val items: StateFlow<List<Item>> = itemRepository.getAllItems()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

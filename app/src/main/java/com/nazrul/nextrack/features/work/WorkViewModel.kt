@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 data class WorkStats(
     val activeCount: Int = 0,
@@ -48,7 +50,9 @@ class WorkViewModel @Inject constructor(
     private val workLogRepository: WorkLogRepository,
     private val updateWorkLogUseCase: UpdateWorkLogUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
-    private val automationManager: AutomationManager
+    private val automationManager: AutomationManager,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     companion object {
@@ -198,6 +202,7 @@ class WorkViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncWork() }
         loadClients()
     }
 

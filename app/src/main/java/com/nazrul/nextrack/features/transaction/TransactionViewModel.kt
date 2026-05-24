@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class TransactionViewModel @Inject constructor(
@@ -28,7 +30,9 @@ class TransactionViewModel @Inject constructor(
     private val addTransactionUseCase: AddTransactionUseCase,
     private val getWalletsUseCase: GetWalletsUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
-    private val itemRepository: com.nazrul.nextrack.core.domain.repository.ItemRepository
+    private val itemRepository: com.nazrul.nextrack.core.domain.repository.ItemRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     val transactions: Flow<PagingData<Transaction>> = Pager(
@@ -49,6 +53,7 @@ class TransactionViewModel @Inject constructor(
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncTransactions() }
         loadData()
     }
 

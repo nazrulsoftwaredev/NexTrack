@@ -160,8 +160,8 @@ object BkashParser : SmsTransactionParser {
     }
 
     private fun classifyType(normalized: String): SmsTransactionType? = when {
-        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         EXPENSE_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.EXPENSE
+        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         else -> null
     }
 
@@ -231,8 +231,8 @@ object NagadParser : SmsTransactionParser {
     }
 
     private fun classifyType(normalized: String): SmsTransactionType? = when {
-        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         EXPENSE_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.EXPENSE
+        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         else -> null
     }
 
@@ -311,8 +311,8 @@ object DbblParser : SmsTransactionParser {
     }
 
     private fun classifyType(normalized: String): SmsTransactionType? = when {
-        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         EXPENSE_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.EXPENSE
+        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         else -> null
     }
 
@@ -370,8 +370,8 @@ object BracParser : SmsTransactionParser {
     }
 
     private fun classifyType(normalized: String): SmsTransactionType? = when {
-        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         EXPENSE_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.EXPENSE
+        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         else -> null
     }
 
@@ -429,8 +429,8 @@ object GenericBankParser : SmsTransactionParser {
     }
 
     private fun classifyType(normalized: String): SmsTransactionType? = when {
-        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         EXPENSE_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.EXPENSE
+        INCOME_SIGNALS.any { normalized.contains(it) } -> SmsTransactionType.INCOME
         else -> null
     }
 

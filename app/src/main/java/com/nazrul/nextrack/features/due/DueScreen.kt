@@ -76,6 +76,7 @@ fun DueScreen(
     val overdueCount by viewModel.overdueCount.collectAsStateWithLifecycle()
     val activeReceivableCount by viewModel.activeReceivableCount.collectAsStateWithLifecycle()
     val activePayableCount by viewModel.activePayableCount.collectAsStateWithLifecycle()
+    val activeProjects by viewModel.activeProjects.collectAsStateWithLifecycle()
     
     val pagerState = rememberPagerState(pageCount = { 2 })
     val scope = rememberCoroutineScope()
@@ -245,8 +246,8 @@ fun DueScreen(
 
     if (showAddDialog) {
         if (pagerState.currentPage == 0) {
-            AddReceivableModal(peopleList, { showAddDialog = false }) { id, amt, date, notes ->
-                peopleList.find { it.id == id }?.let { viewModel.addDue(it, amt, date, DueType.Receivable, notes) }
+            AddReceivableModal(peopleList, { showAddDialog = false }, activeProjects) { id, amt, date, notes, workLogId ->
+                peopleList.find { it.id == id }?.let { viewModel.addDue(it, amt, date, DueType.Receivable, notes, workLogId = workLogId) }
                 showAddDialog = false
             }
         } else {

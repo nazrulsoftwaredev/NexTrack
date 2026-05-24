@@ -500,6 +500,43 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_36_37 = object : Migration(36, 37) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Create sync_metadata table
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `sync_metadata` (
+                    `collection` TEXT NOT NULL PRIMARY KEY,
+                    `lastSyncTimestamp` INTEGER NOT NULL DEFAULT 0,
+                    `lastSuccessfulUpload` INTEGER NOT NULL DEFAULT 0,
+                    `lastSuccessfulDownload` INTEGER NOT NULL DEFAULT 0,
+                    `documentCount` INTEGER NOT NULL DEFAULT 0,
+                    `lastError` TEXT,
+                    `lastErrorTimestamp` INTEGER
+                )
+            """.trimIndent())
+
+            // Recreate pending_sync_actions with new columns
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `pending_sync_actions_new` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `collection` TEXT NOT NULL,
+                    `documentId` TEXT NOT NULL,
+                    `action` TEXT NOT NULL,
+                    `payload` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    `retryCount` INTEGER NOT NULL DEFAULT 0,
+                    `maxRetries` INTEGER NOT NULL DEFAULT 5,
+                    `nextRetryAt` INTEGER NOT NULL DEFAULT 0,
+                    `lastError` TEXT,
+                    `status` TEXT NOT NULL DEFAULT 'PENDING'
+                )
+            """.trimIndent())
+            db.execSQL("INSERT INTO `pending_sync_actions_new` (`id`, `collection`, `documentId`, `action`, `payload`, `createdAt`) SELECT `id`, `collection`, `documentId`, `action`, `payload`, `createdAt` FROM `pending_sync_actions`")
+            db.execSQL("DROP TABLE `pending_sync_actions`")
+            db.execSQL("ALTER TABLE `pending_sync_actions_new` RENAME TO `pending_sync_actions`")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -559,4 +596,7 @@ object DatabaseModule {
 
     @Provides
     fun provideWorkLogStepDao(database: AppDatabase): WorkLogStepDao = database.workLogStepDao()
+
+    @Provides
+    fun provideSyncMetadataDao(database: AppDatabase): SyncMetadataDao = database.syncMetadataDao()
 }

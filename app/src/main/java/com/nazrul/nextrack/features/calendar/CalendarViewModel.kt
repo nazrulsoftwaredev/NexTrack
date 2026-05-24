@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.*
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 data class SummaryStats(
     val totalEarnings: Double = 0.0,
@@ -37,7 +39,9 @@ data class CalendarUiState(
 class CalendarViewModel @Inject constructor(
     private val workLogRepository: WorkLogRepository,
     private val addWorkLogUseCase: AddWorkLogUseCase,
-    private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase
+    private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CalendarUiState())
@@ -46,6 +50,7 @@ class CalendarViewModel @Inject constructor(
     private val _visibleMonth = MutableStateFlow(Calendar.getInstance())
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncCalendar() }
         loadNetworkEntities()
         observeWorkLogs()
     }

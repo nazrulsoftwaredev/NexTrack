@@ -12,12 +12,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class PersonDuesViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val dueRepository: DueRepository,
-    private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase
+    private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val personId: Long = checkNotNull(savedStateHandle["personId"])
@@ -31,6 +35,7 @@ class PersonDuesViewModel @Inject constructor(
     val person: StateFlow<NetworkEntity?> = _person.asStateFlow()
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncDues() }
         viewModelScope.launch {
             _person.value = getNetworkEntityByIdUseCase(personId)
         }

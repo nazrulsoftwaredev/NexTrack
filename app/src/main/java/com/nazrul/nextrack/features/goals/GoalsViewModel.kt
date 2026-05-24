@@ -14,14 +14,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class GoalsViewModel @Inject constructor(
     private val getGoalsUseCase: GetGoalsUseCase,
     private val addGoalUseCase: AddGoalUseCase,
     private val addGoalContributionUseCase: AddGoalContributionUseCase,
-    private val getWalletsUseCase: GetWalletsUseCase
+    private val getWalletsUseCase: GetWalletsUseCase,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { syncOrchestrator.syncGoals() }
+    }
+
 
     val goals: StateFlow<List<Goal>> = getGoalsUseCase()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

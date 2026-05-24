@@ -45,6 +45,9 @@ class SmsTransactionImporter @Inject constructor(
         val wallets = walletRepository.getAllWallets().first()
         if (wallets.isEmpty()) return ImportResult(0)
 
+        // Build wallet createdAt lookup for filtering out pre-existing SMS
+        val walletCreatedAt = wallets.associate { it.id to it.createdAt }
+
         // Fix 6: Build indexed wallet map for O(1) lookup by last 4 digits
         val walletIndex = buildWalletIndex(wallets)
 
@@ -87,6 +90,10 @@ class SmsTransactionImporter @Inject constructor(
 
                 val walletId = resolveWalletId(wallets, walletIndex, parsed)
                     ?: continue // Skip SMS that doesn't match any user-created wallet
+
+                // Skip SMS that predates the wallet's creation — only import forward
+                val createdAt = walletCreatedAt[walletId] ?: continue
+                if (parsed.date < createdAt) continue
 
                 // Fix 5: Fast in-memory dedup by txnId
                 val txnId = parsed.transactionId

@@ -13,13 +13,22 @@ import kotlinx.coroutines.flow.*
 import timber.log.Timber
 import java.util.Calendar
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class WalletTransactionsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val walletRepository: WalletRepository,
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { syncOrchestrator.syncTransactions() }
+    }
+
 
     private val walletId: Long = checkNotNull(savedStateHandle["walletId"])
 

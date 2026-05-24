@@ -10,6 +10,7 @@ import com.nazrul.nextrack.core.automation.sms.WalletSmsImporter
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
 import com.nazrul.nextrack.features.wallet.data.WalletFilter
 import com.nazrul.nextrack.features.wallet.data.WalletUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,7 +23,8 @@ class WalletViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
     private val transactionRepository: TransactionRepository,
     private val walletSmsImporter: WalletSmsImporter,
-    private val reconciliationScheduler: ReconciliationScheduler
+    private val reconciliationScheduler: ReconciliationScheduler,
+    private val syncOrchestrator: SyncOrchestrator
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WalletUiState(isLoading = true))
@@ -43,6 +45,7 @@ class WalletViewModel @Inject constructor(
     }
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncWallets() }
         viewModelScope.launch {
             combine(
                 walletRepository.getAllWallets(),

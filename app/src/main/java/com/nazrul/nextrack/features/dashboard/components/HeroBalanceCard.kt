@@ -92,7 +92,7 @@ fun HeroBalanceCard(
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
-    var startAnim by rememberSaveable { mutableFloatStateOf(0f) }
+    var startAnim by rememberSaveable { mutableFloatStateOf(1f) }
 
     LaunchedEffect(Unit) { startAnim = 1f }
 
@@ -205,11 +205,11 @@ private fun BalanceSection(
     ) { visible ->
 
         Text(
-            text = if (visible) balance.formatToBDT() else "৳ **********",
+            text = if (visible) balance.formatToBDT() else "৳ ****",
             style = MaterialTheme.typography.displayLarge,
             color = Color.White,
             maxLines = 1,
-            overflow = TextOverflow.Clip
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -11,6 +11,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import java.util.Calendar
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 enum class TimelineFilter {
     ALL, TRANSACTIONS, WORK, DUES, TRANSFERS
@@ -18,8 +20,15 @@ enum class TimelineFilter {
 
 @HiltViewModel
 class TimelineViewModel @Inject constructor(
-    private val timelineRepository: TimelineRepository
+    private val timelineRepository: TimelineRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { syncOrchestrator.syncTimeline() }
+    }
+
 
     private val _selectedFilter = MutableStateFlow(TimelineFilter.ALL)
     val selectedFilter: StateFlow<TimelineFilter> = _selectedFilter.asStateFlow()

@@ -16,6 +16,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class DueDetailsViewModel @Inject constructor(
@@ -26,8 +28,15 @@ class DueDetailsViewModel @Inject constructor(
     private val addTransactionUseCase: AddTransactionUseCase,
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase,
     private val itemRepository: ItemRepository,
-    private val workLogRepository: WorkLogRepository
+    private val workLogRepository: WorkLogRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { syncOrchestrator.syncDues() }
+    }
+
 
     private val dueId: Long = checkNotNull(savedStateHandle["dueId"])
 

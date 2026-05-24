@@ -20,6 +20,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class ProjectDetailsViewModel @Inject constructor(
@@ -30,8 +32,15 @@ class ProjectDetailsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val addTransactionUseCase: AddTransactionUseCase,
     private val getWalletsUseCase: GetWalletsUseCase,
-    private val dueRepository: com.nazrul.nextrack.core.domain.repository.DueRepository
+    private val dueRepository: com.nazrul.nextrack.core.domain.repository.DueRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { syncOrchestrator.syncWork() }
+    }
+
 
     private val projectId: Long = checkNotNull(savedStateHandle["projectId"])
 
@@ -199,7 +208,12 @@ class ProjectDetailsViewModel @Inject constructor(
                         notes = "Due from project: ${current.title}",
                         workLogId = projectId
                     )
-                    dueRepository.insertDue(due)
+                    try {
+                        dueRepository.insertDue(due)
+                    } catch (e: Exception) {
+                        timber.log.Timber.e(e, "Failed to insert due for project $projectId")
+                        ToastChannel.error("Failed to create due: ${e.message}")
+                    }
                 } else if (finalCost > 0) {
                     // Amount is actual payment received
                     val transaction = Transaction(

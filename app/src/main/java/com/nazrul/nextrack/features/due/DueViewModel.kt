@@ -14,6 +14,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class DueViewModel @Inject constructor(
@@ -24,7 +26,9 @@ class DueViewModel @Inject constructor(
     private val addTransactionUseCase: AddTransactionUseCase,
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase,
     private val dueRepository: com.nazrul.nextrack.core.domain.repository.DueRepository,
-    private val workLogRepository: WorkLogRepository
+    private val workLogRepository: WorkLogRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val _dues = MutableStateFlow<List<Due>>(emptyList())
@@ -90,7 +94,14 @@ class DueViewModel @Inject constructor(
         list.count { it.type == DueType.Payable && !it.isCompleted }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    init { loadData() }
+    init {
+        loadData()
+        viewModelScope.launch { syncOrchestrator.syncDues() }
+    }
+
+    val activeProjects: StateFlow<List<WorkLog>> = workLogRepository.getAllWorkLogs()
+        .map { list -> list.filter { it.status == "Confirmed" || it.status == "In Progress" } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private fun loadData() {
         _isLoading.value = true
@@ -142,13 +153,14 @@ class DueViewModel @Inject constructor(
     private val _navigateToDue = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val navigateToDue = _navigateToDue.asSharedFlow()
 
-    fun addDue(person: NetworkEntity, amount: Double, dueDate: Long, type: DueType, notes: String = "", subType: PayableSubType? = null) {
+    fun addDue(person: NetworkEntity, amount: Double, dueDate: Long, type: DueType, notes: String = "", subType: PayableSubType? = null, workLogId: Long? = null) {
         if (amount <= 0 && subType != PayableSubType.Store) return
         viewModelScope.launch {
             try {
                 val id = addDueUseCase(Due(
                     networkEntityId = person.id, type = type, subType = subType,
-                    totalAmount = amount, dueDate = dueDate, status = "Pending", notes = notes
+                    totalAmount = amount, dueDate = dueDate, status = "Pending", notes = notes,
+                    workLogId = workLogId
                 ))
                 com.nazrul.nextrack.core.ui.components.ToastChannel.due("Due added • ৳$amount")
                 // Auto-navigate to details for Store dues so user can add items

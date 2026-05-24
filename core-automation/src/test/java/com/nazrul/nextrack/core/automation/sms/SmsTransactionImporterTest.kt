@@ -47,7 +47,8 @@ class SmsTransactionImporterTest {
             type = "Bank",
             accountNumber = "01759681631",
             balance = 1000.0,
-            isDefault = false
+            isDefault = false,
+            createdAt = 0L
         )
         val defaultWallet = Wallet(
             id = 1,
@@ -55,7 +56,8 @@ class SmsTransactionImporterTest {
             type = "Physical",
             accountNumber = null,
             balance = 500.0,
-            isDefault = true
+            isDefault = true,
+            createdAt = 0L
         )
 
         every { walletRepository.getAllWallets() } returns flowOf(listOf(defaultWallet, matchingWallet))
@@ -69,7 +71,7 @@ class SmsTransactionImporterTest {
             )
         )
         coEvery { transactionRepository.getRecentTransactionIds(any()) } returns emptyList()
-        coEvery { transactionRepository.insertTransactions(any()) } returns Unit
+        coEvery { transactionRepository.insertTransactionWithBalanceUpdate(any()) } returns Unit
         coEvery { transactionRepository.existsByFingerprint(any(), any(), any(), any(), any()) } returns false
         every { stateStore.updateLastState(any()) } returns Unit
 
@@ -77,12 +79,11 @@ class SmsTransactionImporterTest {
 
         assertEquals(1, result.importedCount)
         coVerify {
-            transactionRepository.insertTransactions(
-                match { list ->
-                    list.size == 1 &&
-                        list[0].walletId == matchingWallet.id &&
-                        list[0].amount == 4350.0 &&
-                        list[0].type == "Expense"
+            transactionRepository.insertTransactionWithBalanceUpdate(
+                match { txn ->
+                    txn.walletId == matchingWallet.id &&
+                        txn.amount == 4350.0 &&
+                        txn.type == "Expense"
                 }
             )
         }
@@ -104,7 +105,8 @@ class SmsTransactionImporterTest {
             type = "Bank",
             accountNumber = "1234567890",
             balance = 500.0,
-            isDefault = false
+            isDefault = false,
+            createdAt = 0L
         )
 
         every { walletRepository.getAllWallets() } returns flowOf(listOf(bankWallet))
@@ -118,7 +120,7 @@ class SmsTransactionImporterTest {
             )
         )
         coEvery { transactionRepository.getRecentTransactionIds(any()) } returns emptyList()
-        coEvery { transactionRepository.insertTransactions(any()) } returns Unit
+        coEvery { transactionRepository.insertTransactionWithBalanceUpdate(any()) } returns Unit
         coEvery { transactionRepository.existsByTransactionId(any()) } returns false
         every { stateStore.updateLastState(any()) } returns Unit
 

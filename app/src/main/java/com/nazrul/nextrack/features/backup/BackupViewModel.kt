@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import com.nazrul.nextrack.core.domain.model.BackupData
 import com.nazrul.nextrack.core.domain.repository.FirestoreSyncRepository
-import com.nazrul.nextrack.core.domain.repository.SyncStatus
+import com.nazrul.nextrack.core.domain.sync.SyncStatus
 import com.nazrul.nextrack.core.domain.usecase.backup.GetBackupDataUseCase
 import com.nazrul.nextrack.core.domain.usecase.backup.RestoreDataUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel

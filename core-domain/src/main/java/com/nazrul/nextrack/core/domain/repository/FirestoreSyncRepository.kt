@@ -1,13 +1,7 @@
 package com.nazrul.nextrack.core.domain.repository
 
+import com.nazrul.nextrack.core.domain.sync.SyncStatus
 import kotlinx.coroutines.flow.Flow
-
-sealed class SyncStatus {
-    object Idle : SyncStatus()
-    object Syncing : SyncStatus()
-    data class Success(val timestamp: Long) : SyncStatus()
-    data class Error(val message: String) : SyncStatus()
-}
 
 interface FirestoreSyncRepository {
     val syncStatus: Flow<SyncStatus>

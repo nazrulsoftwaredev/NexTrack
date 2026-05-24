@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 data class AddWorkUiState(
     val date: Long = System.currentTimeMillis(),
@@ -32,13 +34,16 @@ class AddWorkViewModel @Inject constructor(
     private val addWorkLogUseCase: AddWorkLogUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
     private val workflowRepository: WorkflowRepository,
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AddWorkUiState())
     val uiState: StateFlow<AddWorkUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncWork() }
         val dateMillis = savedStateHandle.get<Long>("date") ?: System.currentTimeMillis()
         _uiState.value = _uiState.value.copy(date = dateMillis)
         loadNetworkEntities()

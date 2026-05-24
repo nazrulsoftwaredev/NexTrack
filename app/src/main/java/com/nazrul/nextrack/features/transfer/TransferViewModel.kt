@@ -16,11 +16,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class TransferViewModel @Inject constructor(
     private val getWalletsUseCase: GetWalletsUseCase,
-    private val addTransferUseCase: AddTransferUseCase
+    private val addTransferUseCase: AddTransferUseCase,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val _wallets = MutableStateFlow<List<Wallet>>(emptyList())
@@ -30,6 +34,7 @@ class TransferViewModel @Inject constructor(
     val events: SharedFlow<TransferUiEvent> = _events.asSharedFlow()
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncWallets() }
         viewModelScope.launch {
             getWalletsUseCase().collect {
                 _wallets.value = it

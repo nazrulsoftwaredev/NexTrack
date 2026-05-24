@@ -411,7 +411,23 @@ private fun StepRow(step: WorkLogStep, isLast: Boolean, enabled: Boolean, onTogg
         }
         Spacer(Modifier.width(spacing.sm))
         Column(Modifier.weight(1f).padding(bottom = spacing.md)) {
-            Text(step.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = if (step.isCompleted) colors.textPrimary else colors.textSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    step.title,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (step.isCompleted) colors.textPrimary else colors.textSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+                val completedAt = step.completedAt
+                if (step.isCompleted && completedAt != null) {
+                    Text(
+                        text = com.nazrul.nextrack.core.ui.util.formatDateTime(completedAt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textMuted
+                    )
+                }
+            }
             if (step.description.isNotBlank()) Text(step.description, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
         }
         Box { DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) { DropdownMenuItem(text = { Text("Edit") }, onClick = { showMenu = false; onEdit() }); DropdownMenuItem(text = { Text("Delete", color = colors.error) }, onClick = { showMenu = false; onDelete() }) } }

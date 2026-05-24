@@ -22,6 +22,7 @@ abstract class TransactionDao {
         WHERE t.type IN ('Income', 'income') 
         AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
+        AND t.category NOT IN ('Transfer In', 'Transfer Out')
     """)
     abstract fun getTotalIncome(start: Long, end: Long): Flow<Double?>
 
@@ -31,6 +32,7 @@ abstract class TransactionDao {
         WHERE t.type IN ('Expense', 'expense') 
         AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
+        AND t.category NOT IN ('Transfer In', 'Transfer Out')
     """)
     abstract fun getTotalExpense(start: Long, end: Long): Flow<Double?>
 
@@ -41,6 +43,7 @@ abstract class TransactionDao {
         WHERE t.type IN ('Expense', 'expense') 
         AND t.date BETWEEN :start AND :end 
         AND w.type IN ('Physical', 'Mobile Banking')
+        AND t.category NOT IN ('Transfer In', 'Transfer Out')
         GROUP BY t.category ORDER BY total DESC
     """)
     abstract fun getCategoryAnalytics(start: Long, end: Long): Flow<List<CategoryResult>>
@@ -235,6 +238,7 @@ abstract class TransactionDao {
         INNER JOIN wallets w ON t.walletId = w.id
         WHERE t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
+        AND t.category NOT IN ('Transfer In', 'Transfer Out')
     """)
     abstract fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummaryResult>
 
@@ -246,6 +250,7 @@ abstract class TransactionDao {
         INNER JOIN wallets w ON t.walletId = w.id
         WHERE t.type IN ('Income', 'income') AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
+        AND t.category NOT IN ('Transfer In', 'Transfer Out')
         GROUP BY strftime('%d/%m', t.date/1000, 'unixepoch')
         ORDER BY date ASC
     """)
@@ -261,6 +266,7 @@ abstract class TransactionDao {
         WHERE walletId = :walletId
         AND (:startDate IS NULL OR date >= :startDate)
         AND (:endDate IS NULL OR date <= :endDate)
+        AND category NOT IN ('Transfer In', 'Transfer Out')
     """)
     abstract fun getWalletAnalytics(walletId: Long, startDate: Long?, endDate: Long?): Flow<WalletAnalyticsResult>
 
@@ -284,6 +290,7 @@ abstract class TransactionDao {
         INNER JOIN wallets w ON t.walletId = w.id
         WHERE t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
+        AND t.category NOT IN ('Transfer In', 'Transfer Out')
         GROUP BY strftime('%Y-%m-%d', t.date/1000, 'unixepoch')
         ORDER BY date ASC
     """)

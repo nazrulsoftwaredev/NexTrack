@@ -25,9 +25,10 @@ import com.nazrul.nextrack.core.database.entity.*
         ItemEntity::class,
         WorkflowTemplateEntity::class,
         WorkflowStepEntity::class,
-        WorkLogStepEntity::class
+        WorkLogStepEntity::class,
+        SyncMetadataEntity::class
     ],
-    version = 36,
+    version = 37,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -44,4 +45,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun itemDao(): ItemDao
     abstract fun workflowDao(): WorkflowDao
     abstract fun workLogStepDao(): WorkLogStepDao
+    abstract fun syncMetadataDao(): SyncMetadataDao
 }

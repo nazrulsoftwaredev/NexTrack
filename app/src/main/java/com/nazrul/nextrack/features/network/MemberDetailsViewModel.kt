@@ -12,6 +12,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
+import kotlinx.coroutines.launch
 
 sealed interface MemberDetailsUiState {
     object Loading : MemberDetailsUiState
@@ -28,7 +30,9 @@ sealed interface MemberDetailsUiState {
 class MemberDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase,
-    private val dueRepository: DueRepository
+    private val dueRepository: DueRepository,
+    private val syncOrchestrator: SyncOrchestrator,
+
 ) : ViewModel() {
 
     private val memberId: Long = checkNotNull(savedStateHandle["memberId"])
@@ -37,6 +41,7 @@ class MemberDetailsViewModel @Inject constructor(
     val uiState: StateFlow<MemberDetailsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch { syncOrchestrator.syncNetwork() }
         loadMemberDetails()
     }
 
