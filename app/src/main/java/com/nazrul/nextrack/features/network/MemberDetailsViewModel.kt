@@ -87,6 +87,9 @@ class MemberDetailsViewModel @Inject constructor(
     ): MemberAnalytics {
         val totalIncome = transactions.filter { it.type == "Income" }.sumOf { it.amount }
         val totalExpense = transactions.filter { it.type == "Expense" }.sumOf { it.amount }
+        // Include due payments received from this member
+        val totalDuePaymentsReceived = dues.filter { it.type == DueType.Receivable }.sumOf { it.paidAmount }
+        val effectiveIncome = totalIncome + totalDuePaymentsReceived
         val completedProjects = workLogs.count { it.status == "Completed" }
         val avgProjectValue = if (workLogs.isNotEmpty()) workLogs.sumOf { it.income } / workLogs.size else 0.0
 
@@ -96,7 +99,7 @@ class MemberDetailsViewModel @Inject constructor(
         val reliabilityScore = if (completedDues.isNotEmpty()) onTime.toFloat() / completedDues.size else 0f
 
         val monthsActive = ((System.currentTimeMillis() - entity.createdAt) / (30L * 24 * 60 * 60 * 1000)).coerceAtLeast(1)
-        val monthlyAvg = totalIncome / monthsActive
+        val monthlyAvg = effectiveIncome / monthsActive
 
         val topCats = transactions.filter { it.type == "Income" }
             .groupBy { it.category }
@@ -114,7 +117,7 @@ class MemberDetailsViewModel @Inject constructor(
         return MemberAnalytics(
             memberSince = entity.createdAt,
             totalTransactions = transactions.size,
-            totalIncome = totalIncome,
+            totalIncome = effectiveIncome,
             totalExpense = totalExpense,
             totalProjects = workLogs.size,
             completedProjects = completedProjects,

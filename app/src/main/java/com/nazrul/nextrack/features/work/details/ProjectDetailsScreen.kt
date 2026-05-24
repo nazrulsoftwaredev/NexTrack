@@ -118,7 +118,9 @@ fun ProjectDetailsScreen(
             val sColor = statusColor(p.status, colors)
             val totalExpense = transactions.filter { it.type == "Expense" }.sumOf { it.amount }
             val totalRemainingDue = projectDues.sumOf { it.remainingAmount }
-            val netProfit = p.paidAmount - totalExpense
+            val totalDuePaid = projectDues.sumOf { it.paidAmount }
+            val totalReceived = p.paidAmount + totalDuePaid
+            val netProfit = totalReceived - totalExpense
             val radius = NexTheme.radius
 
             LazyColumn(
@@ -150,7 +152,7 @@ fun ProjectDetailsScreen(
                         Column(Modifier.padding(spacing.lg)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 FinStat("Budget", p.income.formatToBDT(), colors.textPrimary)
-                                FinStat("Received", p.paidAmount.formatToBDT(), colors.success)
+                                FinStat("Received", totalReceived.formatToBDT(), colors.success)
                                 if (totalRemainingDue > 0) {
                                     FinStat("Due", totalRemainingDue.formatToBDT(), colors.warning)
                                 }
