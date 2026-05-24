@@ -124,6 +124,10 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
 
     override fun startRealtimeSync() {
         val uid = firebaseAuth.currentUser?.uid ?: return
+
+        // Don't restart if already syncing for this user
+        if (listenerManager.isActive && listenerManager.activeSessionUid == uid) return
+
         val activeScope = ensureScope()
 
         activeScope.launch {

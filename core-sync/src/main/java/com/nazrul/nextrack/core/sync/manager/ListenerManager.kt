@@ -23,7 +23,8 @@ class ListenerManager @Inject constructor(
     private val firestore: FirebaseFirestore
 ) {
     private val listeners = mutableListOf<ListenerRegistration>()
-    private var activeSessionUid: String? = null
+    var activeSessionUid: String? = null
+        private set
 
     val isActive: Boolean get() = listeners.isNotEmpty()
 
