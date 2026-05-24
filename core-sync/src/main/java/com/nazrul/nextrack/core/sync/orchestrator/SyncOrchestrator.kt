@@ -146,7 +146,22 @@ class SyncOrchestrator @Inject constructor(
             dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
         DownloadConfig(FirestoreConstants.WORK_LOG_STEPS, { it.toWorkLogStepEntity() as Any }, { database.workLogStepDao().insertStep(it as WorkLogStepEntity) },
             dependsOn = listOf(FirestoreConstants.WORK_LOGS)),
-        DownloadConfig(FirestoreConstants.WORKFLOW_TEMPLATES, { it.toWorkflowTemplateEntity() as Any }, { database.workflowDao().insertTemplate(it as WorkflowTemplateEntity) }),
+        DownloadConfig(FirestoreConstants.WORKFLOW_TEMPLATES, { doc ->
+            // Extract template + embedded steps from the document
+            val template = doc.toWorkflowTemplateEntity()
+            val steps = (doc.get("steps") as? List<*>)?.mapIndexedNotNull { index, item ->
+                val map = item as? Map<*, *> ?: return@mapIndexedNotNull null
+                WorkflowStepEntity(
+                    templateId = template.id,
+                    title = map["title"]?.toString() ?: return@mapIndexedNotNull null,
+                    stepOrder = (map["order"] as? Number)?.toInt() ?: index
+                )
+            } ?: emptyList()
+            (template to steps) as Any
+        }, { pair ->
+            val (template, steps) = @Suppress("UNCHECKED_CAST") (pair as Pair<WorkflowTemplateEntity, List<WorkflowStepEntity>>)
+            database.workflowDao().insertTemplateWithSteps(template, steps)
+        }),
         DownloadConfig(FirestoreConstants.WORKFLOW_STEPS, { it.toWorkflowStepEntity() as Any }, { database.workflowDao().insertSteps(listOf(it as WorkflowStepEntity)) },
             dependsOn = listOf(FirestoreConstants.WORKFLOW_TEMPLATES)),
         DownloadConfig(FirestoreConstants.DUES, { it.toDueEntity() as Any }, { database.dueDao().insertDue(it as DueEntity) },
