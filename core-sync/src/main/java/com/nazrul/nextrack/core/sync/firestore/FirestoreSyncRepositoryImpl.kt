@@ -307,12 +307,16 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     }
 
     private suspend fun safeInsertWorkflowStep(step: WorkflowStepEntity) {
-        val templates = database.workflowDao().getAllTemplateEntitiesSync()
-        if (templates.none { it.id == step.templateId }) {
-            Timber.w("Skipping workflow step ${step.id}: template ${step.templateId} not found")
-            return
+        // Retry up to 3 times with delay — template may arrive from its own listener
+        repeat(3) { attempt ->
+            try {
+                database.workflowDao().insertSteps(listOf(step))
+                return
+            } catch (e: Exception) {
+                if (attempt < 2) kotlinx.coroutines.delay(500L * (attempt + 1))
+            }
         }
-        database.workflowDao().insertSteps(listOf(step))
+        Timber.w("Failed to insert workflow step ${step.id}: template ${step.templateId} not found after retries")
     }
 
     private suspend fun ensureWalletExists(walletId: Long) {

@@ -35,7 +35,9 @@ class SyncOrchestrator @Inject constructor(
             FirestoreConstants.GOALS to 5 * 60_000L,
             FirestoreConstants.TIMELINE to 5 * 60_000L,
             FirestoreConstants.ANALYTICS to 30 * 60_000L,
-            FirestoreConstants.NOTIFICATIONS to 30 * 60_000L
+            FirestoreConstants.NOTIFICATIONS to 30 * 60_000L,
+            FirestoreConstants.WORKFLOW_TEMPLATES to 0L,
+            FirestoreConstants.WORKFLOW_STEPS to 0L
         )
         const val DEFAULT_CACHE_DURATION = 10 * 60_000L
 
