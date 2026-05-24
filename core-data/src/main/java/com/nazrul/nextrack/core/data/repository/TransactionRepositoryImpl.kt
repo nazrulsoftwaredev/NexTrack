@@ -66,6 +66,10 @@ class TransactionRepositoryImpl @Inject constructor(
         return source.map { list -> list.map { it.toModel() } }
     }
 
+    override fun getTransactionsByNetworkEntity(networkEntityId: Long): Flow<List<Transaction>> {
+        return dao.getTransactionsByNetworkEntity(networkEntityId).map { list -> list.map { it.toModel() } }
+    }
+
     override fun getTransactionsByWorkLog(workLogId: Long): Flow<List<Transaction>> {
         return dao.getTransactionsByWorkLog(workLogId).map { list -> list.map { it.toModel() } }
     }

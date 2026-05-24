@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Due
 import com.nazrul.nextrack.core.domain.model.DueType
+import com.nazrul.nextrack.core.domain.model.MemberAnalytics
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
@@ -91,6 +92,10 @@ fun MemberDetailsScreen(
                             receivable = state.totalReceivable,
                             payable = state.totalPayable
                         )
+                    }
+
+                    item {
+                        MemberAnalyticsSection(state.analytics)
                     }
 
                     item {
@@ -399,6 +404,32 @@ private fun ActivityHistoryItem(due: Due, onNavigateToDueDetails: (Long) -> Unit
                 fontWeight = FontWeight.SemiBold,
                 color = color
             )
+        }
+    }
+}
+
+@Composable
+private fun MemberAnalyticsSection(analytics: MemberAnalytics) {
+    val spacing = NexTheme.spacing
+    val dateFormat = remember { SimpleDateFormat("MMM yyyy", Locale.getDefault()) }
+    val fullDateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+
+    CrmDetailSection(title = "Analytics & Insights", icon = Icons.Rounded.Analytics) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.itemGap)) {
+            DetailRow("Member Since", dateFormat.format(Date(analytics.memberSince)))
+            DetailRow("Total Transactions", "${analytics.totalTransactions}")
+            DetailRow("Total Income", "৳%,.0f".format(analytics.totalIncome))
+            DetailRow("Projects", "${analytics.completedProjects}/${analytics.totalProjects} completed")
+            DetailRow("Avg Project Value", "৳%,.0f".format(analytics.avgProjectValue))
+            DetailRow("Monthly Avg Income", "৳%,.0f".format(analytics.monthlyAvgIncome))
+            DetailRow("Payment Reliability", "${(analytics.paymentReliabilityScore * 100).toInt()}%")
+            DetailRow("Due Record", "${analytics.onTimeDuePayments} on-time, ${analytics.lateDuePayments} late")
+            if (analytics.lastActivityDate > 0) {
+                DetailRow("Last Activity", fullDateFormat.format(Date(analytics.lastActivityDate)))
+            }
+            if (analytics.topCategories.isNotEmpty()) {
+                DetailRow("Top Category", analytics.topCategories.first().first)
+            }
         }
     }
 }
