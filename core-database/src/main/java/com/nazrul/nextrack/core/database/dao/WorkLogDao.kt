@@ -139,6 +139,9 @@ interface WorkLogDao {
 
     @Delete
     suspend fun deleteWorkLog(workLog: WorkLogEntity)
+
+    @Query("UPDATE work_logs SET isDeleted = 1, updatedAt = :now WHERE id = :id")
+    suspend fun softDeleteById(id: Long, now: Long = System.currentTimeMillis())
 }
 
 data class StatusCountResult(

@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,6 +54,25 @@ fun WorkScreen(
     val thisMonthProjects by viewModel.thisMonthProjects.collectAsStateWithLifecycle()
     val clients by viewModel.clients.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
+
+    // Sort: today's active projects first, then by date descending
+    val todayStart = remember {
+        java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val todayEnd = remember { todayStart + 86_400_000L }
+
+    val sortedProjects = remember(thisMonthProjects, todayStart) {
+        thisMonthProjects.sortedWith(
+            compareByDescending<com.nazrul.nextrack.core.domain.model.WorkLog> { log ->
+                // Today's active/in-progress projects get highest priority
+                log.date in todayStart until todayEnd &&
+                    log.status in listOf("In Progress", "Confirmed", "Pending")
+            }.thenByDescending { it.date }
+        )
+    }
 
     val colors = colors
     val spacing = NexTheme.spacing
@@ -213,7 +233,7 @@ fun WorkScreen(
                                         )
 
                                         Text(
-                                            text = "${thisMonthProjects.size}",
+                                            text = "${sortedProjects.size}",
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.textPrimary
@@ -267,7 +287,7 @@ fun WorkScreen(
             }
 
             // This month's projects
-            if (thisMonthProjects.isEmpty()) {
+            if (sortedProjects.isEmpty()) {
                 item {
                     Box(
                         Modifier
@@ -283,7 +303,7 @@ fun WorkScreen(
                     }
                 }
             } else {
-                items(thisMonthProjects, key = { it.id }) { log ->
+                items(sortedProjects, key = { it.id }) { log ->
                     val client = clients.find { it.id == log.networkEntityId }
                     CompactProjectRow(
                         log = log,

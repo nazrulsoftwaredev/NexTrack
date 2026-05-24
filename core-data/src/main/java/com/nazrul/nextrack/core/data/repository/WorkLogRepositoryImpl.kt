@@ -132,7 +132,7 @@ class WorkLogRepositoryImpl @Inject constructor(
 
     override suspend fun deleteWorkLog(workLog: WorkLog) {
         val now = System.currentTimeMillis()
-        dao.updateWorkLog(workLog.toEntity().copy(isDeleted = true, updatedAt = now))
+        dao.softDeleteById(workLog.id, now)
         syncTrigger.onDataChanged("work_logs", workLog.id.toString(), workLog.toSyncMap(now) + ("isDeleted" to true))
     }
 
