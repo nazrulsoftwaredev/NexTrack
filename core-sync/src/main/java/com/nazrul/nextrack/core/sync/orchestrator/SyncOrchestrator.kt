@@ -166,9 +166,13 @@ class SyncOrchestrator @Inject constructor(
             dependsOn = listOf(FirestoreConstants.WORKFLOW_TEMPLATES)),
         DownloadConfig(FirestoreConstants.DUES, { it.toDueEntity() as Any }, { database.dueDao().insertDue(it as DueEntity) },
             dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
-        DownloadConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() as Any }, { database.dueDao().insertDueItem(it as DueItemEntity) },
+        DownloadConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() as Any }, { entity ->
+            try { database.dueDao().insertDueItem(entity as DueItemEntity) } catch (_: Exception) {}
+        },
             dependsOn = listOf(FirestoreConstants.DUES)),
-        DownloadConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() as Any }, { database.dueDao().insertDuePayment(it as DuePaymentEntity) },
+        DownloadConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() as Any }, { entity ->
+            try { database.dueDao().insertDuePayment(entity as DuePaymentEntity) } catch (_: Exception) {}
+        },
             dependsOn = listOf(FirestoreConstants.DUES, FirestoreConstants.WALLETS)),
         DownloadConfig(FirestoreConstants.GOALS, { it.toGoalEntity() as Any }, { database.goalDao().insertGoal(it as GoalEntity) }),
         DownloadConfig(FirestoreConstants.TIMELINE, { it.toTimelineEntity() as Any }, { database.timelineDao().insertTimelineEntry(it as TimelineEntity) }),

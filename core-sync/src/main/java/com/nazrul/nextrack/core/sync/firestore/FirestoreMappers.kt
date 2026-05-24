@@ -53,8 +53,9 @@ fun TransactionEntity.toMap(): Map<String, Any?> = mapOf(
 )
 
 fun DueEntity.toMap(): Map<String, Any?> = mapOf(
-    "id" to id, "networkEntityId" to networkEntityId, "type" to type,
-    "totalAmount" to totalAmount, "dueDate" to dueDate, "status" to status, "notes" to notes
+    "id" to id, "networkEntityId" to networkEntityId, "type" to type, "subType" to subType,
+    "totalAmount" to totalAmount, "dueDate" to dueDate, "status" to status, "notes" to notes,
+    "workLogId" to workLogId
 )
 
 fun DueItemEntity.toMap(): Map<String, Any?> = mapOf(
@@ -189,10 +190,12 @@ fun DocumentSnapshot.toDueEntity() = DueEntity(
     id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     networkEntityId = getLong("networkEntityId") ?: get("networkEntityId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     type = getString("type") ?: "",
+    subType = getString("subType"),
     totalAmount = getDouble("totalAmount") ?: 0.0,
     dueDate = getLong("dueDate") ?: 0L,
     status = getString("status") ?: "",
-    notes = getString("notes") ?: ""
+    notes = getString("notes") ?: "",
+    workLogId = getLong("workLogId") ?: get("workLogId")?.toString()?.toDoubleOrNull()?.toLong()
 )
 
 fun DocumentSnapshot.toDueItemEntity() = DueItemEntity(

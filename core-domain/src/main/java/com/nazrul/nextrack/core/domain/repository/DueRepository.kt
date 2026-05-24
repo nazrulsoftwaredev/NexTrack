@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 interface DueRepository {
     fun getAllDues(): Flow<List<Due>>
     fun getDueById(id: Long): Flow<Due?>
+    suspend fun getDueByIdAsync(id: Long): Due?
     fun getDuesByClient(networkEntityId: Long): Flow<List<Due>>
     fun getDuesByWorkLogId(workLogId: Long): Flow<List<Due>>
     suspend fun insertDue(due: Due): Long

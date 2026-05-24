@@ -303,7 +303,15 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
 
     private suspend fun safeInsertDuePayment(payment: DuePaymentEntity) {
         ensureWalletExists(payment.walletId)
-        database.dueDao().insertDuePayment(payment)
+        repeat(3) { attempt ->
+            try {
+                database.dueDao().insertDuePayment(payment)
+                return
+            } catch (e: android.database.sqlite.SQLiteConstraintException) {
+                if (attempt < 2) kotlinx.coroutines.delay(500L * (attempt + 1))
+            }
+        }
+        Timber.w("Failed to insert due_payment ${payment.id}: due ${payment.dueId} not found after retries")
     }
 
     private suspend fun safeInsertWorkflowStep(step: WorkflowStepEntity) {

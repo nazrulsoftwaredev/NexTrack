@@ -3,25 +3,21 @@ package com.nazrul.nextrack.features.work.details
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nazrul.nextrack.core.domain.model.NetworkEntity
-import com.nazrul.nextrack.core.domain.model.Transaction
-import com.nazrul.nextrack.core.domain.model.Wallet
-import com.nazrul.nextrack.core.domain.model.WorkLog
-import com.nazrul.nextrack.core.domain.model.WorkLogStep
+import com.nazrul.nextrack.core.domain.model.*
+import com.nazrul.nextrack.core.domain.repository.DueRepository
 import com.nazrul.nextrack.core.domain.repository.NetworkRepository
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import com.nazrul.nextrack.core.domain.repository.WorkflowRepository
 import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
 import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
+import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
 import com.nazrul.nextrack.core.ui.components.ToastChannel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 class ProjectDetailsViewModel @Inject constructor(
@@ -121,7 +117,7 @@ class ProjectDetailsViewModel @Inject constructor(
 
     fun updateStatus(newStatus: String) {
         viewModelScope.launch {
-            project.value?.let { current ->
+            workLogRepository.getWorkLogById(projectId)?.let { current ->
                 val updated = current.copy(status = newStatus)
                 workLogRepository.updateWorkLog(updated)
             }
@@ -175,21 +171,40 @@ class ProjectDetailsViewModel @Inject constructor(
     fun recordPayment(amount: Double, walletId: Long, note: String) {
         if (amount <= 0) return
         viewModelScope.launch {
+            val current = workLogRepository.getWorkLogById(projectId) ?: return@launch
             val transaction = Transaction(
                 walletId = walletId,
                 amount = amount,
                 date = System.currentTimeMillis(),
                 category = "Project Payment",
-                note = "Payment for: ${project.value?.title ?: ""}. $note",
+                note = "Payment for: ${current.title}. $note",
                 type = "Income",
                 workLogId = projectId
             )
             addTransactionUseCase(transaction)
             
-            project.value?.let { current ->
-                val updated = current.copy(paidAmount = current.paidAmount + amount)
-                workLogRepository.updateWorkLog(updated)
+            val updated = current.copy(paidAmount = current.paidAmount + amount)
+            workLogRepository.updateWorkLog(updated)
+
+            // Also record payment against any linked dues to keep them in sync
+            projectDues.value.filter { !it.isCompleted }.forEach { due ->
+                val dueRemaining = due.remainingAmount
+                if (dueRemaining > 0) {
+                    val paymentAmount = amount.coerceAtMost(dueRemaining)
+                    dueRepository.recordPayment(
+                        DuePayment(
+                            dueId = due.id,
+                            walletId = walletId,
+                            amount = paymentAmount,
+                            paidAt = System.currentTimeMillis(),
+                            note = "Recorded via project payment"
+                        )
+                    )
+                    val isFullyPaid = due.paidAmount + paymentAmount >= due.totalAmount
+                    dueRepository.updateDue(due.copy(status = if (isFullyPaid) "Paid" else "Partial"))
+                }
             }
+
             ToastChannel.success("Payment recorded: ৳$amount")
         }
     }
@@ -199,9 +214,9 @@ class ProjectDetailsViewModel @Inject constructor(
             project.value?.let { current ->
                 if (markAsDue && finalCost > 0) {
                     // Amount goes to due (receivable), not income
-                    val due = com.nazrul.nextrack.core.domain.model.Due(
+                    val due = Due(
                         networkEntityId = current.networkEntityId,
-                        type = com.nazrul.nextrack.core.domain.model.DueType.Receivable,
+                        type = DueType.Receivable,
                         totalAmount = finalCost,
                         dueDate = System.currentTimeMillis() + 30L * 86400000L,
                         status = "Pending",

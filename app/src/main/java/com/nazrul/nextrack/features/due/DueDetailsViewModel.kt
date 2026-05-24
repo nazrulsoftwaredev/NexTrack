@@ -57,11 +57,11 @@ class DueDetailsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun addItems(items: List<DueItemSelection>, date: Long = System.currentTimeMillis()) {
-        val currentDue = due.value ?: return
         val validItems = items.filter { it.quantity > 0 }
         if (validItems.isEmpty()) return
 
         viewModelScope.launch {
+            val currentDue = dueRepository.getDueByIdAsync(dueId) ?: return@launch
             val totalToAdd = validItems.sumOf { selection -> selection.quantity * selection.item.price }
 
             validItems.forEach { selection ->
@@ -105,8 +105,8 @@ class DueDetailsViewModel @Inject constructor(
     }
 
     fun deleteItem(item: DueItem) {
-        val currentDue = due.value ?: return
         viewModelScope.launch {
+            val currentDue = dueRepository.getDueByIdAsync(dueId) ?: return@launch
             dueRepository.deleteDueItem(item)
             val newTotal = (currentDue.totalAmount - item.totalPrice).coerceAtLeast(0.0)
             dueRepository.updateDue(currentDue.copy(totalAmount = newTotal))
@@ -121,8 +121,8 @@ class DueDetailsViewModel @Inject constructor(
 
     fun recordPayment(amount: Double, walletId: Long) {
         if (amount <= 0) return
-        val currentDue = due.value ?: return
         viewModelScope.launch {
+            val currentDue = dueRepository.getDueByIdAsync(dueId) ?: return@launch
             val payment = DuePayment(
                 dueId = currentDue.id,
                 walletId = walletId,

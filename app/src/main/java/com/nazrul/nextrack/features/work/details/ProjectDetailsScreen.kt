@@ -7,12 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -24,16 +22,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.model.WorkLogStep
-import com.nazrul.nextrack.core.ui.components.AppBottomSheet
-import com.nazrul.nextrack.core.ui.components.AppButton
-import com.nazrul.nextrack.core.ui.components.AppTopBar
-import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
+import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.AddProjectExpenseModal
@@ -80,6 +74,21 @@ fun ProjectDetailsScreen(
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
+    // Derive start/end time from milestones
+    val startTime = remember(steps) {
+        steps.filter { it.isCompleted }
+            .mapNotNull { it.completedAt }
+            .minOrNull()
+    }
+    val endTime = remember(project, steps) {
+        val p = project ?: return@remember null
+        if (p.status == "Completed") {
+            steps.filter { it.isCompleted }
+                .mapNotNull { it.completedAt }
+                .maxOrNull()
+        } else null
+    }
+
     NexTrackScaffold(
         topBar = {
             AppTopBar(
@@ -96,17 +105,11 @@ fun ProjectDetailsScreen(
                     Surface(color = colors.surface.copy(alpha = 0.95f), tonalElevation = 8.dp) {
                         Row(Modifier.fillMaxWidth().padding(spacing.md).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                             if (!p.isFullyPaid) {
-                                OutlinedButton(onClick = { showPaymentModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) {
-                                    Text("Payment", style = MaterialTheme.typography.labelSmall, color = colors.success)
-                                }
+                                AppOutlinedButton(text = "Payment", onClick = { showPaymentModal = true }, modifier = Modifier.weight(1f))
                             }
-                            OutlinedButton(onClick = { showExpenseModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) {
-                                Text("Expense", style = MaterialTheme.typography.labelSmall, color = colors.primary)
-                            }
+                            AppOutlinedButton(text = "Expense", onClick = { showExpenseModal = true }, modifier = Modifier.weight(1f))
                             if ((p.progress >= 100 || steps.isEmpty()) && p.status != "Completed") {
-                                Button(onClick = { showCloseModal = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = colors.success)) {
-                                    Text("Finish", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                                }
+                                AppButton(text = "Finish", onClick = { showCloseModal = true }, modifier = Modifier.weight(1f), containerColor = colors.success)
                             }
                         }
                     }
@@ -120,78 +123,108 @@ fun ProjectDetailsScreen(
             val totalRemainingDue = projectDues.sumOf { it.remainingAmount }
             val totalReceived = transactions.filter { it.type == "Income" }.sumOf { it.amount }
             val netProfit = totalReceived - totalExpense
-            val radius = NexTheme.radius
 
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
                 verticalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
-                // ─── Status + Category + Client ─────────────────────
+                // ─── Header: Status + Category + Client ─────────────
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                        Surface(color = sColor.copy(alpha = 0.1f), shape = RoundedCornerShape(4.dp)) {
-                            Text(p.status, modifier = Modifier.padding(horizontal = spacing.sm, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = sColor, fontWeight = FontWeight.Bold)
-                        }
-                        Text("•", color = colors.textMuted)
-                        Text(p.category, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        AppChip(label = p.status, selected = true, onClick = {}, selectedColor = sColor)
+                        Text(p.category, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                         client?.let { c ->
-                            Text("•", color = colors.textMuted)
-                            Text(c.name, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text("• ${c.name}", style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
                         }
                     }
                 }
 
-                // ─── Financials Card ────────────────────────────────
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(radius.lg),
-                        color = colors.surface,
-                    ) {
-                        Column(Modifier.padding(spacing.lg)) {
+                // ─── Timeline Card (Start / End Time) ───────────────
+                if (startTime != null || endTime != null) {
+                    item {
+                        val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()) }
+                        AppCard {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                FinStat("Budget", p.income.formatToBDT(), colors.textPrimary)
-                                FinStat("Received", totalReceived.formatToBDT(), colors.success)
-                                if (totalRemainingDue > 0) {
-                                    FinStat("Due", totalRemainingDue.formatToBDT(), colors.warning)
+                                Column {
+                                    Text("Started", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = startTime?.let { dateFormat.format(Date(it)) } ?: "—",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = colors.textPrimary
+                                    )
                                 }
-                                FinStat("Expense", totalExpense.formatToBDT(), colors.error)
-                                FinStat("Profit", netProfit.formatToBDT(), if (netProfit >= 0) colors.success else colors.error)
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        if (p.status == "Completed") "Finished" else "In Progress",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textMuted
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = endTime?.let { dateFormat.format(Date(it)) } ?: "—",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (endTime != null) colors.success else colors.textSecondary
+                                    )
+                                }
                             }
-                            if (p.progress > 0) {
-                                Spacer(Modifier.height(spacing.md))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Progress", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                                    Text("${p.progress}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = sColor)
+                            // Duration
+                            if (startTime != null && endTime != null) {
+                                Spacer(Modifier.height(spacing.sm))
+                                val durationDays = ((endTime - startTime) / 86400000L).toInt()
+                                val durationText = when {
+                                    durationDays == 0 -> "Same day"
+                                    durationDays == 1 -> "1 day"
+                                    else -> "$durationDays days"
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                LinearProgressIndicator(progress = { p.progress / 100f }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = sColor, trackColor = colors.divider)
+                                Text("Duration: $durationText", style = MaterialTheme.typography.labelSmall, color = colors.accent, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
                 }
 
-                // ─── Payments Card ──────────────────────────────────
+                // ─── Financials ─────────────────────────────────────
+                item {
+                    AppCard {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            FinStat("Budget", p.income.formatToBDT(), colors.textPrimary)
+                            FinStat("Received", totalReceived.formatToBDT(), colors.success)
+                            if (totalRemainingDue > 0) FinStat("Due", totalRemainingDue.formatToBDT(), colors.warning)
+                            FinStat("Expense", totalExpense.formatToBDT(), colors.error)
+                            FinStat("Profit", netProfit.formatToBDT(), if (netProfit >= 0) colors.success else colors.error)
+                        }
+                        if (p.progress > 0) {
+                            Spacer(Modifier.height(spacing.md))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Progress", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                Text("${p.progress}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = sColor)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(progress = { p.progress / 100f }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = sColor, trackColor = colors.divider)
+                        }
+                    }
+                }
+
+                // ─── Transactions ───────────────────────────────────
                 val payments = transactions.filter { it.type == "Income" }
                 val expenses = transactions.filter { it.type == "Expense" }
                 if (payments.isNotEmpty() || expenses.isNotEmpty()) {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(radius.lg),
-                            color = colors.surface,
-                        ) {
-                            Column(Modifier.padding(spacing.lg)) {
-                                Text("Transactions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                        AppCard {
+                            Text("Transactions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                            Spacer(Modifier.height(spacing.sm))
+                            (payments + expenses).sortedByDescending { it.date }.take(10).forEach { txn ->
+                                AppTransactionItem(
+                                    category = if (txn.type == "Income") "Payment" else txn.category.ifBlank { "Expense" },
+                                    amount = txn.amount.formatToBDT(),
+                                    timestamp = txn.date,
+                                    type = txn.type,
+                                    note = txn.note.takeIf { it.isNotBlank() }
+                                )
                                 Spacer(Modifier.height(spacing.sm))
-                                (payments + expenses).sortedByDescending { it.date }.take(10).forEach { txn ->
-                                    com.nazrul.nextrack.core.ui.components.AppTransactionItem(
-                                        category = if (txn.type == "Income") "Payment" else txn.category.ifBlank { "Expense" },
-                                        amount = txn.amount.formatToBDT(),
-                                        timestamp = txn.date,
-                                        type = txn.type,
-                                        note = txn.note.takeIf { it.isNotBlank() }
-                                    )
-                                }
                             }
                         }
                     }
@@ -200,34 +233,12 @@ fun ProjectDetailsScreen(
                 // ─── Confirm / Cancel Actions ───────────────────────
                 if (p.status == "Pending") {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(radius.lg),
-                            color = colors.surface,
-                        ) {
-                            Column(Modifier.padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                                Text("Awaiting Confirmation", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                                    Button(
-                                        onClick = { viewModel.updateStatus("Confirmed") },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.success)
-                                    ) {
-                                        Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp), tint = Color.White)
-                                        Spacer(Modifier.width(spacing.xs))
-                                        Text("Confirm", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { viewModel.updateStatus("Cancelled") },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.error.copy(alpha = 0.5f))
-                                    ) {
-                                        Icon(Icons.Default.Cancel, null, modifier = Modifier.size(16.dp), tint = colors.error)
-                                        Spacer(Modifier.width(spacing.xs))
-                                        Text("Cancel", style = MaterialTheme.typography.labelSmall, color = colors.error)
-                                    }
-                                }
+                        AppCard {
+                            Text("Awaiting Confirmation", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Spacer(Modifier.height(spacing.sm))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                AppButton(text = "Confirm", onClick = { viewModel.updateStatus("Confirmed") }, modifier = Modifier.weight(1f), containerColor = colors.success)
+                                AppButton(text = "Cancel", onClick = { viewModel.updateStatus("Cancelled") }, modifier = Modifier.weight(1f), containerColor = colors.error)
                             }
                         }
                     }
@@ -237,120 +248,84 @@ fun ProjectDetailsScreen(
                 client?.let { c ->
                     if (!c.phone.isNullOrBlank()) {
                         item {
-                            Surface(
-                                shape = RoundedCornerShape(radius.lg),
-                                color = colors.surface,
-                            ) {
-                                ClientContactRow(c, Modifier.padding(horizontal = spacing.lg, vertical = spacing.md))
+                            AppCard {
+                                ClientContactRow(c)
                             }
                         }
                     }
                 }
 
-                // ─── Milestones Card ────────────────────────────────
+                // ─── Milestones ─────────────────────────────────────
                 if (p.status != "Pending" && p.status != "Cancelled") {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(radius.lg),
-                            color = colors.surface,
-                        ) {
-                            Column(Modifier.padding(spacing.lg)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Milestones", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                                    if (p.status == "Confirmed" || p.status == "In Progress") {
-                                        IconButton(onClick = { showAddStepDialog = true }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Add, null, tint = colors.primary, modifier = Modifier.size(18.dp)) }
-                                    }
+                        AppCard {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Milestones", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                if (p.status == "Confirmed" || p.status == "In Progress") {
+                                    IconButton(onClick = { showAddStepDialog = true }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Add, null, tint = colors.primary, modifier = Modifier.size(18.dp)) }
                                 }
-                                Spacer(Modifier.height(spacing.sm))
-                                if (steps.isNotEmpty()) {
-                                    val sortedSteps = steps.distinctBy { it.id }.sortedBy { it.order }
-                                    val firstUnchecked = sortedSteps.indexOfFirst { !it.isCompleted }
-                                    
-                                    sortedSteps.forEachIndexed { idx, step ->
-                                        val canToggle = idx == firstUnchecked || (step.isCompleted && idx == firstUnchecked - 1)
-                                        StepRow(
-                                            step = step,
-                                            isLast = idx == sortedSteps.lastIndex,
-                                            enabled = canToggle,
-                                            onToggle = { if (canToggle) viewModel.toggleStep(step) },
-                                            onEdit = { editingStep = step },
-                                            onDelete = { deletingStep = step }
-                                        )
-                                    }
-                                } else {
-                                    Text("No milestones defined", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                            }
+                            Spacer(Modifier.height(spacing.sm))
+                            if (steps.isNotEmpty()) {
+                                val sortedSteps = steps.distinctBy { it.id }.sortedBy { it.order }
+                                val firstUnchecked = sortedSteps.indexOfFirst { !it.isCompleted }
+                                sortedSteps.forEachIndexed { idx, step ->
+                                    val canToggle = idx == firstUnchecked || (step.isCompleted && idx == firstUnchecked - 1)
+                                    StepRow(
+                                        step = step,
+                                        isLast = idx == sortedSteps.lastIndex,
+                                        enabled = canToggle,
+                                        onToggle = { if (canToggle) viewModel.toggleStep(step) },
+                                        onEdit = { editingStep = step },
+                                        onDelete = { deletingStep = step }
+                                    )
                                 }
+                            } else {
+                                Text("No milestones defined", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                             }
                         }
                     }
                 }
 
-                // ─── Linked Dues Card ───────────────────────────────
+                // ─── Linked Dues ────────────────────────────────────
                 if (projectDues.isNotEmpty()) {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(radius.lg),
-                            color = colors.surface,
-                        ) {
-                            Column(Modifier.padding(spacing.lg)) {
-                                Text("Linked Dues", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                                Spacer(Modifier.height(spacing.md))
-                                
-                                projectDues.forEach { due ->
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Column {
-                                                Text("Project Due", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                    Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (due.isCompleted) colors.success else colors.warning)
-                                                    if (due.totalAmount > due.remainingAmount) {
-                                                        Text("of ${due.totalAmount.formatToBDT()}", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                                                    }
-                                                }
-                                            }
-                                            if (due.isCompleted) {
-                                                Icon(Icons.Default.CheckCircle, null, tint = colors.success, modifier = Modifier.size(20.dp))
-                                            }
-                                        }
-                                        
-                                        if (due.paymentHistory.isNotEmpty()) {
-                                            Spacer(Modifier.height(spacing.sm))
-                                            Text("Payment History", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-                                            val dateFormatter = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
-                                            due.paymentHistory.sortedByDescending { it.paidAt }.forEach { payment ->
-                                                Row(
-                                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        dateFormatter.format(Date(payment.paidAt)),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = colors.textMuted
-                                                    )
-                                                    Text(
-                                                        payment.amount.formatToBDT(),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = colors.success
-                                                    )
+                        AppCard {
+                            Text("Linked Dues", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                            Spacer(Modifier.height(spacing.md))
+                            val dateFormatter = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
+                            projectDues.forEach { due ->
+                                Column(Modifier.fillMaxWidth()) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Column {
+                                            Text("Project Due", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (due.isCompleted) colors.success else colors.warning)
+                                                if (due.totalAmount > due.remainingAmount) {
+                                                    Text("of ${due.totalAmount.formatToBDT()}", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                                                 }
                                             }
                                         }
-                                        
-                                        if (!due.isCompleted) {
-                                            Spacer(Modifier.height(spacing.md))
-                                            Text(
-                                                "Manage this due in the Dues section to record payments.",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = colors.textMuted,
-                                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                                            )
+                                        if (due.isCompleted) {
+                                            Icon(Icons.Default.CheckCircle, null, tint = colors.success, modifier = Modifier.size(20.dp))
                                         }
-                                        
-                                        if (due != projectDues.last()) {
-                                            HorizontalDivider(Modifier.padding(vertical = spacing.md), color = colors.divider.copy(alpha = 0.5f))
+                                    }
+                                    if (due.paymentHistory.isNotEmpty()) {
+                                        Spacer(Modifier.height(spacing.sm))
+                                        Text("Payment History", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                                        due.paymentHistory.sortedByDescending { it.paidAt }.forEach { payment ->
+                                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(dateFormatter.format(Date(payment.paidAt)), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                                                Text(payment.amount.formatToBDT(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = colors.success)
+                                            }
                                         }
+                                    }
+                                    if (!due.isCompleted) {
+                                        Spacer(Modifier.height(spacing.md))
+                                        Text("Manage this due in the Dues section to record payments.", style = MaterialTheme.typography.labelSmall, color = colors.textMuted, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                                    }
+                                    if (due != projectDues.last()) {
+                                        HorizontalDivider(Modifier.padding(vertical = spacing.md), color = colors.divider.copy(alpha = 0.5f))
                                     }
                                 }
                             }
@@ -385,16 +360,16 @@ private fun FinStat(label: String, value: String, color: Color) {
 private fun ClientContactRow(client: NetworkEntity, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(client.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = colors.textPrimary)
-            Text(client.phone ?: "", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+    AppListItem(
+        headline = client.name,
+        supportingText = client.phone,
+        modifier = modifier,
+        trailingContent = {
+            IconButton(onClick = { client.phone?.let { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$it"))) } }, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Call, null, tint = colors.success, modifier = Modifier.size(16.dp))
+            }
         }
-        IconButton(onClick = { client.phone?.let { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$it"))) } }, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Default.Call, null, tint = colors.success, modifier = Modifier.size(16.dp))
-        }
-    }
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -413,20 +388,9 @@ private fun StepRow(step: WorkLogStep, isLast: Boolean, enabled: Boolean, onTogg
         Spacer(Modifier.width(spacing.sm))
         Column(Modifier.weight(1f).padding(bottom = spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    step.title,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = if (step.isCompleted) colors.textPrimary else colors.textSecondary,
-                    modifier = Modifier.weight(1f)
-                )
-                val completedAt = step.completedAt
-                if (step.isCompleted && completedAt != null) {
-                    Text(
-                        text = com.nazrul.nextrack.core.ui.util.formatDateTime(completedAt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textMuted
-                    )
+                Text(step.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = if (step.isCompleted) colors.textPrimary else colors.textSecondary, modifier = Modifier.weight(1f))
+                if (step.isCompleted && step.completedAt != null) {
+                    Text(text = com.nazrul.nextrack.core.ui.util.formatDateTime(step.completedAt!!), style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                 }
             }
             if (step.description.isNotBlank()) Text(step.description, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
@@ -446,13 +410,11 @@ private fun EditProjectSheet(project: WorkLog, onDismiss: () -> Unit, onStatusCh
             Text("Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
             if (project.status == "Pending") {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    OutlinedButton(onClick = { onStatusChange("Confirmed") }, modifier = Modifier.weight(1f)) { Text("Confirm", color = colors.success, style = MaterialTheme.typography.labelSmall) }
-                    OutlinedButton(onClick = { onStatusChange("Cancelled") }, modifier = Modifier.weight(1f)) { Text("Cancel", color = colors.error, style = MaterialTheme.typography.labelSmall) }
+                    AppButton(text = "Confirm", onClick = { onStatusChange("Confirmed") }, modifier = Modifier.weight(1f), containerColor = colors.success)
+                    AppButton(text = "Cancel", onClick = { onStatusChange("Cancelled") }, modifier = Modifier.weight(1f), containerColor = colors.error)
                 }
             }
-            OutlinedButton(onClick = { showDeleteConfirm = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)) {
-                Text("Delete Project", style = MaterialTheme.typography.labelSmall)
-            }
+            AppOutlinedButton(text = "Delete Project", onClick = { showDeleteConfirm = true }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(spacing.lg))
         }
     }

@@ -24,6 +24,10 @@ class DueRepositoryImpl @Inject constructor(
         return dao.getDueWithPaymentsById(id).map { it?.toModel() }
     }
 
+    override suspend fun getDueByIdAsync(id: Long): Due? {
+        return dao.getDueWithPaymentsByIdAsync(id)?.toModel()
+    }
+
     override fun getDuesByClient(networkEntityId: Long): Flow<List<Due>> {
         return dao.getDuesWithPaymentsByClient(networkEntityId).map { list -> list.map { it.toModel() } }
     }
@@ -36,7 +40,8 @@ class DueRepositoryImpl @Inject constructor(
         val id = dao.insertDue(due.toEntity())
         syncTrigger.onDataChanged("dues", id.toString(), mapOf(
             "id" to id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
-            "totalAmount" to due.totalAmount, "dueDate" to due.dueDate, "status" to due.status, "notes" to due.notes
+            "subType" to due.subType?.name, "totalAmount" to due.totalAmount, "dueDate" to due.dueDate,
+            "status" to due.status, "notes" to due.notes, "workLogId" to due.workLogId
         ))
         return id
     }
@@ -45,7 +50,8 @@ class DueRepositoryImpl @Inject constructor(
         dao.updateDue(due.toEntity())
         syncTrigger.onDataChanged("dues", due.id.toString(), mapOf(
             "id" to due.id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
-            "totalAmount" to due.totalAmount, "dueDate" to due.dueDate, "status" to due.status, "notes" to due.notes
+            "subType" to due.subType?.name, "totalAmount" to due.totalAmount, "dueDate" to due.dueDate,
+            "status" to due.status, "notes" to due.notes, "workLogId" to due.workLogId
         ))
     }
 

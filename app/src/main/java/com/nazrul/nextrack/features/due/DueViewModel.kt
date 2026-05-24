@@ -177,22 +177,23 @@ class DueViewModel @Inject constructor(
         if (amount <= 0) return
         viewModelScope.launch {
             try {
-                dueRepository.recordPayment(DuePayment(dueId = due.id, walletId = walletId, amount = amount, paidAt = System.currentTimeMillis()))
-                val isFullyPaid = due.paidAmount + amount >= due.totalAmount
-                dueRepository.updateDue(due.copy(status = if (isFullyPaid) "Paid" else "Partial"))
+                val currentDue = dueRepository.getDueByIdAsync(due.id) ?: return@launch
+                dueRepository.recordPayment(DuePayment(dueId = currentDue.id, walletId = walletId, amount = amount, paidAt = System.currentTimeMillis()))
+                val isFullyPaid = currentDue.paidAmount + amount >= currentDue.totalAmount
+                dueRepository.updateDue(currentDue.copy(status = if (isFullyPaid) "Paid" else "Partial"))
                 addTransactionUseCase(Transaction(
-                    walletId = walletId, networkEntityId = due.networkEntityId, amount = amount,
-                    type = if (due.type == DueType.Receivable) "Income" else "Expense",
-                    category = if (due.type == DueType.Receivable) "Due Collection" else "Due Payment",
-                    note = "Payment for due: ${due.notes}", date = System.currentTimeMillis(),
-                    workLogId = due.workLogId
+                    walletId = walletId, networkEntityId = currentDue.networkEntityId, amount = amount,
+                    type = if (currentDue.type == DueType.Receivable) "Income" else "Expense",
+                    category = if (currentDue.type == DueType.Receivable) "Due Collection" else "Due Payment",
+                    note = "Payment for due: ${currentDue.notes}", date = System.currentTimeMillis(),
+                    workLogId = currentDue.workLogId
                 ))
                 addTimelineEntryUseCase(
-                    title = if (due.type == DueType.Receivable) "Due Collected" else "Due Paid",
+                    title = if (currentDue.type == DueType.Receivable) "Due Collected" else "Due Paid",
                     content = "Amount: ৳$amount ${if (isFullyPaid) "(Fully Paid)" else ""}", type = "DUE"
                 )
-                if (due.workLogId != null && due.type == DueType.Receivable) {
-                    workLogRepository.getWorkLogById(due.workLogId!!)?.let {
+                if (currentDue.workLogId != null && currentDue.type == DueType.Receivable) {
+                    workLogRepository.getWorkLogById(currentDue.workLogId!!)?.let {
                         workLogRepository.updateWorkLog(it.copy(paidAmount = it.paidAmount + amount))
                     }
                 }

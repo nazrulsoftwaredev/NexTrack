@@ -23,6 +23,10 @@ interface DueDao {
     fun getDueWithPaymentsById(id: Long): Flow<DueWithPayments?>
 
     @Transaction
+    @Query("SELECT * FROM dues WHERE id = :id")
+    suspend fun getDueWithPaymentsByIdAsync(id: Long): DueWithPayments?
+
+    @Transaction
     @Query("SELECT * FROM dues WHERE networkEntityId = :networkEntityId")
     fun getDuesWithPaymentsByClient(networkEntityId: Long): Flow<List<DueWithPayments>>
 
