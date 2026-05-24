@@ -205,8 +205,12 @@ class WalletDetailViewModel @Inject constructor(
 
     fun deleteTransaction(transaction: Transaction) {
         viewModelScope.launch {
-            transactionRepository.deleteTransaction(transaction)
-            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Transaction deleted")
+            try {
+                transactionRepository.deleteTransaction(transaction)
+                com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Transaction deleted")
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Delete failed: ${e.message}")
+            }
         }
     }
 

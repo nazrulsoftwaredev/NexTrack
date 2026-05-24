@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NetworkDao {
-    @Query("SELECT * FROM network_entities")
+    @Query("SELECT * FROM network_entities WHERE isDeleted = 0")
     fun getAllEntities(): Flow<List<NetworkEntity>>
 
     @Query("""
@@ -47,7 +47,8 @@ interface NetworkDao {
             FROM due_payments 
             GROUP BY dueId
         ) p ON d.id = p.dueId
-        WHERE (:query IS NULL OR n.id IN (SELECT rowid FROM network_entities_fts WHERE network_entities_fts MATCH :query))
+        WHERE n.isDeleted = 0
+          AND (:query IS NULL OR n.id IN (SELECT rowid FROM network_entities_fts WHERE network_entities_fts MATCH :query))
         GROUP BY n.id
         ORDER BY n.name ASC
     """)
@@ -69,7 +70,8 @@ interface NetworkDao {
             FROM due_payments 
             GROUP BY dueId
         ) p ON d.id = p.dueId
-        WHERE (:query IS NULL OR n.id IN (SELECT rowid FROM network_entities_fts WHERE network_entities_fts MATCH :query))
+        WHERE n.isDeleted = 0
+          AND (:query IS NULL OR n.id IN (SELECT rowid FROM network_entities_fts WHERE network_entities_fts MATCH :query))
           AND (:category IS NULL OR n.relationshipType = :category)
         GROUP BY n.id
         ORDER BY n.name ASC
@@ -98,6 +100,7 @@ interface NetworkDao {
             FROM due_payments 
             GROUP BY dueId
         ) p ON d.id = p.dueId
+        WHERE n.isDeleted = 0
         GROUP BY n.id
         ORDER BY COALESCE(lastActivity, n.createdAt) DESC
         LIMIT 10
@@ -120,6 +123,7 @@ interface NetworkDao {
             FROM due_payments 
             GROUP BY dueId
         ) p ON d.id = p.dueId
+        WHERE n.isDeleted = 0
         GROUP BY n.id
         HAVING (totalReceivable - totalPayable) != 0
         ORDER BY ABS(totalReceivable - totalPayable) DESC
@@ -143,6 +147,7 @@ interface NetworkDao {
             FROM due_payments 
             GROUP BY dueId
         ) p ON d.id = p.dueId
+        WHERE n.isDeleted = 0
         GROUP BY n.id
         ORDER BY n.totalBusinessValue DESC
         LIMIT 10
@@ -158,7 +163,7 @@ interface NetworkDao {
             GROUP BY dueId
         ) p ON d.id = p.dueId
     """)
-    fun getTotalReceivable(): Flow<Double?>
+    fun getTotalReceivable(): Flow<Long?>
 
     @Query("""
         SELECT SUM(CASE WHEN d.type = 'Payable' THEN (d.totalAmount - COALESCE(p.paidAmount, 0)) ELSE 0 END)
@@ -169,9 +174,9 @@ interface NetworkDao {
             GROUP BY dueId
         ) p ON d.id = p.dueId
     """)
-    fun getTotalPayable(): Flow<Double?>
+    fun getTotalPayable(): Flow<Long?>
 
-    @Query("SELECT COUNT(*) FROM network_entities")
+    @Query("SELECT COUNT(*) FROM network_entities WHERE isDeleted = 0")
     fun getTotalContactCount(): Flow<Int>
 
     @Query("""
@@ -195,7 +200,7 @@ interface NetworkDao {
             GROUP BY dueId
         ) p ON d.id = p.dueId
     """)
-    fun getTotalNetworkBalance(): Flow<Double?>
+    fun getTotalNetworkBalance(): Flow<Long?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEntity(entity: NetworkEntity): Long

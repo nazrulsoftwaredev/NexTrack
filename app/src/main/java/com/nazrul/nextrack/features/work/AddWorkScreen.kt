@@ -52,8 +52,6 @@ fun AddWorkScreen(
     // ───────────────── FORM STATE ─────────────────
     var title by rememberSaveable { mutableStateOf("") }
     var location by rememberSaveable { mutableStateOf("") }
-    var budget by rememberSaveable { mutableStateOf("") }
-    var advance by rememberSaveable { mutableStateOf("") }
 
     var selectedClient by remember { mutableStateOf<NetworkEntity?>(null) }
     var selectedCategory by rememberSaveable { mutableStateOf("") }
@@ -155,8 +153,8 @@ fun AddWorkScreen(
                                 status = "Pending",
                                 location = location,
                                 priority = priority,
-                                income = budget.toDoubleOrNull() ?: 0.0,
-                                advancePaid = advance.toDoubleOrNull() ?: 0.0,
+                                income = 0.0,
+                                advancePaid = 0.0,
                                 workerCost = 0.0,
                                 equipmentCost = 0.0,
                                 transportCost = 0.0,

@@ -9,6 +9,7 @@ import com.nazrul.nextrack.features.work.AddWorkScreen
 import com.nazrul.nextrack.features.work.AllWorksScreen
 import com.nazrul.nextrack.features.work.WorkScreen
 import com.nazrul.nextrack.features.work.details.ProjectDetailsScreen
+import com.nazrul.nextrack.features.work.details.FinishProjectScreen
 import com.nazrul.nextrack.features.work.workflow.WorkflowSettingsScreen
 import com.nazrul.nextrack.navigation.Screen
 import com.nazrul.nextrack.ui.components.ScreenContainer
@@ -61,7 +62,18 @@ fun NavGraphBuilder.workGraph(
         popExitTransition = { NavTransitions.popExit }) {
         ProjectDetailsScreen(
             onBack = { navigator.back() },
-            onNavigateToEdit = { id -> navigator.navigateSub(Screen.EditProject.createRoute(id)) })
+            onNavigateToEdit = { id -> navigator.navigateSub(Screen.EditProject.createRoute(id)) },
+            onNavigateToFinish = { id -> navigator.navigateSub(Screen.FinishProject.createRoute(id)) })
+    }
+
+    composable(
+        Screen.FinishProject.route,
+        arguments = listOf(navArgument("projectId") { type = NavType.LongType }),
+        enterTransition = { NavTransitions.pushEnter },
+        exitTransition = { NavTransitions.pushExit },
+        popEnterTransition = { NavTransitions.popEnter },
+        popExitTransition = { NavTransitions.popExit }) {
+        FinishProjectScreen(onBack = { navigator.back() })
     }
 
     composable(

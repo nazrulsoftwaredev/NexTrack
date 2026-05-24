@@ -12,7 +12,7 @@ import androidx.room.PrimaryKey
         Index("name"),
         Index("phone"),
         Index("relationshipType"),
-        Index("jobTitle")
+        Index("isDeleted")
     ]
 )
 data class NetworkEntity(
@@ -44,13 +44,13 @@ data class NetworkEntity(
     val projectType: String? = null,
     val eventDate: Long? = null,
     val equipmentInstalled: String? = null,
-    val budget: Double? = null,
+    val budget: Long? = null,
     val paymentStatus: String? = null,
     
     // Financial Relationship
-    val creditLimit: Double? = null,
+    val creditLimit: Long? = null,
     val defaultPaymentMethod: String? = null,
-    val totalBusinessValue: Double = 0.0,
+    val totalBusinessValue: Long = 0,
     val lastInteraction: Long = System.currentTimeMillis(),
     val trustLevel: Int = 0,
 
@@ -64,7 +64,7 @@ data class NetworkEntity(
     
     // Others
     val notes: String = "",
-    val tags: String = "", // Comma separated for now
+    val tags: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0")
     val updatedAt: Long = System.currentTimeMillis(),

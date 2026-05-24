@@ -23,19 +23,18 @@ interface WorkLogDao {
     fun getWorkLogsByDateRange(start: Long, end: Long): Flow<List<WorkLogEntity>>
 
     @Query("SELECT SUM(income) FROM work_logs WHERE date BETWEEN :start AND :end AND isDeleted = 0")
-    fun getTotalIncome(start: Long, end: Long): Flow<Double?>
+    fun getTotalIncome(start: Long, end: Long): Flow<Long?>
 
     @Query("SELECT SUM(expense) FROM work_logs WHERE date BETWEEN :start AND :end AND isDeleted = 0")
-    fun getTotalExpense(start: Long, end: Long): Flow<Double?>
+    fun getTotalExpense(start: Long, end: Long): Flow<Long?>
 
-    @Query("SELECT category, COUNT(*) as count, SUM(income) as total FROM work_logs WHERE date BETWEEN :start AND :end AND status = 'COMPLETED' GROUP BY category ORDER BY total DESC")
+    @Query("SELECT category, COUNT(*) as count, SUM(income) as total FROM work_logs WHERE date BETWEEN :start AND :end AND status = 'COMPLETED' AND isDeleted = 0 GROUP BY category ORDER BY total DESC")
     fun getCategoryAnalytics(start: Long, end: Long): Flow<List<WorkLogCategoryResult>>
-
-    // --- Enterprise paged queries ---
 
     @Query("""
         SELECT * FROM work_logs
-        WHERE (:status IS NULL OR status = :status)
+        WHERE isDeleted = 0
+        AND (:status IS NULL OR status = :status)
         AND (:category IS NULL OR category = :category)
         AND (:clientId IS NULL OR networkEntityId = :clientId)
         AND (:fromDate IS NULL OR date >= :fromDate)
@@ -56,8 +55,8 @@ interface WorkLogDao {
         clientId: Long? = null,
         fromDate: Long? = null,
         toDate: Long? = null,
-        minIncome: Double? = null,
-        maxIncome: Double? = null,
+        minIncome: Long? = null,
+        maxIncome: Long? = null,
         search: String? = null,
         sortBy: String = "DATE_DESC"
     ): PagingSource<Int, WorkLogEntity>
@@ -65,37 +64,33 @@ interface WorkLogDao {
     @Query("""
         SELECT work_logs.* FROM work_logs
         JOIN work_logs_fts ON work_logs.rowid = work_logs_fts.rowid
-        WHERE work_logs_fts MATCH :query
+        WHERE work_logs_fts MATCH :query AND work_logs.isDeleted = 0
         ORDER BY work_logs.date DESC
     """)
     fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLogEntity>
 
-    // --- DB-level stats ---
-
-    @Query("SELECT status, COUNT(*) as count FROM work_logs GROUP BY status")
+    @Query("SELECT status, COUNT(*) as count FROM work_logs WHERE isDeleted = 0 GROUP BY status")
     fun getStatusCounts(): Flow<List<StatusCountResult>>
 
-    @Query("SELECT SUM(income - expense - workerCost - equipmentCost - transportCost) FROM work_logs WHERE status = 'Completed'")
-    fun getTotalProfit(): Flow<Double?>
+    @Query("SELECT SUM(income - expense - workerCost - equipmentCost - transportCost) FROM work_logs WHERE status = 'Completed' AND isDeleted = 0")
+    fun getTotalProfit(): Flow<Long?>
 
-    @Query("SELECT COUNT(*) FROM work_logs")
+    @Query("SELECT COUNT(*) FROM work_logs WHERE isDeleted = 0")
     fun getTotalCount(): Flow<Int>
 
-    // Smart chip queries
-    @Query("SELECT COUNT(*) FROM work_logs WHERE status NOT IN ('Completed','Cancelled') AND date < :today")
+    @Query("SELECT COUNT(*) FROM work_logs WHERE status NOT IN ('Completed','Cancelled') AND date < :today AND isDeleted = 0")
     fun getOverdueCount(today: Long): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM work_logs WHERE date BETWEEN :todayStart AND :todayEnd AND status NOT IN ('Completed','Cancelled')")
+    @Query("SELECT COUNT(*) FROM work_logs WHERE date BETWEEN :todayStart AND :todayEnd AND status NOT IN ('Completed','Cancelled') AND isDeleted = 0")
     fun getTodayCount(todayStart: Long, todayEnd: Long): Flow<Int>
 
-    @Query("SELECT SUM(income - paidAmount) FROM work_logs WHERE income > paidAmount AND status = 'Completed'")
-    fun getUnpaidTotal(): Flow<Double?>
+    @Query("SELECT SUM(income - paidAmount) FROM work_logs WHERE income > paidAmount AND status = 'Completed' AND isDeleted = 0")
+    fun getUnpaidTotal(): Flow<Long?>
 
-    @Query("SELECT COUNT(*) FROM work_logs WHERE priority = 'High' AND status NOT IN ('Completed','Cancelled')")
+    @Query("SELECT COUNT(*) FROM work_logs WHERE priority = 'High' AND status NOT IN ('Completed','Cancelled') AND isDeleted = 0")
     fun getEmergencyCount(): Flow<Int>
 
-    // Upcoming radar
-    @Query("SELECT * FROM work_logs WHERE date >= :fromDate AND status NOT IN ('Completed','Cancelled') ORDER BY date ASC LIMIT :limit")
+    @Query("SELECT * FROM work_logs WHERE date >= :fromDate AND status NOT IN ('Completed','Cancelled') AND isDeleted = 0 ORDER BY date ASC LIMIT :limit")
     fun getUpcomingWorkLogs(fromDate: Long, limit: Int = 20): Flow<List<WorkLogEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -108,7 +103,7 @@ interface WorkLogDao {
         SELECT w.networkEntityId, n.name as clientName, COUNT(*) as totalWorkCount, SUM(w.income) as totalIncome
         FROM work_logs w
         LEFT JOIN network_entities n ON w.networkEntityId = n.id
-        WHERE w.networkEntityId IS NOT NULL
+        WHERE w.networkEntityId IS NOT NULL AND w.isDeleted = 0
         GROUP BY w.networkEntityId
         ORDER BY totalIncome DESC
         LIMIT :limit
@@ -154,13 +149,12 @@ data class StatusCountResult(
 data class WorkLogCategoryResult(
     val category: String,
     val count: Int,
-    val total: Double
+    val total: Long
 )
 
 data class TopClientResult(
     val networkEntityId: Long,
     val clientName: String?,
     val totalWorkCount: Int,
-    val totalIncome: Double
+    val totalIncome: Long
 )
-

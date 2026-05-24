@@ -3,6 +3,7 @@ package com.nazrul.nextrack.core.data.repository
 import com.nazrul.nextrack.core.database.dao.ItemDao
 import com.nazrul.nextrack.core.database.entity.ItemEntity
 import com.nazrul.nextrack.core.domain.model.Item
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.ItemRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +40,6 @@ class ItemRepositoryImpl @Inject constructor(
         syncTrigger.onDataDeleted("items", item.id.toString())
     }
 
-    private fun ItemEntity.toModel() = Item(id = id, name = name, price = price, category = category, createdAt = createdAt)
-    private fun Item.toEntity() = ItemEntity(id = id, name = name, price = price, category = category, createdAt = createdAt)
+    private fun ItemEntity.toModel() = Item(id = id, name = name, price = Money.toAmount(price), category = category, createdAt = createdAt)
+    private fun Item.toEntity() = ItemEntity(id = id, name = name, price = Money.toCents(price), category = category, createdAt = createdAt)
 }

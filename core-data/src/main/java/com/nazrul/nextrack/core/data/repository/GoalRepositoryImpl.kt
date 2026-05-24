@@ -7,6 +7,7 @@ import com.nazrul.nextrack.core.database.dao.TransactionDao
 import com.nazrul.nextrack.core.database.dao.WalletDao
 import com.nazrul.nextrack.core.database.entity.TransactionEntity
 import com.nazrul.nextrack.core.domain.model.Goal
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.GoalRepository
 import com.nazrul.nextrack.core.domain.service.AutomationService
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
@@ -55,7 +56,8 @@ class GoalRepositoryImpl @Inject constructor(
 
     override suspend fun addGoalContribution(goalId: Long, amount: Double, walletId: Long) {
         val currentGoal = goalDao.getGoalById(goalId) ?: return
-        val newAmount = currentGoal.currentAmount + amount
+        val amountCents = Money.toCents(amount)
+        val newAmount = currentGoal.currentAmount + amountCents
         val isNowCompleted = newAmount >= currentGoal.targetAmount
         val updatedGoal = currentGoal.copy(currentAmount = newAmount, isCompleted = isNowCompleted)
 
@@ -65,7 +67,7 @@ class GoalRepositoryImpl @Inject constructor(
 
             val transaction = TransactionEntity(
                 walletId = walletId,
-                amount = amount,
+                amount = amountCents,
                 date = System.currentTimeMillis(),
                 category = "Goal: ${currentGoal.title}",
                 type = "Expense",
@@ -90,7 +92,7 @@ class GoalRepositoryImpl @Inject constructor(
 
         // Trigger automation event
         val progress = if (currentGoal.targetAmount > 0)
-            (newAmount / currentGoal.targetAmount).toFloat().coerceIn(0f, 1f)
+            (newAmount.toFloat() / currentGoal.targetAmount.toFloat()).coerceIn(0f, 1f)
             else 0f
         automationService.get().onGoalProgressUpdated(currentGoal.title, progress)
     }

@@ -10,7 +10,8 @@ fun Entity.toModel(): Model {
         content = content,
         type = type,
         timestamp = timestamp,
-        linkedId = linkedId
+        linkedId = linkedId,
+        networkEntityId = networkEntityId
     )
 }
 
@@ -21,6 +22,7 @@ fun Model.toEntity(): Entity {
         content = content,
         type = type,
         timestamp = timestamp,
-        linkedId = linkedId
+        linkedId = linkedId,
+        networkEntityId = networkEntityId
     )
 }

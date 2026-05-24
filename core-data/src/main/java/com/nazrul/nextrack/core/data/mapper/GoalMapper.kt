@@ -1,13 +1,14 @@
 package com.nazrul.nextrack.core.data.mapper
 
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.database.entity.GoalEntity
 import com.nazrul.nextrack.core.domain.model.Goal
 
 fun GoalEntity.toExternalModel() = Goal(
     id = id,
     title = title,
-    targetAmount = targetAmount,
-    currentAmount = currentAmount,
+    targetAmount = Money.toAmount(targetAmount),
+    currentAmount = Money.toAmount(currentAmount),
     deadline = deadline,
     createdAt = createdAt,
     isCompleted = isCompleted,
@@ -17,8 +18,8 @@ fun GoalEntity.toExternalModel() = Goal(
 fun Goal.toEntity() = GoalEntity(
     id = id,
     title = title,
-    targetAmount = targetAmount,
-    currentAmount = currentAmount,
+    targetAmount = Money.toCents(targetAmount),
+    currentAmount = Money.toCents(currentAmount),
     deadline = deadline,
     createdAt = createdAt,
     isCompleted = isCompleted,

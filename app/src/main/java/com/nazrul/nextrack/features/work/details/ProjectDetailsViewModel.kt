@@ -54,7 +54,6 @@ class ProjectDetailsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val steps: StateFlow<List<WorkLogStep>> = workflowRepository.getStepsForWorkLog(projectId)
-        .also { flow -> viewModelScope.launch { flow.collect { timber.log.Timber.d("ProjectDetails: projectId=$projectId, steps=${it.size}") } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val projectTransactions: StateFlow<List<Transaction>> = transactionRepository.getTransactionsByWorkLog(projectId)
@@ -149,21 +148,23 @@ class ProjectDetailsViewModel @Inject constructor(
     fun addExpense(amount: Double, category: String, walletId: Long, note: String) {
         if (amount <= 0) return
         viewModelScope.launch {
-            val transaction = Transaction(
-                walletId = walletId,
-                amount = amount,
-                date = System.currentTimeMillis(),
-                category = category,
-                note = "Project: ${project.value?.title ?: ""}. $note",
-                type = "Expense",
-                workLogId = projectId
-            )
-            addTransactionUseCase(transaction)
-            
-            // Update worklog expense total
-            project.value?.let { current ->
-                val updated = current.copy(expense = current.expense + amount)
-                workLogRepository.updateWorkLog(updated)
+            try {
+                val transaction = Transaction(
+                    walletId = walletId,
+                    amount = amount,
+                    date = System.currentTimeMillis(),
+                    category = category,
+                    note = "Project: ${project.value?.title ?: ""}. $note",
+                    type = "Expense",
+                    workLogId = projectId
+                )
+                addTransactionUseCase(transaction)
+                
+                project.value?.let { current ->
+                    workLogRepository.updateWorkLog(current.copy(expense = current.expense + amount))
+                }
+            } catch (e: Exception) {
+                ToastChannel.error("Failed to add expense: ${e.message}")
             }
         }
     }
@@ -171,41 +172,44 @@ class ProjectDetailsViewModel @Inject constructor(
     fun recordPayment(amount: Double, walletId: Long, note: String) {
         if (amount <= 0) return
         viewModelScope.launch {
-            val current = workLogRepository.getWorkLogById(projectId) ?: return@launch
-            val transaction = Transaction(
-                walletId = walletId,
-                amount = amount,
-                date = System.currentTimeMillis(),
-                category = "Project Payment",
-                note = "Payment for: ${current.title}. $note",
-                type = "Income",
-                workLogId = projectId
-            )
-            addTransactionUseCase(transaction)
-            
-            val updated = current.copy(paidAmount = current.paidAmount + amount)
-            workLogRepository.updateWorkLog(updated)
+            try {
+                val current = workLogRepository.getWorkLogById(projectId) ?: return@launch
+                val transaction = Transaction(
+                    walletId = walletId,
+                    amount = amount,
+                    date = System.currentTimeMillis(),
+                    category = "Project Payment",
+                    note = "Payment for: ${current.title}. $note",
+                    type = "Income",
+                    workLogId = projectId
+                )
+                addTransactionUseCase(transaction)
+                
+                val updated = current.copy(paidAmount = current.paidAmount + amount)
+                workLogRepository.updateWorkLog(updated)
 
-            // Also record payment against any linked dues to keep them in sync
-            projectDues.value.filter { !it.isCompleted }.forEach { due ->
-                val dueRemaining = due.remainingAmount
-                if (dueRemaining > 0) {
-                    val paymentAmount = amount.coerceAtMost(dueRemaining)
-                    dueRepository.recordPayment(
-                        DuePayment(
-                            dueId = due.id,
-                            walletId = walletId,
-                            amount = paymentAmount,
-                            paidAt = System.currentTimeMillis(),
-                            note = "Recorded via project payment"
+                projectDues.value.filter { !it.isCompleted }.forEach { due ->
+                    val dueRemaining = due.remainingAmount
+                    if (dueRemaining > 0) {
+                        val paymentAmount = amount.coerceAtMost(dueRemaining)
+                        dueRepository.recordPayment(
+                            DuePayment(
+                                dueId = due.id,
+                                walletId = walletId,
+                                amount = paymentAmount,
+                                paidAt = System.currentTimeMillis(),
+                                note = "Recorded via project payment"
+                            )
                         )
-                    )
-                    val isFullyPaid = due.paidAmount + paymentAmount >= due.totalAmount
-                    dueRepository.updateDue(due.copy(status = if (isFullyPaid) "Paid" else "Partial"))
+                        val isFullyPaid = due.paidAmount + paymentAmount >= due.totalAmount
+                        dueRepository.updateDue(due.copy(status = if (isFullyPaid) "Paid" else "Partial"))
+                    }
                 }
-            }
 
-            ToastChannel.success("Payment recorded: ৳$amount")
+                ToastChannel.success("Payment recorded: ৳$amount")
+            } catch (e: Exception) {
+                ToastChannel.error("Payment failed: ${e.message}")
+            }
         }
     }
 

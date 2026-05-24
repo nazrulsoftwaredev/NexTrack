@@ -20,10 +20,9 @@ import androidx.room.PrimaryKey
         Index("networkEntityId"),
         Index("date"),
         Index("status"),
-        Index("category"),
-        Index("priority"),
-        Index("status", "date"),
-        Index("networkEntityId", "date")
+        Index(value = ["status", "date"]),
+        Index(value = ["networkEntityId", "date"]),
+        Index(value = ["isDeleted", "date"])
     ]
 )
 data class WorkLogEntity(
@@ -37,13 +36,13 @@ data class WorkLogEntity(
     val date: Long,
     val startTime: Long? = null,
     val endTime: Long? = null,
-    val income: Double = 0.0,
-    val advancePaid: Double = 0.0,
-    val expense: Double = 0.0,
-    val workerCost: Double = 0.0,
-    val equipmentCost: Double = 0.0,
-    val transportCost: Double = 0.0,
-    val paidAmount: Double = 0.0,
+    val income: Long = 0,
+    val advancePaid: Long = 0,
+    val expense: Long = 0,
+    val workerCost: Long = 0,
+    val equipmentCost: Long = 0,
+    val transportCost: Long = 0,
+    val paidAmount: Long = 0,
     val status: String,
     val priority: String = "Medium",
     val progress: Int = 0,

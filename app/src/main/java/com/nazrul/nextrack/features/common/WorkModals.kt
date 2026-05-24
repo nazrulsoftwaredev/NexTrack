@@ -209,9 +209,13 @@ fun CloseProjectModal(
     var finalCost by remember { mutableStateOf("") }
     var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
     var markAsDue by remember { mutableStateOf(false) }
+    var showAmountError by remember { mutableStateOf(false) }
     val colors = NexTheme.colors
+    val hasValidAmount by remember { derivedStateOf { (finalCost.toDoubleOrNull() ?: 0.0) > 0 } }
 
-    AppBottomSheet(onDismissRequest = onDismiss) {
+    AppBottomSheet(onDismissRequest = {
+        if (hasValidAmount) onDismiss() // Only allow dismiss if amount entered
+    }) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -227,13 +231,26 @@ fun CloseProjectModal(
                 style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary
             )
 
-            AppTextField(
-                value = finalCost,
-                onValueChange = { if (it.all { ch -> ch.isDigit() || ch == '.' }) finalCost = it },
-                label = if (markAsDue) "Due Amount (৳)" else "Payment Received (৳)",
-                placeholder = "0.00", modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-            )
+            Column {
+                AppTextField(
+                    value = finalCost,
+                    onValueChange = {
+                        if (it.all { ch -> ch.isDigit() || ch == '.' }) finalCost = it
+                        if (it.isNotBlank()) showAmountError = false
+                    },
+                    label = if (markAsDue) "Due Amount (৳) *" else "Payment Received (৳) *",
+                    placeholder = "0.00", modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                if (showAmountError) {
+                    Text(
+                        "Amount is required to finish the project",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.error,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                    )
+                }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Receive Into", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
@@ -264,7 +281,13 @@ fun CloseProjectModal(
 
             AppButton(
                 text = "Finish Project",
-                onClick = { val f = finalCost.toDoubleOrNull() ?: 0.0; selectedWallet?.let { onConfirm(f, it.id, markAsDue, f) } },
+                onClick = {
+                    if (!hasValidAmount) {
+                        showAmountError = true
+                    } else {
+                        selectedWallet?.let { onConfirm(total, it.id, markAsDue, total) }
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = selectedWallet != null
             )

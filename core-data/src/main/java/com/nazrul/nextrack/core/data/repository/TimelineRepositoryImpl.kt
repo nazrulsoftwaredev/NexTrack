@@ -22,6 +22,10 @@ class TimelineRepositoryImpl @Inject constructor(
         return dao.getAllTimelineEntries().map { list -> list.map { it.toModel() } }
     }
 
+    override fun getRecentTimelineEntries(limit: Int): Flow<List<TimelineEntry>> {
+        return dao.getRecentTimelineEntries(limit).map { list -> list.map { it.toModel() } }
+    }
+
     override fun getTimelineEntriesPaged(type: String?, startTime: Long?, endTime: Long?, search: String?): Flow<PagingData<TimelineEntry>> {
         return Pager(
             config = PagingConfig(pageSize = 30, prefetchDistance = 10),

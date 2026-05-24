@@ -28,7 +28,7 @@ import com.nazrul.nextrack.core.database.entity.*
         WorkLogStepEntity::class,
         SyncMetadataEntity::class
     ],
-    version = 37,
+    version = 39,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

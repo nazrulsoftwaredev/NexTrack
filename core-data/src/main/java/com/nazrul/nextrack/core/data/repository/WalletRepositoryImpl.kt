@@ -4,6 +4,7 @@ import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.WalletDao
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
@@ -17,15 +18,15 @@ class WalletRepositoryImpl @Inject constructor(
 ) : WalletRepository {
     override fun getAllWallets(): Flow<List<Wallet>> {
         return combine(dao.getAllWallets(), dao.getComputedBalances()) { wallets, computed ->
-            val balanceMap = computed.associateBy({ it.id }, { it.computedBalance })
-            wallets.map { it.toModel().copy(balance = balanceMap[it.id] ?: it.balance) }
+            val balanceMap = computed.associateBy({ it.id }, { Money.toAmount(it.computedBalance) })
+            wallets.map { it.toModel().copy(balance = balanceMap[it.id] ?: it.toModel().balance) }
         }
     }
 
     override suspend fun getWalletById(id: Long): Wallet? {
         val wallet = dao.getWalletById(id)?.toModel() ?: return null
         val computed = dao.getComputedBalanceForWallet(id) ?: return wallet
-        return wallet.copy(balance = computed)
+        return wallet.copy(balance = Money.toAmount(computed))
     }
 
     override suspend fun insertWallet(wallet: Wallet): Long {

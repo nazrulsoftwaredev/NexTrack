@@ -76,6 +76,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
         fun createRoute(projectId: Long) = "edit_project/$projectId"
     }
 
+    object FinishProject : Screen("finish_project/{projectId}", "Finish Project", Icons.Default.CheckCircle) {
+        fun createRoute(projectId: Long) = "finish_project/$projectId"
+    }
+
     object Items : Screen("items", "Items", Icons.Default.Inventory2)
     object AllProjects : Screen("all_projects", "All Projects", Icons.Default.BusinessCenter)
     object WorkflowSettings : Screen("workflow_settings", "Workflows", Icons.Default.Route)

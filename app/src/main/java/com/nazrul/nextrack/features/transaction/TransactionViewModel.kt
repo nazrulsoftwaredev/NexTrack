@@ -80,7 +80,7 @@ class TransactionViewModel @Inject constructor(
     ) {
         if (amount <= 0) return
         viewModelScope.launch {
-            addTransactionUseCase(
+            val result = addTransactionUseCase(
                 Transaction(
                     walletId = walletId,
                     amount = amount,
@@ -90,11 +90,19 @@ class TransactionViewModel @Inject constructor(
                     date = System.currentTimeMillis()
                 )
             )
-            com.nazrul.nextrack.core.ui.components.ToastChannel.show(
-                "$type added • ৳$amount",
-                if (type == "Income") com.nazrul.nextrack.core.ui.components.ToastType.INCOME
-                else com.nazrul.nextrack.core.ui.components.ToastType.EXPENSE
-            )
+            when (result) {
+                is com.nazrul.nextrack.core.common.result.NexResult.Success -> {
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.show(
+                        "$type added • ৳$amount",
+                        if (type == "Income") com.nazrul.nextrack.core.ui.components.ToastType.INCOME
+                        else com.nazrul.nextrack.core.ui.components.ToastType.EXPENSE
+                    )
+                }
+                is com.nazrul.nextrack.core.common.result.NexResult.Error -> {
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add transaction")
+                }
+                is com.nazrul.nextrack.core.common.result.NexResult.Loading -> { /* no-op */ }
+            }
         }
     }
 }

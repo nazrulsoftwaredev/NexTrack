@@ -44,11 +44,11 @@ interface WalletDao {
              FROM transactions t WHERE t.walletId = :walletId AND t.isDeleted = 0), 0
         ) + (SELECT initialBalance FROM wallets WHERE id = :walletId)
     """)
-    suspend fun getComputedBalanceForWallet(walletId: Long): Double?
+    suspend fun getComputedBalanceForWallet(walletId: Long): Long?
 }
 
 data class WalletBalanceResult(
     val id: Long,
     val name: String,
-    val computedBalance: Double
+    val computedBalance: Long
 )

@@ -77,25 +77,37 @@ class GoalDetailsViewModel @Inject constructor(
     fun contribute(amount: Double, walletId: Long) {
         if (amount <= 0) return
         viewModelScope.launch {
-            addGoalContributionUseCase(goalId, amount, walletId)
-            val goal = getGoalUseCase(goalId)
-            _uiState.update { it.copy(goal = goal) }
+            try {
+                addGoalContributionUseCase(goalId, amount, walletId)
+                val goal = getGoalUseCase(goalId)
+                _uiState.update { it.copy(goal = goal) }
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Contribution failed: ${e.message}")
+            }
         }
     }
 
     fun deleteGoal(onDeleted: () -> Unit) {
         viewModelScope.launch {
-            _uiState.value.goal?.let { goalRepository.deleteGoal(it) }
-            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Goal deleted")
-            onDeleted()
+            try {
+                _uiState.value.goal?.let { goalRepository.deleteGoal(it) }
+                com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Goal deleted")
+                onDeleted()
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Delete failed: ${e.message}")
+            }
         }
     }
 
     fun updateGoal(goal: Goal) {
         viewModelScope.launch {
-            goalRepository.updateGoal(goal)
-            _uiState.update { it.copy(goal = goal) }
-            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Goal updated")
+            try {
+                goalRepository.updateGoal(goal)
+                _uiState.update { it.copy(goal = goal) }
+                com.nazrul.nextrack.core.ui.components.ToastChannel.success("Goal updated")
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Update failed: ${e.message}")
+            }
         }
     }
 }

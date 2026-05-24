@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.nazrul.nextrack.core.database.AppDatabase
+import com.nazrul.nextrack.core.database.DatabaseIntegrityChecker
 import com.nazrul.nextrack.core.database.dao.NetworkDao
 import dagger.Module
 import dagger.Provides
@@ -547,12 +548,26 @@ object DatabaseModule {
             AppDatabase::class.java,
             "nextrack_db"
         )
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .addMigrations(
+                MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
+                MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
+                MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
+                MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
+                MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
+                MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_36_37,
+                com.nazrul.nextrack.core.database.migration.MIGRATION_37_38
+            )
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
-                    // Initial default wallet for new users
-                    db.execSQL("INSERT INTO wallets (name, type, initialBalance, balance, isDefault, isRemovable) VALUES ('Cash', 'Physical', 0.0, 0.0, 1, 0)")
+                    db.execSQL("INSERT INTO wallets (name, type, initialBalance, balance, isDefault, isRemovable, createdAt) VALUES ('Cash', 'Physical', 0, 0, 1, 0, ${System.currentTimeMillis()})")
+                }
+
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    super.onOpen(db)
+                    DatabaseIntegrityChecker.check(db)
                 }
             })
             .build()

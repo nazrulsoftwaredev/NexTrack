@@ -40,7 +40,6 @@ fun EditProjectScreen(
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
-    var budget by remember { mutableStateOf("") }
     var priority by remember { mutableStateOf("Medium") }
     var notes by remember { mutableStateOf("") }
     var initialized by remember { mutableStateOf(false) }
@@ -52,7 +51,6 @@ fun EditProjectScreen(
                 title = p.title
                 category = p.category
                 location = p.location
-                budget = if (p.income > 0) p.income.toString() else ""
                 priority = p.priority
                 notes = p.notes
                 initialized = true
@@ -78,7 +76,6 @@ fun EditProjectScreen(
                                     title = title,
                                     category = category.ifBlank { p.category },
                                     location = location,
-                                    income = budget.toDoubleOrNull() ?: p.income,
                                     priority = priority,
                                     notes = notes
                                 )
@@ -101,7 +98,6 @@ fun EditProjectScreen(
             EditField(value = title, onValueChange = { title = it }, placeholder = "Project title", icon = Icons.Default.Work)
             EditField(value = category, onValueChange = { category = it }, placeholder = "Category", icon = Icons.Default.LocalOffer)
             EditField(value = location, onValueChange = { location = it }, placeholder = "Location (optional)", icon = Icons.Default.LocationOn)
-            EditField(value = budget, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) budget = it }, placeholder = "Budget", icon = Icons.Default.AttachMoney, keyboardType = KeyboardType.Number)
 
             // Priority
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {

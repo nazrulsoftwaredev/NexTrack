@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.data.mapper
 
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.database.entity.WalletEntity as Entity
 import com.nazrul.nextrack.core.domain.model.Wallet as Model
 
@@ -9,8 +10,8 @@ fun Entity.toModel(): Model {
         name = name,
         type = type,
         accountNumber = accountNumber,
-        initialBalance = initialBalance,
-        balance = balance,
+        initialBalance = Money.toAmount(initialBalance),
+        balance = Money.toAmount(balance),
         isDefault = isDefault,
         isRemovable = isRemovable,
         createdAt = createdAt
@@ -23,8 +24,8 @@ fun Model.toEntity(): Entity {
         name = name,
         type = type,
         accountNumber = accountNumber,
-        initialBalance = initialBalance,
-        balance = balance,
+        initialBalance = Money.toCents(initialBalance),
+        balance = Money.toCents(balance),
         isDefault = isDefault,
         isRemovable = isRemovable,
         createdAt = createdAt

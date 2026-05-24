@@ -24,7 +24,7 @@ abstract class TransactionDao {
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
     """)
-    abstract fun getTotalIncome(start: Long, end: Long): Flow<Double?>
+    abstract fun getTotalIncome(start: Long, end: Long): Flow<Long?>
 
     @Query("""
         SELECT SUM(t.amount) FROM transactions t
@@ -34,7 +34,7 @@ abstract class TransactionDao {
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
     """)
-    abstract fun getTotalExpense(start: Long, end: Long): Flow<Double?>
+    abstract fun getTotalExpense(start: Long, end: Long): Flow<Long?>
 
     @Query("""
         SELECT t.category, COUNT(*) as count, SUM(t.amount) as total 
@@ -78,12 +78,12 @@ abstract class TransactionDao {
         walletIds: List<Long>? = null,
         startDate: Long? = null,
         endDate: Long? = null,
-        minAmount: Double? = null,
-        maxAmount: Double? = null,
+        minAmount: Long? = null,
+        maxAmount: Long? = null,
         sortBy: String = "DATE",
         sortOrder: String = "DESC"
     ): PagingSource<Int, TransactionEntity> {
-        val sb = StringBuilder("SELECT * FROM transactions WHERE 1=1")
+        val sb = StringBuilder("SELECT * FROM transactions WHERE isDeleted = 0")
         val args = mutableListOf<Any>()
 
         if (!walletIds.isNullOrEmpty()) {
@@ -149,7 +149,7 @@ abstract class TransactionDao {
     abstract suspend fun existsByTransactionId(txnId: String): Boolean
 
     @Query("SELECT EXISTS(SELECT 1 FROM transactions WHERE walletId = :walletId AND amount = :amount AND date BETWEEN :dateStart AND :dateEnd AND type = :type)")
-    abstract suspend fun existsByFingerprint(walletId: Long, amount: Double, dateStart: Long, dateEnd: Long, type: String): Boolean
+    abstract suspend fun existsByFingerprint(walletId: Long, amount: Long, dateStart: Long, dateEnd: Long, type: String): Boolean
 
     @Query("SELECT transactionId FROM transactions WHERE transactionId IS NOT NULL ORDER BY date DESC LIMIT :limit")
     abstract suspend fun getRecentTransactionIds(limit: Int): List<String>
@@ -177,7 +177,7 @@ abstract class TransactionDao {
              FROM transactions t WHERE t.walletId = :walletId), 0
         ) + (SELECT COALESCE(initialBalance, 0) FROM wallets WHERE id = :walletId)
     """)
-    protected abstract suspend fun getComputedBalance(walletId: Long): Double
+    protected abstract suspend fun getComputedBalance(walletId: Long): Long
 
     @Query("SELECT * FROM wallets WHERE id = :id")
     abstract suspend fun getWalletEntityById(id: Long): WalletEntity?
@@ -194,21 +194,19 @@ abstract class TransactionDao {
     open suspend fun executeTransfer(
         fromWalletId: Long,
         toWalletId: Long,
-        amount: Double,
-        fee: Double,
+        amount: Long,
+        fee: Long,
         note: String,
         date: Long
     ) {
         val fromWallet = getWalletById(fromWalletId) ?: throw Exception("Source wallet not found")
         val toWallet = getWalletById(toWalletId) ?: throw Exception("Destination wallet not found")
 
-        // Use computed balance for insufficient funds check
         val computedFromBalance = getComputedBalance(fromWalletId)
         if (computedFromBalance < (amount + fee)) {
             throw Exception("Insufficient funds in source wallet")
         }
 
-        // 1. Create Expense transaction for source wallet
         insertTransaction(
             TransactionEntity(
                 walletId = fromWalletId,
@@ -221,7 +219,6 @@ abstract class TransactionDao {
             )
         )
 
-        // 2. Create Income transaction for destination wallet
         insertTransaction(
             TransactionEntity(
                 walletId = toWalletId,
@@ -302,38 +299,38 @@ abstract class TransactionDao {
 }
 
 data class WalletAnalyticsResult(
-    val totalIncome: Double?,
-    val totalExpense: Double?,
+    val totalIncome: Long?,
+    val totalExpense: Long?,
     val transactionCount: Int,
-    val highestExpense: Double?
+    val highestExpense: Long?
 )
 
 data class MonthlySummary(
-    val monthYear: String, // MM/YYYY
+    val monthYear: String,
     val count: Int,
-    val netAmount: Double
+    val netAmount: Long
 )
 
 data class CategoryResult(
     val category: String,
     val count: Int,
-    val total: Double
+    val total: Long
 )
 
 data class DashboardSummaryResult(
-    val income: Double,
-    val expense: Double
+    val income: Long,
+    val expense: Long
 )
 
 data class IncomeTrendResult(
     val label: String,
-    val amount: Double,
+    val amount: Long,
     val date: Long
 )
 
 data class DailyTrendResult(
     val label: String,
-    val income: Double,
-    val expense: Double,
+    val income: Long,
+    val expense: Long,
     val date: Long
 )

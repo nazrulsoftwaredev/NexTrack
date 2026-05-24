@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.data.mapper
 
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.database.entity.NetworkEntityWithSummary
 import com.nazrul.nextrack.core.domain.model.NetworkMemberUiModel
 import com.nazrul.nextrack.core.database.entity.NetworkEntity as Entity
@@ -8,10 +9,10 @@ import com.nazrul.nextrack.core.domain.model.NetworkEntity as Model
 fun NetworkEntityWithSummary.toUiModel(): NetworkMemberUiModel {
     return NetworkMemberUiModel(
         entity = entity.toModel(),
-        balance = totalReceivable - totalPayable,
+        balance = Money.toAmount(totalReceivable - totalPayable),
         lastActivity = lastActivity,
-        totalReceivable = totalReceivable,
-        totalPayable = totalPayable,
+        totalReceivable = Money.toAmount(totalReceivable),
+        totalPayable = Money.toAmount(totalPayable),
         transactionCount = transactionCount
     )
 }
@@ -37,11 +38,11 @@ fun Entity.toModel(): Model {
         projectType = projectType,
         eventDate = eventDate,
         equipmentInstalled = equipmentInstalled,
-        budget = budget,
+        budget = Money.toAmountOrNull(budget),
         paymentStatus = paymentStatus,
-        creditLimit = creditLimit,
+        creditLimit = Money.toAmountOrNull(creditLimit),
         defaultPaymentMethod = defaultPaymentMethod,
-        totalBusinessValue = totalBusinessValue,
+        totalBusinessValue = Money.toAmount(totalBusinessValue),
         lastInteraction = lastInteraction,
         trustLevel = trustLevel,
         interactionCount = interactionCount,
@@ -77,11 +78,11 @@ fun Model.toEntity(): Entity {
         projectType = projectType,
         eventDate = eventDate,
         equipmentInstalled = equipmentInstalled,
-        budget = budget,
+        budget = Money.toCentsOrNull(budget),
         paymentStatus = paymentStatus,
-        creditLimit = creditLimit,
+        creditLimit = Money.toCentsOrNull(creditLimit),
         defaultPaymentMethod = defaultPaymentMethod,
-        totalBusinessValue = totalBusinessValue,
+        totalBusinessValue = Money.toCents(totalBusinessValue),
         lastInteraction = lastInteraction,
         trustLevel = trustLevel,
         interactionCount = interactionCount,

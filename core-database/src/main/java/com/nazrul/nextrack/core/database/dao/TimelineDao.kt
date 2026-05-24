@@ -10,6 +10,9 @@ interface TimelineDao {
     @Query("SELECT * FROM activity_timeline ORDER BY timestamp DESC")
     fun getAllTimelineEntries(): Flow<List<TimelineEntity>>
 
+    @Query("SELECT * FROM activity_timeline ORDER BY timestamp DESC LIMIT :limit")
+    fun getRecentTimelineEntries(limit: Int): Flow<List<TimelineEntity>>
+
     @Query("""
         SELECT * FROM activity_timeline 
         WHERE (:type IS NULL OR type = :type)

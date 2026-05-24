@@ -26,7 +26,15 @@ object SyncProvidesModule {
 
     @Provides
     @Singleton
-    fun provideFirestore(): FirebaseFirestore = FirebaseFirestore.getInstance()
+    fun provideFirestore(): FirebaseFirestore = FirebaseFirestore.getInstance().apply {
+        firestoreSettings = com.google.firebase.firestore.FirebaseFirestoreSettings.Builder()
+            .setLocalCacheSettings(
+                com.google.firebase.firestore.persistentCacheSettings {
+                    setSizeBytes(50L * 1024 * 1024) // 50MB cache
+                }
+            )
+            .build()
+    }
 }
 
 @Module

@@ -122,60 +122,65 @@ class DueDetailsViewModel @Inject constructor(
     fun recordPayment(amount: Double, walletId: Long) {
         if (amount <= 0) return
         viewModelScope.launch {
-            val currentDue = dueRepository.getDueByIdAsync(dueId) ?: return@launch
-            val payment = DuePayment(
-                dueId = currentDue.id,
-                walletId = walletId,
-                amount = amount,
-                paidAt = System.currentTimeMillis()
-            )
-            dueRepository.recordPayment(payment)
-
-            val totalPaidSoFar = currentDue.paidAmount + amount
-            
-            // Automatically mark items as paid using FIFO (First In First Out)
-            var remainingBalance = totalPaidSoFar
-            currentDue.items.sortedBy { it.addedAt }.forEach { item ->
-                if (remainingBalance >= item.totalPrice) {
-                    if (!item.isPaid) {
-                        dueRepository.updateDueItem(item.copy(isPaid = true))
-                    }
-                    remainingBalance -= item.totalPrice
-                } else {
-                    if (item.isPaid) {
-                        dueRepository.updateDueItem(item.copy(isPaid = false))
-                    }
-                }
-            }
-
-            val isFullyPaid = totalPaidSoFar >= currentDue.totalAmount
-            dueRepository.updateDue(currentDue.copy(status = if (isFullyPaid) "Paid" else "Partial"))
-
-            addTransactionUseCase(
-                Transaction(
+            try {
+                val currentDue = dueRepository.getDueByIdAsync(dueId) ?: return@launch
+                val payment = DuePayment(
+                    dueId = currentDue.id,
                     walletId = walletId,
-                    networkEntityId = currentDue.networkEntityId,
-                    workLogId = currentDue.workLogId,
                     amount = amount,
-                    type = if (currentDue.type == DueType.Receivable) "Income" else "Expense",
-                    category = if (currentDue.type == DueType.Receivable) "Due Collection" else "Due Payment",
-                    note = "Payment for due: ${currentDue.notes}",
-                    date = System.currentTimeMillis()
+                    paidAt = System.currentTimeMillis()
                 )
-            )
+                dueRepository.recordPayment(payment)
 
-            addTimelineEntryUseCase(
-                title = if (currentDue.type == DueType.Receivable) "Due Collected" else "Due Paid",
-                content = "Amount: ৳$amount ${if (isFullyPaid) "(Fully Paid)" else ""}",
-                type = "DUE"
-            )
-
-            // Update linked project's paidAmount when due is collected
-            if (currentDue.workLogId != null && currentDue.type == DueType.Receivable) {
-                val project = workLogRepository.getWorkLogById(currentDue.workLogId!!)
-                if (project != null) {
-                    workLogRepository.updateWorkLog(project.copy(paidAmount = project.paidAmount + amount))
+                val totalPaidSoFar = currentDue.paidAmount + amount
+                
+                // Automatically mark items as paid using FIFO (First In First Out)
+                var remainingBalance = totalPaidSoFar
+                currentDue.items.sortedBy { it.addedAt }.forEach { item ->
+                    if (remainingBalance >= item.totalPrice) {
+                        if (!item.isPaid) {
+                            dueRepository.updateDueItem(item.copy(isPaid = true))
+                        }
+                        remainingBalance -= item.totalPrice
+                    } else {
+                        if (item.isPaid) {
+                            dueRepository.updateDueItem(item.copy(isPaid = false))
+                        }
+                    }
                 }
+
+                val isFullyPaid = totalPaidSoFar >= currentDue.totalAmount
+                dueRepository.updateDue(currentDue.copy(status = if (isFullyPaid) "Paid" else "Partial"))
+
+                addTransactionUseCase(
+                    Transaction(
+                        walletId = walletId,
+                        networkEntityId = currentDue.networkEntityId,
+                        workLogId = currentDue.workLogId,
+                        amount = amount,
+                        type = if (currentDue.type == DueType.Receivable) "Income" else "Expense",
+                        category = if (currentDue.type == DueType.Receivable) "Due Collection" else "Due Payment",
+                        note = "Payment for due: ${currentDue.notes}",
+                        date = System.currentTimeMillis()
+                    )
+                )
+
+                addTimelineEntryUseCase(
+                    title = if (currentDue.type == DueType.Receivable) "Due Collected" else "Due Paid",
+                    content = "Amount: ৳$amount ${if (isFullyPaid) "(Fully Paid)" else ""}",
+                    type = "DUE"
+                )
+
+                // Update linked project's paidAmount when due is collected
+                if (currentDue.workLogId != null && currentDue.type == DueType.Receivable) {
+                    val project = workLogRepository.getWorkLogById(currentDue.workLogId!!)
+                    if (project != null) {
+                        workLogRepository.updateWorkLog(project.copy(paidAmount = project.paidAmount + amount))
+                    }
+                }
+            } catch (e: Exception) {
+                timber.log.Timber.e(e, "Failed to record payment")
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Payment failed: ${e.message}")
             }
         }
     }

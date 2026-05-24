@@ -6,6 +6,7 @@ import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.WorkLogDao
 import com.nazrul.nextrack.core.domain.model.ClientInsight
 import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +35,7 @@ class WorkLogRepositoryImpl @Inject constructor(
 
     override fun getTopClients(limit: Int): Flow<List<ClientInsight>> {
         return dao.getTopClients(limit).map { list ->
-            list.map { ClientInsight(clientName = it.clientName ?: "Unknown", totalWorkCount = it.totalWorkCount, totalIncome = it.totalIncome) }
+            list.map { ClientInsight(clientName = it.clientName ?: "Unknown", totalWorkCount = it.totalWorkCount, totalIncome = Money.toAmount(it.totalIncome)) }
         }
     }
 
@@ -54,7 +55,7 @@ class WorkLogRepositoryImpl @Inject constructor(
         sortBy: String
     ): PagingSource<Int, WorkLog> {
         return object : PagingSource<Int, WorkLog>() {
-            private val delegate = dao.getWorkLogsFilteredPaged(status, category, clientId, fromDate, toDate, minIncome, maxIncome, search, sortBy)
+            private val delegate = dao.getWorkLogsFilteredPaged(status, category, clientId, fromDate, toDate, minIncome?.let { Money.toCents(it) }, maxIncome?.let { Money.toCents(it) }, search, sortBy)
 
             init {
                 delegate.registerInvalidatedCallback { invalidate() }
@@ -98,7 +99,7 @@ class WorkLogRepositoryImpl @Inject constructor(
         return dao.getStatusCounts().map { list -> list.associate { it.status to it.count } }
     }
 
-    override fun getTotalProfit(): Flow<Double?> = dao.getTotalProfit()
+    override fun getTotalProfit(): Flow<Double?> = dao.getTotalProfit().map { it?.let { Money.toAmount(it) } }
 
     override fun getTotalCount(): Flow<Int> = dao.getTotalCount()
 
@@ -106,7 +107,7 @@ class WorkLogRepositoryImpl @Inject constructor(
 
     override fun getTodayCount(todayStart: Long, todayEnd: Long): Flow<Int> = dao.getTodayCount(todayStart, todayEnd)
 
-    override fun getUnpaidTotal(): Flow<Double?> = dao.getUnpaidTotal()
+    override fun getUnpaidTotal(): Flow<Double?> = dao.getUnpaidTotal().map { it?.let { Money.toAmount(it) } }
 
     override fun getEmergencyCount(): Flow<Int> = dao.getEmergencyCount()
 
@@ -138,8 +139,7 @@ class WorkLogRepositoryImpl @Inject constructor(
     private fun WorkLog.toSyncMap(updatedAt: Long = System.currentTimeMillis()): Map<String, Any?> = mapOf(
         "id" to id, "networkEntityId" to networkEntityId, "title" to title,
         "description" to description, "category" to category, "location" to location,
-        "date" to date, "startTime" to startTime, "endTime" to endTime,
-        "income" to income, "advancePaid" to advancePaid, "expense" to expense,
+        "date" to date, "income" to income, "advancePaid" to advancePaid, "expense" to expense,
         "workerCost" to workerCost, "equipmentCost" to equipmentCost,
         "transportCost" to transportCost, "paidAmount" to paidAmount,
         "status" to status, "priority" to priority,

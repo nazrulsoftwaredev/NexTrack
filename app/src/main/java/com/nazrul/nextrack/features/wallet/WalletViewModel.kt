@@ -119,22 +119,26 @@ class WalletViewModel @Inject constructor(
 
     fun addWallet(name: String, type: String, accountNumber: String?, initialBalance: Double) {
         viewModelScope.launch {
-            val id = walletRepository.insertWallet(
-                Wallet(
-                    name = name,
-                    type = type,
-                    accountNumber = accountNumber,
-                    balance = initialBalance,
-                    initialBalance = initialBalance,
-                    isRemovable = type != "Physical"
+            try {
+                val id = walletRepository.insertWallet(
+                    Wallet(
+                        name = name,
+                        type = type,
+                        accountNumber = accountNumber,
+                        balance = initialBalance,
+                        initialBalance = initialBalance,
+                        isRemovable = type != "Physical"
+                    )
                 )
-            )
-            val wallet = walletRepository.getWalletById(id) ?: return@launch
-            val imported = walletSmsImporter.importForWallet(wallet)
-            if (imported > 0) {
-                reconciliationScheduler.reconcileNow()
+                val wallet = walletRepository.getWalletById(id) ?: return@launch
+                val imported = walletSmsImporter.importForWallet(wallet)
+                if (imported > 0) {
+                    reconciliationScheduler.reconcileNow()
+                }
+                com.nazrul.nextrack.core.ui.components.ToastChannel.success("Wallet added • $name")
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add wallet: ${e.message}")
             }
-            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Wallet added • $name")
         }
     }
 }

@@ -31,7 +31,6 @@ import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.AddProjectExpenseModal
-import com.nazrul.nextrack.features.common.CloseProjectModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.SimpleDateFormat
@@ -52,6 +51,7 @@ private fun statusColor(status: String, colors: NexColors): Color = when (status
 fun ProjectDetailsScreen(
     onBack: () -> Unit,
     onNavigateToEdit: ((Long) -> Unit)? = null,
+    onNavigateToFinish: ((Long) -> Unit)? = null,
     viewModel: ProjectDetailsViewModel = hiltViewModel()
 ) {
     val project by viewModel.project.collectAsStateWithLifecycle()
@@ -62,14 +62,17 @@ fun ProjectDetailsScreen(
     val projectDues by viewModel.projectDues.collectAsStateWithLifecycle()
 
     var showExpenseModal by remember { mutableStateOf(false) }
-    var showCloseModal by remember { mutableStateOf(false) }
     var showPaymentModal by remember { mutableStateOf(false) }
     var showAddStepDialog by remember { mutableStateOf(false) }
     var editingStep by remember { mutableStateOf<WorkLogStep?>(null) }
     var deletingStep by remember { mutableStateOf<WorkLogStep?>(null) }
     var showEditSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { viewModel.showFinishModal.collect { showCloseModal = true } }
+    LaunchedEffect(Unit) {
+        viewModel.showFinishModal.collect {
+            viewModel.project.value?.let { p -> onNavigateToFinish?.invoke(p.id) }
+        }
+    }
 
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
@@ -109,7 +112,7 @@ fun ProjectDetailsScreen(
                             }
                             AppOutlinedButton(text = "Expense", onClick = { showExpenseModal = true }, modifier = Modifier.weight(1f))
                             if ((p.progress >= 100 || steps.isEmpty()) && p.status != "Completed") {
-                                AppButton(text = "Finish", onClick = { showCloseModal = true }, modifier = Modifier.weight(1f), containerColor = colors.success)
+                                AppButton(text = "Finish", onClick = { onNavigateToFinish?.invoke(p.id) }, modifier = Modifier.weight(1f), containerColor = colors.success)
                             }
                         }
                     }
@@ -119,10 +122,6 @@ fun ProjectDetailsScreen(
     ) { padding ->
         project?.let { p ->
             val sColor = statusColor(p.status, colors)
-            val totalExpense = transactions.filter { it.type == "Expense" }.sumOf { it.amount }
-            val totalRemainingDue = projectDues.sumOf { it.remainingAmount }
-            val totalReceived = transactions.filter { it.type == "Income" }.sumOf { it.amount }
-            val netProfit = totalReceived - totalExpense
 
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
@@ -130,7 +129,7 @@ fun ProjectDetailsScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
                 // ─── Header: Status + Category + Client ─────────────
-                item {
+                item(key = "header") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                         AppChip(label = p.status, selected = true, onClick = {}, selectedColor = sColor)
                         Text(p.category, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
@@ -142,7 +141,7 @@ fun ProjectDetailsScreen(
 
                 // ─── Timeline Card (Start / End Time) ───────────────
                 if (startTime != null || endTime != null) {
-                    item {
+                    item(key = "timeline") {
                         val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()) }
                         AppCard {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -187,23 +186,49 @@ fun ProjectDetailsScreen(
                 }
 
                 // ─── Financials ─────────────────────────────────────
-                item {
+                item(key = "financials") {
+                    val totalExpenseVal = remember(transactions) { transactions.filter { it.type == "Expense" }.sumOf { it.amount } }
+                    val totalReceivedVal = remember(transactions) { transactions.filter { it.type == "Income" }.sumOf { it.amount } }
+                    val totalRemainingDueVal = remember(projectDues) { projectDues.sumOf { it.remainingAmount } }
+                    val netProfitVal = remember(totalReceivedVal, totalExpenseVal) { totalReceivedVal - totalExpenseVal }
+
                     AppCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            FinStat("Budget", p.income.formatToBDT(), colors.textPrimary)
-                            FinStat("Received", totalReceived.formatToBDT(), colors.success)
-                            if (totalRemainingDue > 0) FinStat("Due", totalRemainingDue.formatToBDT(), colors.warning)
-                            FinStat("Expense", totalExpense.formatToBDT(), colors.error)
-                            FinStat("Profit", netProfit.formatToBDT(), if (netProfit >= 0) colors.success else colors.error)
-                        }
-                        if (p.progress > 0) {
-                            Spacer(Modifier.height(spacing.md))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Progress", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                                Text("${p.progress}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = sColor)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                            Text("Financial Summary", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+
+                            // Budget - full width hero
+                            Surface(
+                                color = colors.primary.copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("Total Income", style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(totalReceivedVal.formatToBDT(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.success)
+                                }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            LinearProgressIndicator(progress = { p.progress / 100f }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = sColor, trackColor = colors.divider)
+
+                            // 2x2 grid
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                FinStatCard("Paid", p.paidAmount.formatToBDT(), colors.success, Modifier.weight(1f))
+                                FinStatCard("Expense", totalExpenseVal.formatToBDT(), colors.error, Modifier.weight(1f))
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                if (totalRemainingDueVal > 0) {
+                                    FinStatCard("Due", totalRemainingDueVal.formatToBDT(), colors.warning, Modifier.weight(1f))
+                                }
+                                FinStatCard("Profit", netProfitVal.formatToBDT(), if (netProfitVal >= 0) colors.success else colors.error, Modifier.weight(1f))
+                            }
+
+                            // Progress
+                            if (p.progress > 0) {
+                                HorizontalDivider(color = colors.divider.copy(alpha = 0.5f))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Progress", style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
+                                    Text("${p.progress}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = sColor)
+                                }
+                                LinearProgressIndicator(progress = { p.progress / 100f }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = sColor, trackColor = colors.divider)
+                            }
                         }
                     }
                 }
@@ -212,7 +237,7 @@ fun ProjectDetailsScreen(
                 val payments = transactions.filter { it.type == "Income" }
                 val expenses = transactions.filter { it.type == "Expense" }
                 if (payments.isNotEmpty() || expenses.isNotEmpty()) {
-                    item {
+                    item(key = "transactions") {
                         AppCard {
                             Text("Transactions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                             Spacer(Modifier.height(spacing.sm))
@@ -232,7 +257,7 @@ fun ProjectDetailsScreen(
 
                 // ─── Confirm / Cancel Actions ───────────────────────
                 if (p.status == "Pending") {
-                    item {
+                    item(key = "confirm_actions") {
                         AppCard {
                             Text("Awaiting Confirmation", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                             Spacer(Modifier.height(spacing.sm))
@@ -247,7 +272,7 @@ fun ProjectDetailsScreen(
                 // ─── Client Card ────────────────────────────────────
                 client?.let { c ->
                     if (!c.phone.isNullOrBlank()) {
-                        item {
+                        item(key = "client") {
                             AppCard {
                                 ClientContactRow(c)
                             }
@@ -257,7 +282,7 @@ fun ProjectDetailsScreen(
 
                 // ─── Milestones ─────────────────────────────────────
                 if (p.status != "Pending" && p.status != "Cancelled") {
-                    item {
+                    item(key = "milestones") {
                         AppCard {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Milestones", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
@@ -289,7 +314,7 @@ fun ProjectDetailsScreen(
 
                 // ─── Linked Dues ────────────────────────────────────
                 if (projectDues.isNotEmpty()) {
-                    item {
+                    item(key = "dues") {
                         AppCard {
                             Text("Linked Dues", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                             Spacer(Modifier.height(spacing.md))
@@ -333,14 +358,13 @@ fun ProjectDetailsScreen(
                     }
                 }
 
-                item { Spacer(Modifier.height(80.dp)) }
+                item(key = "bottom_spacer") { Spacer(Modifier.height(80.dp)) }
             }
         }
     }
 
     // Dialogs
     if (showExpenseModal) { AddProjectExpenseModal(wallets = wallets, onDismiss = { showExpenseModal = false }, onConfirm = { a, c, w, n -> viewModel.addExpense(a, c, w, n); showExpenseModal = false }) }
-    if (showCloseModal) { CloseProjectModal(wallets = wallets, onDismiss = { showCloseModal = false }, onConfirm = { f, w, markDue, _ -> viewModel.finishProject(f, w, markDue); showCloseModal = false }) }
     if (showPaymentModal) { RecordPaymentModal(wallets = wallets, remaining = project?.remainingPayment ?: 0.0, onDismiss = { showPaymentModal = false }, onConfirm = { a, w, n -> viewModel.recordPayment(a, w, n); showPaymentModal = false }) }
     if (showAddStepDialog) { StepDialog(title = "Add Milestone", onDismiss = { showAddStepDialog = false }, onConfirm = { t, d -> viewModel.addStep(t, d); showAddStepDialog = false }) }
     editingStep?.let { s -> StepDialog(title = "Edit Milestone", initialTitle = s.title, initialDescription = s.description, onDismiss = { editingStep = null }, onConfirm = { t, d -> viewModel.editStep(s, t, d); editingStep = null }) }
@@ -349,10 +373,17 @@ fun ProjectDetailsScreen(
 }
 
 @Composable
-private fun FinStat(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
+private fun FinStatCard(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = color.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = NexTheme.colors.textMuted)
+            Spacer(Modifier.height(4.dp))
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+        }
     }
 }
 

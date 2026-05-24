@@ -2,6 +2,7 @@ package com.nazrul.nextrack.core.sync.firestore
 
 import com.google.firebase.firestore.DocumentSnapshot
 import com.nazrul.nextrack.core.database.entity.*
+import com.nazrul.nextrack.core.domain.money.Money
 
 // --- Entity to Map ---
 
@@ -31,8 +32,7 @@ fun NetworkEntity.toMap(): Map<String, Any?> = mapOf(
 fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "networkEntityId" to networkEntityId, "title" to title,
     "description" to description, "category" to category, "location" to location,
-    "date" to date, "startTime" to startTime, "endTime" to endTime,
-    "income" to income, "advancePaid" to advancePaid, "expense" to expense,
+    "date" to date, "income" to income, "advancePaid" to advancePaid, "expense" to expense,
     "workerCost" to workerCost, "equipmentCost" to equipmentCost,
     "transportCost" to transportCost, "paidAmount" to paidAmount,
     "status" to status, "priority" to priority,
@@ -92,9 +92,9 @@ fun DocumentSnapshot.toWalletEntity() = WalletEntity(
     name = getString("name") ?: "",
     type = getString("type") ?: "",
     accountNumber = getString("accountNumber"),
-    balance = getDouble("balance") ?: 0.0,
+    balance = Money.toCents(getDouble("balance") ?: 0.0),
     isDefault = getBoolean("isDefault") ?: false,
-    initialBalance = getDouble("initialBalance") ?: 0.0,
+    initialBalance = Money.toCents(getDouble("initialBalance") ?: 0.0),
     isRemovable = getBoolean("isRemovable") ?: true
 )
 
@@ -118,11 +118,11 @@ fun DocumentSnapshot.toNetworkEntity() = NetworkEntity(
     projectType = getString("projectType"),
     eventDate = getLong("eventDate"),
     equipmentInstalled = getString("equipmentInstalled"),
-    budget = getDouble("budget"),
+    budget = getDouble("budget")?.let { Money.toCents(it) },
     paymentStatus = getString("paymentStatus"),
-    creditLimit = getDouble("creditLimit"),
+    creditLimit = getDouble("creditLimit")?.let { Money.toCents(it) },
     defaultPaymentMethod = getString("defaultPaymentMethod"),
-    totalBusinessValue = getDouble("totalBusinessValue") ?: 0.0,
+    totalBusinessValue = Money.toCents(getDouble("totalBusinessValue") ?: 0.0),
     lastInteraction = getLong("lastInteraction") ?: System.currentTimeMillis(),
     trustLevel = getLong("trustLevel")?.toInt() ?: 0,
     notes = getString("notes") ?: "",
@@ -146,13 +146,13 @@ fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
     date = getLong("date") ?: get("date")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     startTime = getLong("startTime"),
     endTime = getLong("endTime"),
-    income = getDouble("income") ?: 0.0,
-    advancePaid = getDouble("advancePaid") ?: 0.0,
-    expense = getDouble("expense") ?: 0.0,
-    workerCost = getDouble("workerCost") ?: 0.0,
-    equipmentCost = getDouble("equipmentCost") ?: 0.0,
-    transportCost = getDouble("transportCost") ?: 0.0,
-    paidAmount = getDouble("paidAmount") ?: 0.0,
+    income = Money.toCents(getDouble("income") ?: 0.0),
+    advancePaid = Money.toCents(getDouble("advancePaid") ?: 0.0),
+    expense = Money.toCents(getDouble("expense") ?: 0.0),
+    workerCost = Money.toCents(getDouble("workerCost") ?: 0.0),
+    equipmentCost = Money.toCents(getDouble("equipmentCost") ?: 0.0),
+    transportCost = Money.toCents(getDouble("transportCost") ?: 0.0),
+    paidAmount = Money.toCents(getDouble("paidAmount") ?: 0.0),
     status = getString("status") ?: "",
     priority = getString("priority") ?: "Medium",
     progress = getLong("progress")?.toInt() ?: 0,
@@ -175,14 +175,14 @@ fun DocumentSnapshot.toTransactionEntity() = TransactionEntity(
     walletId = getLong("walletId") ?: get("walletId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     networkEntityId = getLong("networkEntityId") ?: get("networkEntityId")?.toString()?.toDoubleOrNull()?.toLong(),
     workLogId = getLong("workLogId") ?: get("workLogId")?.toString()?.toDoubleOrNull()?.toLong(),
-    amount = getDouble("amount") ?: 0.0,
-    fee = getDouble("fee") ?: 0.0,
+    amount = Money.toCents(getDouble("amount") ?: 0.0),
+    fee = Money.toCents(getDouble("fee") ?: 0.0),
     date = getLong("date") ?: get("date")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     category = getString("category") ?: "",
     note = getString("note") ?: "",
     type = getString("type") ?: "",
     transactionId = getString("transactionId"),
-    balanceAfter = getDouble("balanceAfter"),
+    balanceAfter = getDouble("balanceAfter")?.let { Money.toCents(it) },
     merchant = getString("merchant")
 )
 
@@ -191,7 +191,7 @@ fun DocumentSnapshot.toDueEntity() = DueEntity(
     networkEntityId = getLong("networkEntityId") ?: get("networkEntityId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     type = getString("type") ?: "",
     subType = getString("subType"),
-    totalAmount = getDouble("totalAmount") ?: 0.0,
+    totalAmount = Money.toCents(getDouble("totalAmount") ?: 0.0),
     dueDate = getLong("dueDate") ?: 0L,
     status = getString("status") ?: "",
     notes = getString("notes") ?: "",
@@ -203,7 +203,7 @@ fun DocumentSnapshot.toDueItemEntity() = DueItemEntity(
     dueId = getLong("dueId") ?: get("dueId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     name = getString("name") ?: "",
     quantity = getDouble("quantity") ?: 1.0,
-    unitPrice = getDouble("unitPrice") ?: 0.0,
+    unitPrice = Money.toCents(getDouble("unitPrice") ?: 0.0),
     addedAt = getLong("addedAt") ?: System.currentTimeMillis(),
     isPaid = getBoolean("isPaid") ?: false
 )
@@ -212,7 +212,7 @@ fun DocumentSnapshot.toDuePaymentEntity() = DuePaymentEntity(
     id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     dueId = getLong("dueId") ?: get("dueId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
     walletId = getLong("walletId") ?: get("walletId")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
-    amount = getDouble("amount") ?: 0.0,
+    amount = Money.toCents(getDouble("amount") ?: 0.0),
     paidAt = getLong("paidAt") ?: 0L,
     note = getString("note")
 )
@@ -230,8 +230,8 @@ fun DocumentSnapshot.toTimelineEntity() = TimelineEntity(
 fun DocumentSnapshot.toGoalEntity() = GoalEntity(
     id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     title = getString("title") ?: "",
-    targetAmount = getDouble("targetAmount") ?: 0.0,
-    currentAmount = getDouble("currentAmount") ?: 0.0,
+    targetAmount = Money.toCents(getDouble("targetAmount") ?: 0.0),
+    currentAmount = Money.toCents(getDouble("currentAmount") ?: 0.0),
     deadline = getLong("deadline"),
     createdAt = getLong("createdAt") ?: System.currentTimeMillis(),
     isCompleted = getBoolean("isCompleted") ?: false,
@@ -241,7 +241,7 @@ fun DocumentSnapshot.toGoalEntity() = GoalEntity(
 fun DocumentSnapshot.toItemEntity() = ItemEntity(
     id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
     name = getString("name") ?: "",
-    price = getDouble("price") ?: 0.0,
+    price = Money.toCents(getDouble("price") ?: 0.0),
     category = getString("category") ?: "",
     createdAt = getLong("createdAt") ?: System.currentTimeMillis()
 )

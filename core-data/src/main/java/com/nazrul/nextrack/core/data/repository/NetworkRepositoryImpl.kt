@@ -7,6 +7,7 @@ import com.nazrul.nextrack.core.data.mapper.toUiModel
 import com.nazrul.nextrack.core.database.dao.NetworkDao
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.NetworkMemberUiModel
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.NetworkRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
@@ -64,15 +65,15 @@ class NetworkRepositoryImpl @Inject constructor(
     }
 
     override fun getTotalNetworkBalance(): Flow<Double> {
-        return dao.getTotalNetworkBalance().map { value: Double? -> value ?: 0.0 }
+        return dao.getTotalNetworkBalance().map { value: Long? -> Money.toAmount(value ?: 0) }
     }
 
     override fun getTotalReceivable(): Flow<Double> {
-        return dao.getTotalReceivable().map { value: Double? -> value ?: 0.0 }
+        return dao.getTotalReceivable().map { value: Long? -> Money.toAmount(value ?: 0) }
     }
 
     override fun getTotalPayable(): Flow<Double> {
-        return dao.getTotalPayable().map { value: Double? -> value ?: 0.0 }
+        return dao.getTotalPayable().map { value: Long? -> Money.toAmount(value ?: 0) }
     }
 
     override fun getTotalContactCount(): Flow<Int> {

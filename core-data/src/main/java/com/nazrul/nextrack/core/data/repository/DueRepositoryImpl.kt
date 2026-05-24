@@ -3,9 +3,11 @@ package com.nazrul.nextrack.core.data.repository
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.DueDao
+import com.nazrul.nextrack.core.database.dao.WalletDao
 import com.nazrul.nextrack.core.domain.model.Due
 import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.domain.model.DuePayment
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.DueRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
@@ -14,26 +16,37 @@ import javax.inject.Inject
 
 class DueRepositoryImpl @Inject constructor(
     private val dao: DueDao,
+    private val walletDao: WalletDao,
     private val syncTrigger: SyncTrigger
 ) : DueRepository {
+
+    private suspend fun Due.withWalletNames(): Due {
+        if (paymentHistory.isEmpty()) return this
+        val enriched = paymentHistory.map { p ->
+            val name = walletDao.getWalletById(p.walletId)?.name ?: ""
+            p.copy(walletName = name)
+        }
+        return copy(paymentHistory = enriched)
+    }
+
     override fun getAllDues(): Flow<List<Due>> {
-        return dao.getAllDuesWithPayments().map { list -> list.map { it.toModel() } }
+        return dao.getAllDuesWithPayments().map { list -> list.map { it.toModel().withWalletNames() } }
     }
 
     override fun getDueById(id: Long): Flow<Due?> {
-        return dao.getDueWithPaymentsById(id).map { it?.toModel() }
+        return dao.getDueWithPaymentsById(id).map { it?.toModel()?.withWalletNames() }
     }
 
     override suspend fun getDueByIdAsync(id: Long): Due? {
-        return dao.getDueWithPaymentsByIdAsync(id)?.toModel()
+        return dao.getDueWithPaymentsByIdAsync(id)?.toModel()?.withWalletNames()
     }
 
     override fun getDuesByClient(networkEntityId: Long): Flow<List<Due>> {
-        return dao.getDuesWithPaymentsByClient(networkEntityId).map { list -> list.map { it.toModel() } }
+        return dao.getDuesWithPaymentsByClient(networkEntityId).map { list -> list.map { it.toModel().withWalletNames() } }
     }
 
     override fun getDuesByWorkLogId(workLogId: Long): Flow<List<Due>> {
-        return dao.getDuesByWorkLogId(workLogId).map { list -> list.map { it.toModel() } }
+        return dao.getDuesByWorkLogId(workLogId).map { list -> list.map { it.toModel().withWalletNames() } }
     }
 
     override suspend fun insertDue(due: Due): Long {
@@ -69,7 +82,12 @@ class DueRepositoryImpl @Inject constructor(
     }
 
     override fun getPaymentsForDue(dueId: Long): Flow<List<DuePayment>> {
-        return dao.getPaymentsForDue(dueId).map { list -> list.map { it.toModel() } }
+        return dao.getPaymentsForDue(dueId).map { list ->
+            list.map { entity ->
+                val walletName = walletDao.getWalletById(entity.walletId)?.name ?: ""
+                entity.toModel().copy(walletName = walletName)
+            }
+        }
     }
 
     override suspend fun insertDueItem(item: DueItem) {
@@ -98,9 +116,9 @@ class DueRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getOverdueDueCount(now: Long): Int = dao.getOverdueDueCount(now)
-    override suspend fun getOverdueTotalRemaining(now: Long): Double = dao.getOverdueTotalRemaining(now) ?: 0.0
+    override suspend fun getOverdueTotalRemaining(now: Long): Double = Money.toAmount(dao.getOverdueTotalRemaining(now) ?: 0)
     override suspend fun getApproachingDueCount(start: Long, end: Long): Int = dao.getApproachingDueCount(start, end)
 
-    override fun getPendingReceivableTotal(): Flow<Double> = dao.getPendingReceivableTotal()
-    override fun getPendingPayableTotal(): Flow<Double> = dao.getPendingPayableTotal()
+    override fun getPendingReceivableTotal(): Flow<Double> = dao.getPendingReceivableTotal().map { Money.toAmount(it) }
+    override fun getPendingPayableTotal(): Flow<Double> = dao.getPendingPayableTotal().map { Money.toAmount(it) }
 }

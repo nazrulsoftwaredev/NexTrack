@@ -28,7 +28,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,12 +36,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -54,9 +50,6 @@ import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import kotlin.math.roundToInt
 
-// -------------------------
-// UI STATE (PRODUCTION PATTERN)
-// -------------------------
 @Immutable
 data class HeroBalanceUiState(
     val totalBalance: Double,
@@ -69,180 +62,194 @@ data class HeroBalanceUiState(
     val isPositive: Boolean get() = netMonthly >= 0
 }
 
-// -------------------------
-// ANIMATION SPECS
-// -------------------------
-private val BalanceAnim = spring<Float>(
-    dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow
+private val BalanceAnimSpec = spring<Float>(
+    dampingRatio = Spring.DampingRatioMediumBouncy,
+    stiffness = Spring.StiffnessLow
 )
 
 private val FadeTransition: ContentTransform =
     fadeIn(animationSpec = spring()) togetherWith fadeOut(animationSpec = spring())
 
-// -------------------------
-// ROOT COMPONENT
-// -------------------------
 @Composable
 fun HeroBalanceCard(
     state: HeroBalanceUiState,
     onToggleVisibility: () -> Unit,
-    onClick: () -> Unit = {},
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
-    var startAnim by rememberSaveable { mutableFloatStateOf(1f) }
+    // Cache gradient brushes to prevent graphics allocation overhead during animations
+    val cardBackgroundGradient = remember(colors.primary, colors.primaryVariant) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.primary,
+                colors.primaryVariant,
+                colors.primary.copy(alpha = GRADIENT_ALPHA_MODIFIER)
+            )
+        )
+    }
 
-    LaunchedEffect(Unit) { startAnim = 1f }
+    val internalGlowGradient = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = GLOW_ALPHA_START),
+                Color.Transparent
+            )
+        )
+    }
 
-    val progress by animateFloatAsState(
-        targetValue = startAnim, animationSpec = BalanceAnim, label = "balance_anim"
+    // Single-pass direct entrance progress tracking
+    val entranceProgress by animateFloatAsState(
+        targetValue = TARGET_ANIMATION_VALUE,
+        animationSpec = BalanceAnimSpec,
+        label = "hero_balance_entrance_anim"
     )
 
-    val animatedBalance = state.totalBalance * progress
+    val calculatedBalance = remember(state.totalBalance, entranceProgress) {
+        state.totalBalance * entranceProgress
+    }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = spacing.screenPadding)
-            .clickable { onClick() },
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(NexTheme.radius.xl),
-        color = Color.Transparent, // Using gradient background instead
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+        color = Color.Transparent,
+        border = BorderStroke(BORDER_THICKNESS_DP.dp, Color.White.copy(alpha = BORDER_ALPHA))
     ) {
-        Box(
-            modifier = Modifier.background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            colors.primary, colors.primaryVariant, colors.primary.copy(alpha = 0.8f)
-                        )
-                    )
-                )
-        ) {
-            // Subtle glow effect
+        Box(modifier = Modifier.background(brush = cardBackgroundGradient)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.08f), Color.Transparent
-                            )
-                        )
-                    )
+                    .height(GLOW_HEIGHT_BOUNDS_DP.dp)
+                    .background(brush = internalGlowGradient)
             )
 
-            Column(
-                modifier = Modifier.padding(spacing.cardPadding)
-            ) {
-
+            Column(modifier = Modifier.padding(spacing.cardPadding)) {
                 HeroHeader(
-                    isVisible = state.isVisible, onToggleVisibility = onToggleVisibility
+                    isVisible = state.isVisible,
+                    onToggleVisibility = onToggleVisibility
                 )
 
                 Spacer(Modifier.height(spacing.sm))
 
                 BalanceSection(
-                    balance = animatedBalance, isVisible = state.isVisible
+                    balance = calculatedBalance,
+                    isVisible = state.isVisible
                 )
 
                 Spacer(Modifier.height(spacing.sm))
 
-                MonthlyTrend(state)
+                MonthlyTrend(
+                    netMonthly = state.netMonthly,
+                    savingsRate = state.savingsRate,
+                    isPositive = state.isPositive
+                )
 
                 Spacer(Modifier.height(spacing.lg))
 
-                Divider(color = Color.White.copy(alpha = 0.15f), thickness = 0.5.dp)
+                HorizontalDivider(
+                    color = Color.White.copy(alpha = DIVIDER_ALPHA),
+                    thickness = DIVIDER_THICKNESS_DP.dp
+                )
 
                 Spacer(Modifier.height(spacing.md))
 
-                StatsRow(state)
+                StatsRow(
+                    monthlyIncome = state.monthlyIncome,
+                    monthlyExpense = state.monthlyExpense,
+                    isVisible = state.isVisible
+                )
             }
         }
     }
 }
 
-// -------------------------
-// HEADER
-// -------------------------
 @Composable
 private fun HeroHeader(
-    isVisible: Boolean, onToggleVisibility: () -> Unit
+    isVisible: Boolean,
+    onToggleVisibility: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            "Total Net Worth",
+            text = "Total Net Worth",
             style = MaterialTheme.typography.titleMedium,
-            color = Color.White.copy(alpha = 0.8f)
+            color = Color.White.copy(alpha = TEXT_ALPHA_SECONDARY)
         )
 
         IconButton(onClick = onToggleVisibility) {
             Icon(
-                imageVector = if (isVisible) Icons.Rounded.Visibility
-                else Icons.Rounded.VisibilityOff,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.6f)
+                imageVector = if (isVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                contentDescription = "Toggle visibility states",
+                tint = Color.White.copy(alpha = ICON_ALPHA_SECONDARY)
             )
         }
     }
 }
 
-// -------------------------
-// BALANCE
-// -------------------------
 @Composable
 private fun BalanceSection(
-    balance: Double, isVisible: Boolean
+    balance: Double,
+    isVisible: Boolean
 ) {
     AnimatedContent(
-        targetState = isVisible, transitionSpec = { FadeTransition }, label = "balance"
+        targetState = isVisible,
+        transitionSpec = { FadeTransition },
+        label = "hero_balance_crossfade",
+        modifier = Modifier.fillMaxWidth()
     ) { visible ->
-
         Text(
-            text = if (visible) balance.formatToBDT() else "৳ ****",
-            style = MaterialTheme.typography.displayLarge,
+            text = if (visible) balance.formatToBDT() else OBFUSCATED_CURRENCY_STRING,
+            style = MaterialTheme.typography.displayMedium,
             color = Color.White,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
 
-// -------------------------
-// TREND
-// -------------------------
 @Composable
-private fun MonthlyTrend(state: HeroBalanceUiState) {
-    val trendText = remember(state.netMonthly) {
-        if (state.isPositive) "↑ +${state.netMonthly.formatToBDT()}"
-        else "↓ ${state.netMonthly.formatToBDT()}"
+private fun MonthlyTrend(
+    netMonthly: Double,
+    savingsRate: Float,
+    isPositive: Boolean
+) {
+    val trendText = remember(netMonthly, isPositive) {
+        if (isPositive) "↑ +${netMonthly.formatToBDT()}" else "↓ ${netMonthly.formatToBDT()}"
     }
 
-    val savingsText = remember(state.savingsRate) {
-        "${(state.savingsRate * 100).roundToInt()}% saved"
+    val savingsText = remember(savingsRate) {
+        "${(savingsRate * PERCENTAGE_CONVERSION_MULTIPLIER).roundToInt()}% saved"
+    }
+
+    val trendColor = remember(isPositive) {
+        if (isPositive) Color(COLOR_HEX_TREND_POSITIVE) else Color(COLOR_HEX_TREND_NEGATIVE)
     }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(TREND_ROW_GAP_DP.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                trendText,
-                color = if (state.isPositive) Color(0xFF4CAF50) else Color(0xFFFF5252),
+                text = trendText,
+                color = trendColor,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodyMedium
             )
 
             Text(
-                " this month",
-                color = Color.White.copy(alpha = 0.7f),
+                text = " this month",
+                color = Color.White.copy(alpha = TEXT_ALPHA_TERTIARY),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -251,12 +258,12 @@ private fun MonthlyTrend(state: HeroBalanceUiState) {
 
         Surface(
             shape = CircleShape,
-            color = Color.White.copy(alpha = 0.12f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+            color = Color.White.copy(alpha = CHIP_BACKGROUND_ALPHA),
+            border = BorderStroke(BORDER_THICKNESS_DP.dp, Color.White.copy(alpha = BORDER_ALPHA))
         ) {
             Text(
-                savingsText,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                text = savingsText,
+                modifier = Modifier.padding(horizontal = CHIP_PAD_HORZ_DP.dp, vertical = CHIP_PAD_VERT_DP.dp),
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.labelSmall
@@ -265,44 +272,42 @@ private fun MonthlyTrend(state: HeroBalanceUiState) {
     }
 }
 
-// -------------------------
-// STATS ROW
-// -------------------------
 @Composable
-private fun StatsRow(state: HeroBalanceUiState) {
+private fun StatsRow(
+    monthlyIncome: Double,
+    monthlyExpense: Double,
+    isVisible: Boolean
+) {
     Row(
-        Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
         FlowStat(
-            "Income",
-            state.monthlyIncome,
-            Icons.Rounded.ArrowDownward,
-            state.isVisible,
+            label = "Income",
+            amount = monthlyIncome,
+            icon = Icons.Rounded.ArrowDownward,
+            isVisible = isVisible,
             modifier = Modifier.weight(1f)
         )
 
         Box(
             modifier = Modifier
-                .width(1.dp)
-                .height(24.dp)
-                .background(Color.White.copy(alpha = 0.15f))
+                .width(DIVIDER_THICKNESS_DP.dp)
+                .height(STATS_SEPARATOR_HEIGHT_DP.dp)
+                .background(Color.White.copy(alpha = DIVIDER_ALPHA))
         )
 
         FlowStat(
-            "Expense",
-            state.monthlyExpense,
-            Icons.Rounded.ArrowUpward,
-            state.isVisible,
+            label = "Expense",
+            amount = monthlyExpense,
+            icon = Icons.Rounded.ArrowUpward,
+            isVisible = isVisible,
             modifier = Modifier.weight(1f)
         )
     }
 }
 
-// -------------------------
-// FLOW STAT (OPTIMIZED)
-// -------------------------
 @Composable
 private fun FlowStat(
     label: String,
@@ -311,37 +316,40 @@ private fun FlowStat(
     isVisible: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val formatted = remember(amount, isVisible) {
-        if (isVisible) amount.formatToBDT() else "****"
+    val formattedAmount = remember(amount, isVisible) {
+        if (isVisible) amount.formatToBDT() else OBFUSCATED_STAT_STRING
     }
 
     Row(
-        modifier = modifier, verticalAlignment = Alignment.CenterVertically
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-
         Box(
-            Modifier
-                .size(32.dp)
-                .background(Color.White.copy(alpha = 0.12f), CircleShape),
+            modifier = Modifier
+                .size(ICON_CONTAINER_SIZE_DP.dp)
+                .background(Color.White.copy(alpha = CHIP_BACKGROUND_ALPHA), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                icon, null, tint = Color.White, modifier = Modifier.size(16.dp)
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(ICON_SIZE_DP.dp)
             )
         }
 
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(STATS_CONTENT_GAP_DP.dp))
 
         Column(verticalArrangement = Arrangement.Center) {
             Text(
                 text = label,
-                color = Color.White.copy(alpha = 0.6f),
+                color = Color.White.copy(alpha = TEXT_ALPHA_SECONDARY),
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = formatted,
+                text = formattedAmount,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodyMedium,
@@ -351,3 +359,35 @@ private fun FlowStat(
         }
     }
 }
+
+
+// Global constant specifications optimized for execution consistency
+private const val TARGET_ANIMATION_VALUE = 1f
+private const val PERCENTAGE_CONVERSION_MULTIPLIER = 100
+
+private const val BORDER_THICKNESS_DP = 1
+private const val DIVIDER_THICKNESS_DP = 1
+private const val GLOW_HEIGHT_BOUNDS_DP = 140
+private const val STATS_SEPARATOR_HEIGHT_DP = 24
+private const val ICON_CONTAINER_SIZE_DP = 32
+private const val ICON_SIZE_DP = 16
+private const val TREND_ROW_GAP_DP = 8
+private const val STATS_CONTENT_GAP_DP = 8
+private const val CHIP_PAD_HORZ_DP = 12
+private const val CHIP_PAD_VERT_DP = 4
+
+private const val GRADIENT_ALPHA_MODIFIER = 0.8f
+private const val GLOW_ALPHA_START = 0.08f
+private const val BORDER_ALPHA = 0.15f
+private const val DIVIDER_ALPHA = 0.15f
+private const val CHIP_BACKGROUND_ALPHA = 0.12f
+
+private const val TEXT_ALPHA_SECONDARY = 0.8f
+private const val TEXT_ALPHA_TERTIARY = 0.7f
+private const val ICON_ALPHA_SECONDARY = 0.6f
+
+private const val COLOR_HEX_TREND_POSITIVE = 0xFF4CAF50
+private const val COLOR_HEX_TREND_NEGATIVE = 0xFFFF5252
+
+private const val OBFUSCATED_CURRENCY_STRING = "৳ ****"
+private const val OBFUSCATED_STAT_STRING = "****"

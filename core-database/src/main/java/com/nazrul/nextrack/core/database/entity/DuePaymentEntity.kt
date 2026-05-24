@@ -28,7 +28,7 @@ data class DuePaymentEntity(
     val id: Long = 0,
     val dueId: Long,
     val walletId: Long,
-    val amount: Double,
+    val amount: Long,
     val paidAt: Long,
     val note: String? = null
 )

@@ -9,6 +9,7 @@ import com.nazrul.nextrack.core.sync.firestore.FirestoreConstants
 import com.nazrul.nextrack.core.sync.firestore.*
 import com.nazrul.nextrack.core.sync.manager.DownloadConfig
 import com.nazrul.nextrack.core.sync.manager.DownloadManager
+import com.nazrul.nextrack.core.sync.manager.SafeInsertHelper
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import timber.log.Timber
@@ -21,7 +22,8 @@ class SyncOrchestrator @Inject constructor(
     private val downloadManager: DownloadManager,
     private val firebaseAuth: FirebaseAuth,
     private val syncMetadataDao: SyncMetadataDao,
-    private val database: AppDatabase
+    private val database: AppDatabase,
+    private val safeInsert: SafeInsertHelper
 ) {
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     private val activeJobs = ConcurrentHashMap<String, Job>()
@@ -140,14 +142,13 @@ class SyncOrchestrator @Inject constructor(
     private fun buildConfigs(): List<DownloadConfig<Any>> = listOf(
         DownloadConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() as Any }, { database.walletDao().insertWallet(it as WalletEntity) }),
         DownloadConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() as Any }, { database.networkDao().insertEntity(it as NetworkEntity) }),
-        DownloadConfig(FirestoreConstants.TRANSACTIONS, { it.toTransactionEntity() as Any }, { database.transactionDao().insertTransaction(it as TransactionEntity) },
+        DownloadConfig(FirestoreConstants.TRANSACTIONS, { it.toTransactionEntity() as Any }, { safeInsert.insertTransaction(it as TransactionEntity) },
             dependsOn = listOf(FirestoreConstants.WALLETS, FirestoreConstants.NETWORK_ENTITIES)),
-        DownloadConfig(FirestoreConstants.WORK_LOGS, { it.toWorkLogEntity() as Any }, { database.workLogDao().upsertIfNewer(it as WorkLogEntity) },
+        DownloadConfig(FirestoreConstants.WORK_LOGS, { it.toWorkLogEntity() as Any }, { safeInsert.insertWorkLog(it as WorkLogEntity) },
             dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
-        DownloadConfig(FirestoreConstants.WORK_LOG_STEPS, { it.toWorkLogStepEntity() as Any }, { database.workLogStepDao().insertStep(it as WorkLogStepEntity) },
+        DownloadConfig(FirestoreConstants.WORK_LOG_STEPS, { it.toWorkLogStepEntity() as Any }, { safeInsert.insertWorkLogStep(it as WorkLogStepEntity) },
             dependsOn = listOf(FirestoreConstants.WORK_LOGS)),
         DownloadConfig(FirestoreConstants.WORKFLOW_TEMPLATES, { doc ->
-            // Extract template + embedded steps from the document
             val template = doc.toWorkflowTemplateEntity()
             val steps = (doc.get("steps") as? List<*>)?.mapIndexedNotNull { index, item ->
                 val map = item as? Map<*, *> ?: return@mapIndexedNotNull null
@@ -162,17 +163,13 @@ class SyncOrchestrator @Inject constructor(
             val (template, steps) = @Suppress("UNCHECKED_CAST") (pair as Pair<WorkflowTemplateEntity, List<WorkflowStepEntity>>)
             database.workflowDao().insertTemplateWithSteps(template, steps)
         }),
-        DownloadConfig(FirestoreConstants.WORKFLOW_STEPS, { it.toWorkflowStepEntity() as Any }, { database.workflowDao().insertSteps(listOf(it as WorkflowStepEntity)) },
+        DownloadConfig(FirestoreConstants.WORKFLOW_STEPS, { it.toWorkflowStepEntity() as Any }, { safeInsert.insertWorkflowStep(it as WorkflowStepEntity) },
             dependsOn = listOf(FirestoreConstants.WORKFLOW_TEMPLATES)),
-        DownloadConfig(FirestoreConstants.DUES, { it.toDueEntity() as Any }, { database.dueDao().insertDue(it as DueEntity) },
+        DownloadConfig(FirestoreConstants.DUES, { it.toDueEntity() as Any }, { safeInsert.insertDue(it as DueEntity) },
             dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
-        DownloadConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() as Any }, { entity ->
-            try { database.dueDao().insertDueItem(entity as DueItemEntity) } catch (_: Exception) {}
-        },
+        DownloadConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() as Any }, { safeInsert.insertDueItem(it as DueItemEntity) },
             dependsOn = listOf(FirestoreConstants.DUES)),
-        DownloadConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() as Any }, { entity ->
-            try { database.dueDao().insertDuePayment(entity as DuePaymentEntity) } catch (_: Exception) {}
-        },
+        DownloadConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() as Any }, { safeInsert.insertDuePayment(it as DuePaymentEntity) },
             dependsOn = listOf(FirestoreConstants.DUES, FirestoreConstants.WALLETS)),
         DownloadConfig(FirestoreConstants.GOALS, { it.toGoalEntity() as Any }, { database.goalDao().insertGoal(it as GoalEntity) }),
         DownloadConfig(FirestoreConstants.TIMELINE, { it.toTimelineEntity() as Any }, { database.timelineDao().insertTimelineEntry(it as TimelineEntity) }),
