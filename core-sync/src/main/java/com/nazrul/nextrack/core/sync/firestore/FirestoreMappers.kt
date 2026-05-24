@@ -36,7 +36,8 @@ fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
     "workerCost" to workerCost, "equipmentCost" to equipmentCost,
     "transportCost" to transportCost, "paidAmount" to paidAmount,
     "status" to status, "priority" to priority,
-    "progress" to progress, "notes" to notes, "updatedAt" to updatedAt
+    "progress" to progress, "notes" to notes, "updatedAt" to updatedAt,
+    "isDeleted" to isDeleted
 )
 
 fun WorkLogStepEntity.toMap(): Map<String, Any?> = mapOf(
@@ -157,7 +158,8 @@ fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
     priority = getString("priority") ?: "Medium",
     progress = getLong("progress")?.toInt() ?: 0,
     notes = getString("notes") ?: "",
-    updatedAt = getLong("updatedAt") ?: get("updatedAt")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L
+    updatedAt = getLong("updatedAt") ?: get("updatedAt")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
+    isDeleted = getBoolean("isDeleted") ?: false
 )
 
 fun DocumentSnapshot.toWorkLogStepEntity() = WorkLogStepEntity(

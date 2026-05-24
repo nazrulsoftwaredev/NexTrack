@@ -1,37 +1,57 @@
 package com.nazrul.nextrack.core.database.dao
 
 import androidx.paging.PagingSource
-import androidx.room.*
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
 import com.nazrul.nextrack.core.database.entity.WorkLogEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface WorkLogDao {
+abstract class WorkLogDao {
     @Query("SELECT * FROM work_logs WHERE isDeleted = 0 ORDER BY date DESC")
-    fun getAllWorkLogs(): Flow<List<WorkLogEntity>>
+    abstract fun getAllWorkLogs(): Flow<List<WorkLogEntity>>
 
-    @Query("SELECT * FROM work_logs WHERE id = :id")
-    suspend fun getWorkLogById(id: Long): WorkLogEntity?
+    @Query(
+        """
+    SELECT * FROM work_logs
+    WHERE id = :id
+    AND isDeleted = 0
+    LIMIT 1
+"""
+    )
+    abstract suspend fun getWorkLogById(id: Long): WorkLogEntity?
 
-    @Query("SELECT * FROM work_logs WHERE id = :id")
-    fun getWorkLogFlow(id: Long): Flow<WorkLogEntity?>
+    @Query(
+        """
+    SELECT * FROM work_logs
+    WHERE id = :id
+    AND isDeleted = 0
+"""
+    )
+    abstract fun getWorkLogFlow(id: Long): Flow<WorkLogEntity?>
 
     @Query("SELECT * FROM work_logs WHERE networkEntityId = :networkEntityId AND isDeleted = 0")
-    fun getWorkLogsByClient(networkEntityId: Long): Flow<List<WorkLogEntity>>
+    abstract fun getWorkLogsByClient(networkEntityId: Long): Flow<List<WorkLogEntity>>
 
     @Query("SELECT * FROM work_logs WHERE date BETWEEN :start AND :end AND isDeleted = 0 ORDER BY date DESC")
-    fun getWorkLogsByDateRange(start: Long, end: Long): Flow<List<WorkLogEntity>>
+    abstract fun getWorkLogsByDateRange(start: Long, end: Long): Flow<List<WorkLogEntity>>
 
     @Query("SELECT SUM(income) FROM work_logs WHERE date BETWEEN :start AND :end AND isDeleted = 0")
-    fun getTotalIncome(start: Long, end: Long): Flow<Long?>
+    abstract fun getTotalIncome(start: Long, end: Long): Flow<Long?>
 
     @Query("SELECT SUM(expense) FROM work_logs WHERE date BETWEEN :start AND :end AND isDeleted = 0")
-    fun getTotalExpense(start: Long, end: Long): Flow<Long?>
+    abstract fun getTotalExpense(start: Long, end: Long): Flow<Long?>
 
-    @Query("SELECT category, COUNT(*) as count, SUM(income) as total FROM work_logs WHERE date BETWEEN :start AND :end AND status = 'COMPLETED' AND isDeleted = 0 GROUP BY category ORDER BY total DESC")
-    fun getCategoryAnalytics(start: Long, end: Long): Flow<List<WorkLogCategoryResult>>
+    @Query("SELECT category, COUNT(*) as count, SUM(income) as total FROM work_logs WHERE date BETWEEN :start AND :end AND status = 'Completed' AND isDeleted = 0 GROUP BY category ORDER BY total DESC")
+    abstract fun getCategoryAnalytics(start: Long, end: Long): Flow<List<WorkLogCategoryResult>>
 
-    @Query("""
+    @Query(
+        """
         SELECT * FROM work_logs
         WHERE isDeleted = 0
         AND (:status IS NULL OR status = :status)
@@ -48,8 +68,9 @@ interface WorkLogDao {
             CASE WHEN :sortBy = 'INCOME_DESC' THEN income END DESC,
             CASE WHEN :sortBy = 'INCOME_ASC' THEN income END ASC,
             date DESC
-    """)
-    fun getWorkLogsFilteredPaged(
+    """
+    )
+    abstract fun getWorkLogsFilteredPaged(
         status: String? = null,
         category: String? = null,
         clientId: Long? = null,
@@ -61,45 +82,48 @@ interface WorkLogDao {
         sortBy: String = "DATE_DESC"
     ): PagingSource<Int, WorkLogEntity>
 
-    @Query("""
+    @Query(
+        """
         SELECT work_logs.* FROM work_logs
         JOIN work_logs_fts ON work_logs.rowid = work_logs_fts.rowid
         WHERE work_logs_fts MATCH :query AND work_logs.isDeleted = 0
         ORDER BY work_logs.date DESC
-    """)
-    fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLogEntity>
+    """
+    )
+    abstract fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLogEntity>
 
     @Query("SELECT status, COUNT(*) as count FROM work_logs WHERE isDeleted = 0 GROUP BY status")
-    fun getStatusCounts(): Flow<List<StatusCountResult>>
+    abstract fun getStatusCounts(): Flow<List<StatusCountResult>>
 
     @Query("SELECT SUM(income - expense - workerCost - equipmentCost - transportCost) FROM work_logs WHERE status = 'Completed' AND isDeleted = 0")
-    fun getTotalProfit(): Flow<Long?>
+    abstract fun getTotalProfit(): Flow<Long?>
 
     @Query("SELECT COUNT(*) FROM work_logs WHERE isDeleted = 0")
-    fun getTotalCount(): Flow<Int>
+    abstract fun getTotalCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM work_logs WHERE status NOT IN ('Completed','Cancelled') AND date < :today AND isDeleted = 0")
-    fun getOverdueCount(today: Long): Flow<Int>
+    abstract fun getOverdueCount(today: Long): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM work_logs WHERE date BETWEEN :todayStart AND :todayEnd AND status NOT IN ('Completed','Cancelled') AND isDeleted = 0")
-    fun getTodayCount(todayStart: Long, todayEnd: Long): Flow<Int>
+    abstract fun getTodayCount(todayStart: Long, todayEnd: Long): Flow<Int>
 
     @Query("SELECT SUM(income - paidAmount) FROM work_logs WHERE income > paidAmount AND status = 'Completed' AND isDeleted = 0")
-    fun getUnpaidTotal(): Flow<Long?>
+    abstract fun getUnpaidTotal(): Flow<Long?>
 
     @Query("SELECT COUNT(*) FROM work_logs WHERE priority = 'High' AND status NOT IN ('Completed','Cancelled') AND isDeleted = 0")
-    fun getEmergencyCount(): Flow<Int>
+    abstract fun getEmergencyCount(): Flow<Int>
 
     @Query("SELECT * FROM work_logs WHERE date >= :fromDate AND status NOT IN ('Completed','Cancelled') AND isDeleted = 0 ORDER BY date ASC LIMIT :limit")
-    fun getUpcomingWorkLogs(fromDate: Long, limit: Int = 20): Flow<List<WorkLogEntity>>
+    abstract fun getUpcomingWorkLogs(fromDate: Long, limit: Int = 20): Flow<List<WorkLogEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertWorkLog(workLog: WorkLogEntity): Long
+    abstract suspend fun insertWorkLog(workLog: WorkLogEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertWorkLogs(workLogs: List<WorkLogEntity>)
+    abstract suspend fun insertWorkLogs(workLogs: List<WorkLogEntity>)
 
-    @Query("""
+    @Query(
+        """
         SELECT w.networkEntityId, n.name as clientName, COUNT(*) as totalWorkCount, SUM(w.income) as totalIncome
         FROM work_logs w
         LEFT JOIN network_entities n ON w.networkEntityId = n.id
@@ -107,20 +131,24 @@ interface WorkLogDao {
         GROUP BY w.networkEntityId
         ORDER BY totalIncome DESC
         LIMIT :limit
-    """)
-    fun getTopClients(limit: Int = 10): Flow<List<TopClientResult>>
+    """
+    )
+    abstract fun getTopClients(limit: Int = 10): Flow<List<TopClientResult>>
 
     @Update
-    suspend fun updateWorkLog(workLog: WorkLogEntity)
+    abstract suspend fun updateWorkLog(workLog: WorkLogEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertWorkLogIgnore(workLog: WorkLogEntity): Long
+    abstract suspend fun insertWorkLogIgnore(workLog: WorkLogEntity): Long
 
     @Query("SELECT updatedAt FROM work_logs WHERE id = :id")
-    suspend fun getUpdatedAt(id: Long): Long?
+    abstract suspend fun getUpdatedAt(id: Long): Long?
+
+    @Query("SELECT isDeleted FROM work_logs WHERE id = :id")
+    abstract suspend fun getIsDeleted(id: Long): Boolean?
 
     @Transaction
-    suspend fun upsertWorkLog(workLog: WorkLogEntity) {
+    open suspend fun upsertWorkLog(workLog: WorkLogEntity) {
         val id = insertWorkLogIgnore(workLog)
         if (id == -1L) {
             updateWorkLog(workLog)
@@ -128,31 +156,48 @@ interface WorkLogDao {
     }
 
     @Transaction
-    suspend fun upsertIfNewer(workLog: WorkLogEntity) {
+    open suspend fun upsertIfNewer(workLog: WorkLogEntity) {
         val localUpdatedAt = getUpdatedAt(workLog.id)
         if (localUpdatedAt == null) {
             insertWorkLog(workLog)
         } else if (workLog.updatedAt >= localUpdatedAt) {
+            val localIsDeleted = getIsDeleted(workLog.id) ?: false
+            if (localIsDeleted && !workLog.isDeleted) return
             updateWorkLog(workLog)
         }
     }
 
     @Delete
-    suspend fun deleteWorkLog(workLog: WorkLogEntity)
+    abstract suspend fun deleteWorkLog(workLog: WorkLogEntity)
 
     @Query("UPDATE work_logs SET isDeleted = 1, updatedAt = :now WHERE id = :id")
-    suspend fun softDeleteById(id: Long, now: Long = System.currentTimeMillis())
+    abstract suspend fun softDeleteById(id: Long, now: Long): Int
+
+    @Transaction
+    open suspend fun cascadingSoftDelete(
+        id: Long,
+        now: Long,
+        stepDao: WorkLogStepDao,
+        dueDao: DueDao,
+        transactionDao: TransactionDao
+    ): Int {
+        val affected = softDeleteById(id, now)
+        if (affected > 0) {
+            stepDao.softDeleteByWorkLogId(id, now)
+            dueDao.softDeleteByWorkLogId(id, now)
+            transactionDao.softDeleteByWorkLogId(id, now)
+        }
+        return affected
+    }
 }
 
+
 data class StatusCountResult(
-    val status: String,
-    val count: Int
+    val status: String, val count: Int
 )
 
 data class WorkLogCategoryResult(
-    val category: String,
-    val count: Int,
-    val total: Long
+    val category: String, val count: Int, val total: Long
 )
 
 data class TopClientResult(
