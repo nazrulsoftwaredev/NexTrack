@@ -273,7 +273,7 @@ class TransactionRepositoryImpl @Inject constructor(
 
     private fun Transaction.toSyncMap(): Map<String, Any?> = mapOf(
         "id" to id, "walletId" to walletId, "networkEntityId" to networkEntityId,
-        "workLogId" to workLogId, "amount" to amount, "fee" to fee, "date" to date,
+        "workLogId" to workLogId, "amount" to Money.toCents(amount), "fee" to Money.toCents(fee), "date" to date,
         "category" to category, "note" to note, "type" to type, "transactionId" to transactionId
     )
 }

@@ -36,7 +36,7 @@ class AddTransactionUseCase @Inject constructor(
         }
 
         // Trigger automation (auto-goal contribution, low balance check)
-        automationService.get().onTransactionCreated(transaction.amount, transaction.type)
+        automationService.get().onTransactionCreated(transaction.amount, transaction.type, transaction.walletId)
         
         NexResult.Success(Unit)
     } catch (e: Exception) {

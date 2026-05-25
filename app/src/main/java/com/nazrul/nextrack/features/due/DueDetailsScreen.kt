@@ -190,7 +190,7 @@ fun DueDetailsScreen(
                                             ) {
                                                 Icon(Icons.Default.Add, null, tint = colors.primary, modifier = Modifier.size(spacing.md))
                                                 Text(preset.name, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-                                                Text("৳${preset.price.toInt()}", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                                Text(preset.price.formatToBDT(), style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                                             }
                                         }
                                     }

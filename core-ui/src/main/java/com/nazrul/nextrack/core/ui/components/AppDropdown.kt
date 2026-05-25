@@ -2,7 +2,6 @@ package com.nazrul.nextrack.core.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> AppDropdown(
     options: List<T>,
@@ -38,43 +38,47 @@ fun <T> AppDropdown(
             modifier = Modifier.padding(bottom = spacing.sm)
         )
         
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(spacing.inputHeight)
-                .clip(RoundedCornerShape(radius.md))
-                .background(colors.surface)
-                .border(
-                    width = 1.dp,
-                    color = if (expanded) colors.primary else colors.border.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(radius.md)
-                )
-                .clickable { expanded = !expanded }
-                .padding(horizontal = spacing.lg),
-            contentAlignment = Alignment.CenterStart
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it }
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(spacing.inputHeight)
+                    .clip(RoundedCornerShape(radius.md))
+                    .background(colors.surface)
+                    .border(
+                        width = 1.dp,
+                        color = if (expanded) colors.primary else colors.border.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(radius.md)
+                    )
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .padding(horizontal = spacing.lg),
+                contentAlignment = Alignment.CenterStart
             ) {
-                Text(
-                    text = selectedOption?.let { optionToString(it) } ?: placeholder,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (selectedOption != null) colors.textPrimary else colors.textMuted
-                )
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = null,
-                    tint = if (expanded) colors.primary else colors.textSecondary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = selectedOption?.let { optionToString(it) } ?: placeholder,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (selectedOption != null) colors.textPrimary else colors.textMuted
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        tint = if (expanded) colors.primary else colors.textSecondary
+                    )
+                }
             }
 
-            DropdownMenu(
+            ExposedDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
-                    .fillMaxWidth(0.9f)
                     .background(colors.surface)
                     .border(1.dp, colors.border.copy(alpha = 0.1f), RoundedCornerShape(radius.md))
             ) {

@@ -50,16 +50,16 @@ class AutomationManager @Inject constructor(
         notificationHelper.notifyWorkCompleted(workLog.title, hours)
     }
 
-    override suspend fun onTransactionCreated(amount: Double, category: String) {
-        _events.emit(AutomationEvent.TransactionDetected(amount, category))
+    override suspend fun onTransactionCreated(amount: Double, type: String, walletId: Long) {
+        _events.emit(AutomationEvent.TransactionDetected(amount, type))
 
         // Auto-contribute to active savings goals (10% of income)
-        if (category != "Expense") {
-            autoContributeToGoals(amount)
+        if (type == "Income") {
+            autoContributeToGoals(amount, walletId)
         }
 
         // Check wallet balance after expense
-        if (category == "Expense") {
+        if (type == "Expense") {
             checkLowBalance()
         }
     }
@@ -71,13 +71,13 @@ class AutomationManager @Inject constructor(
     /**
      * Auto-contribute 10% of income to the first active (incomplete) goal
      */
-    private suspend fun autoContributeToGoals(incomeAmount: Double) {
+    private suspend fun autoContributeToGoals(incomeAmount: Double, walletId: Long) {
         val goals = goalRepository.getAllGoals().first()
         val activeGoal = goals.firstOrNull { !it.isCompleted } ?: return
         val contribution = incomeAmount * 0.10 // 10% auto-save
         if (contribution < 1.0) return
 
-        goalRepository.addGoalContribution(activeGoal.id, contribution, 0L)
+        goalRepository.addGoalContribution(activeGoal.id, contribution, walletId)
         val newProgress = ((activeGoal.currentAmount + contribution) / activeGoal.targetAmount).toFloat()
         onGoalProgressUpdated(activeGoal.title, newProgress)
     }

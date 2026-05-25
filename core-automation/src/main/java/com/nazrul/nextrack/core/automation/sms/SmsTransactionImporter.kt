@@ -135,7 +135,12 @@ class SmsTransactionImporter @Inject constructor(
 
                 // Fix 8: Cap preview items to prevent OOM
                 if (allImported.size < 100) {
-                    allImported.add(ImportedTransaction(parsed.amount, parsed.typeString, wallets.find { it.id == walletId }?.name ?: "Unknown"))
+                    allImported.add(ImportedTransaction(
+                        amount = parsed.amount,
+                        type = parsed.typeString,
+                        walletName = wallets.find { it.id == walletId }?.name ?: "Unknown",
+                        walletId = walletId
+                    ))
                 }
             }
 
@@ -194,6 +199,7 @@ class SmsTransactionImporter @Inject constructor(
     data class ImportedTransaction(
         val amount: Double,
         val type: String,
-        val walletName: String
+        val walletName: String,
+        val walletId: Long
     )
 }

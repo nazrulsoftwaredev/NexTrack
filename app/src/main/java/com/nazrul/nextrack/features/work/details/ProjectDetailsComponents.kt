@@ -57,6 +57,7 @@ import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.WalletSmallCard
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import androidx.compose.ui.tooling.preview.Preview
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import java.text.SimpleDateFormat
@@ -215,7 +216,7 @@ fun RecordPaymentModal(
                     color = colors.warning.copy(alpha = 0.1f)
                 ) {
                     Text(
-                        text = "Remaining: ৳${remaining.toLong()}",
+                        text = "Remaining: ${remaining.formatToBDT()}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.warning,
                         fontWeight = FontWeight.Medium,

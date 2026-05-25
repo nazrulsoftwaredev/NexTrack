@@ -23,6 +23,7 @@ abstract class TransactionDao {
         AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
     """)
     abstract fun getTotalIncome(start: Long, end: Long): Flow<Long?>
 
@@ -33,6 +34,7 @@ abstract class TransactionDao {
         AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
     """)
     abstract fun getTotalExpense(start: Long, end: Long): Flow<Long?>
 
@@ -44,6 +46,7 @@ abstract class TransactionDao {
         AND t.date BETWEEN :start AND :end 
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
         GROUP BY t.category ORDER BY total DESC
     """)
     abstract fun getCategoryAnalytics(start: Long, end: Long): Flow<List<CategoryResult>>
@@ -160,6 +163,22 @@ abstract class TransactionDao {
     @Query("SELECT transactionId FROM transactions WHERE transactionId IS NOT NULL ORDER BY date DESC LIMIT :limit")
     abstract suspend fun getRecentTransactionIds(limit: Int): List<String>
 
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    abstract suspend fun getTransactionByIdRaw(id: Long): TransactionEntity?
+
+    @Transaction
+    open suspend fun upsertIfNewer(transaction: TransactionEntity) {
+        val localRecord = getTransactionByIdRaw(transaction.id)
+        if (localRecord == null) {
+            insertTransaction(transaction)
+        } else if (transaction.updatedAt >= localRecord.updatedAt) {
+            if (localRecord.isDeleted && !transaction.isDeleted && localRecord.updatedAt > transaction.updatedAt) {
+                return
+            }
+            updateTransaction(transaction)
+        }
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertTransaction(transaction: TransactionEntity): Long
 
@@ -193,7 +212,20 @@ abstract class TransactionDao {
 
     @Transaction
     open suspend fun insertTransactionWithBalanceUpdate(transaction: TransactionEntity): Long {
-        return insertTransaction(transaction)
+        val wallet = getWalletById(transaction.walletId) ?: return -1L
+        
+        val newBalance = if (transaction.type.equals("Income", ignoreCase = true)) {
+            wallet.balance + transaction.amount - transaction.fee
+        } else {
+            wallet.balance - transaction.amount - transaction.fee
+        }
+        
+        val updatedTransaction = transaction.copy(balanceAfter = newBalance)
+        val id = insertTransaction(updatedTransaction)
+        
+        updateWallet(wallet.copy(balance = newBalance, updatedAt = System.currentTimeMillis()))
+        
+        return id
     }
 
     @Transaction
@@ -208,8 +240,10 @@ abstract class TransactionDao {
         val fromWallet = getWalletById(fromWalletId) ?: throw Exception("Source wallet not found")
         val toWallet = getWalletById(toWalletId) ?: throw Exception("Destination wallet not found")
 
-        val computedFromBalance = getComputedBalance(fromWalletId)
-        if (computedFromBalance < (amount + fee)) {
+        val newFromBalance = fromWallet.balance - amount - fee
+        val newToBalance = toWallet.balance + amount
+
+        if (newFromBalance < 0) {
             throw Exception("Insufficient funds in source wallet")
         }
 
@@ -220,6 +254,7 @@ abstract class TransactionDao {
                 type = "Expense",
                 category = "Transfer Out",
                 fee = fee,
+                balanceAfter = newFromBalance,
                 note = "Transfer to ${toWallet.name}. $note",
                 date = date
             )
@@ -231,10 +266,14 @@ abstract class TransactionDao {
                 amount = amount,
                 type = "Income",
                 category = "Transfer In",
+                balanceAfter = newToBalance,
                 note = "Transfer from ${fromWallet.name}. $note",
                 date = date
             )
         )
+
+        updateWallet(fromWallet.copy(balance = newFromBalance, updatedAt = System.currentTimeMillis()))
+        updateWallet(toWallet.copy(balance = newToBalance, updatedAt = System.currentTimeMillis()))
     }
 
     @Query("""
@@ -245,6 +284,7 @@ abstract class TransactionDao {
         WHERE t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
     """)
     abstract fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummaryResult>
 
@@ -257,6 +297,7 @@ abstract class TransactionDao {
         WHERE t.type IN ('Income', 'income') AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
         GROUP BY strftime('%d/%m', t.date/1000, 'unixepoch')
         ORDER BY date ASC
     """)
@@ -273,6 +314,7 @@ abstract class TransactionDao {
         AND (:startDate IS NULL OR date >= :startDate)
         AND (:endDate IS NULL OR date <= :endDate)
         AND category NOT IN ('Transfer In', 'Transfer Out')
+        AND isDeleted = 0
     """)
     abstract fun getWalletAnalytics(walletId: Long, startDate: Long?, endDate: Long?): Flow<WalletAnalyticsResult>
 
@@ -282,6 +324,7 @@ abstract class TransactionDao {
                SUM(CASE WHEN type IN ('Income', 'income') THEN amount ELSE -amount END) as netAmount
         FROM transactions 
         WHERE walletId = :walletId
+        AND isDeleted = 0
         GROUP BY strftime('%m/%Y', date/1000, 'unixepoch')
         ORDER BY MIN(date) DESC
     """)
@@ -297,6 +340,7 @@ abstract class TransactionDao {
         WHERE t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
         GROUP BY strftime('%Y-%m-%d', t.date/1000, 'unixepoch')
         ORDER BY date ASC
     """)

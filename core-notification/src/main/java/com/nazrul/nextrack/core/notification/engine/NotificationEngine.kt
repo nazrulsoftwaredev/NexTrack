@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.notification.engine
 
+import com.nazrul.nextrack.core.domain.money.formatMoneyWithSymbol
 import com.nazrul.nextrack.core.notification.dispatcher.NotificationDispatcher
 import com.nazrul.nextrack.core.notification.model.NotificationType
 import com.nazrul.nextrack.core.notification.model.NotificationPriority
@@ -50,7 +51,7 @@ class NotificationEngine @Inject constructor(
             id = "txn_${System.currentTimeMillis()}",
             type = NotificationType.TRANSACTION,
             priority = if (amount >= 5000) NotificationPriority.HIGH else NotificationPriority.MEDIUM,
-            title = if (type == "Income") "Received ৳${"%,.0f".format(amount)}" else "Spent ৳${"%,.0f".format(amount)}",
+            title = if (type == "Income") "Received ${amount.formatMoneyWithSymbol()}" else "Spent ${amount.formatMoneyWithSymbol()}",
             body = "$walletName • Auto-detected",
             destination = "wallets",
             dedupeKey = "txn_${type}_${amount.toInt()}_${System.currentTimeMillis() / 10000}",
@@ -68,7 +69,7 @@ class NotificationEngine @Inject constructor(
             id = "batch_${System.currentTimeMillis()}",
             type = NotificationType.BATCH_IMPORT,
             priority = NotificationPriority.MEDIUM,
-            title = "$count new transactions • ৳${"%,.0f".format(totalAmount)}",
+            title = "$count new transactions • ${totalAmount.formatMoneyWithSymbol()}",
             body = summary,
             destination = "wallets",
             dedupeKey = "batch_${System.currentTimeMillis() / 60000}",

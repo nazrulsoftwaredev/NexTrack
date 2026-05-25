@@ -112,6 +112,8 @@ class WorkLogRepositoryImpl @Inject constructor(
         return dao.getUpcomingWorkLogs(fromDate, limit).map { list -> list.map { it.toModel() } }
     }
 
+    override fun getDistinctLocations(): Flow<List<String>> = dao.getDistinctLocations()
+
     override suspend fun insertWorkLog(workLog: WorkLog): Long {
         val now = System.currentTimeMillis()
         val entity = workLog.toEntity().copy(updatedAt = now)
@@ -147,9 +149,9 @@ class WorkLogRepositoryImpl @Inject constructor(
         "id" to id, "networkEntityId" to networkEntityId, "title" to title,
         "description" to description, "category" to category, "location" to location,
         "date" to date, "startTime" to startTime, "endTime" to endTime,
-        "income" to income, "advancePaid" to advancePaid, "expense" to expense,
-        "workerCost" to workerCost, "equipmentCost" to equipmentCost,
-        "transportCost" to transportCost, "paidAmount" to paidAmount,
+        "income" to Money.toCents(income), "advancePaid" to Money.toCents(advancePaid), "expense" to Money.toCents(expense),
+        "workerCost" to Money.toCents(workerCost), "equipmentCost" to Money.toCents(equipmentCost),
+        "transportCost" to Money.toCents(transportCost), "paidAmount" to Money.toCents(paidAmount),
         "status" to status, "priority" to priority,
         "progress" to progress, "notes" to notes, "updatedAt" to updatedAt,
         "isDeleted" to isDeleted

@@ -53,8 +53,8 @@ class WalletRepositoryImpl @Inject constructor(
 
     private fun Wallet.toSyncMap(): Map<String, Any?> = mapOf(
         "id" to id, "name" to name, "type" to type,
-        "accountNumber" to accountNumber, "balance" to balance,
-        "initialBalance" to initialBalance, "isDefault" to isDefault,
+        "accountNumber" to accountNumber, "balance" to Money.toCents(balance),
+        "initialBalance" to Money.toCents(initialBalance), "isDefault" to isDefault,
         "isRemovable" to isRemovable
     )
 }

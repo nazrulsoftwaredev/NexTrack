@@ -324,7 +324,7 @@ private fun EditDueModal(due: Due, onDismiss: () -> Unit, onSave: (Due) -> Unit)
                 label = "Notes", modifier = Modifier.fillMaxWidth()
             )
 
-            Text("Paid: ৳${due.paidAmount.toLong()} / ৳${due.totalAmount.toLong()}", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+            Text("Paid: ${due.paidAmount.formatToBDT()} / ${due.totalAmount.formatToBDT()}", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
 
             Spacer(Modifier.height(spacing.xs))
             AppButton(
@@ -363,7 +363,7 @@ fun DueHeroCard(netBalance: Double, receivableTotal: Double, payableTotal: Doubl
                         color = colors.textSecondary
                     )
                     Text(
-                        text = "৳%,.0f".format(netBalance.absoluteValue),
+                        text = netBalance.absoluteValue.formatToBDT(),
                         style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = (-0.5).sp),
                         color = if (netBalance >= 0) colors.success else colors.error,
                         fontWeight = FontWeight.Bold

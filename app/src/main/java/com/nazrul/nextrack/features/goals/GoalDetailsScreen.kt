@@ -206,7 +206,7 @@ private fun EditGoalModal(goal: Goal, onDismiss: () -> Unit, onSave: (Goal) -> U
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
 
-            Text("Current: ${goal.currentAmount.toLong()} / ${goal.targetAmount.toLong()}", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+            Text("Current: ${goal.currentAmount.formatToBDT()} / ${goal.targetAmount.formatToBDT()}", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
 
             Spacer(Modifier.height(spacing.xs))
             AppButton(

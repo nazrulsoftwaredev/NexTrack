@@ -40,7 +40,7 @@ class SmsImportWorker @AssistedInject constructor(
 
                     // Trigger automation (goal contributions, low balance)
                     for (txn in result.transactions) {
-                        automationManager.onTransactionCreated(txn.amount, txn.type)
+                        automationManager.onTransactionCreated(txn.amount, txn.type, txn.walletId)
                     }
                 }
             }

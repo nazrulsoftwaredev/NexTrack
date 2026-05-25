@@ -23,6 +23,7 @@ import com.nazrul.nextrack.core.ui.components.GoalItem as CoreGoalItem
 import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import com.nazrul.nextrack.features.dashboard.components.SectionHeader
 import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,16 +94,16 @@ fun GoalsScreen(
             } else {
                 items(goals, key = { it.id }) { goal ->
                     StaggeredEntrance(visible = showContent, index = 2) {
-                        GoalItem(
-                            goal = goal,
-                            onContribute = { amount, walletId ->
-                                viewModel.contributeToGoal(goal.id, amount, walletId)
-                            },
-                            wallets = wallets
-                        )
-                    }
-                    Spacer(Modifier.height(spacing.md))
-                }
+        GoalItem(
+            goal = goal,
+            onContribute = { amount, walletId ->
+                viewModel.contributeToGoal(goal.id, amount, walletId)
+            },
+            wallets = wallets
+        )
+    }
+    Spacer(Modifier.height(spacing.md))
+}
             }
         }
 
@@ -152,7 +153,7 @@ fun GoalsOverviewRow(goals: List<Goal>) {
         )
         AppStatCard(
             label = "Saved",
-            value = "৳${totalSaved.toInt()}",
+            value = totalSaved.formatToBDT(),
             icon = Icons.Default.Savings,
             valueColor = colors.success,
             modifier = Modifier.weight(1f)
@@ -179,9 +180,9 @@ fun GoalItem(
 
     CoreGoalItem(
         title = goal.title,
-        targetAmount = "৳${goal.targetAmount.toInt()}",
-        currentAmount = "৳${goal.currentAmount.toInt()}",
-        remainingAmount = "৳${goal.remainingAmount.toInt()}",
+        targetAmount = goal.targetAmount.formatToBDT(),
+        currentAmount = goal.currentAmount.formatToBDT(),
+        remainingAmount = goal.remainingAmount.formatToBDT(),
         progress = goal.progress,
         isCompleted = goal.isCompleted,
         modifier = Modifier
@@ -204,7 +205,7 @@ fun GoalItem(
                                             onContribute(amount.toDouble(), walletId)
                                         }
                                     },
-                                    label = { Text("৳$amount", style = MaterialTheme.typography.labelSmall) },
+                                    label = { Text(amount.toDouble().formatToBDT(), style = MaterialTheme.typography.labelSmall) },
                                     colors = SuggestionChipDefaults.suggestionChipColors(
                                         containerColor = colors.surfaceVariant.copy(alpha = 0.4f),
                                         labelColor = colors.primary

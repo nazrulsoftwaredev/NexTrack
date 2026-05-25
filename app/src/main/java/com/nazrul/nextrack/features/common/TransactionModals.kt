@@ -68,7 +68,7 @@ fun TransactionDetailModal(
                     )
                 }
                 Text(
-                    text = "${if (transaction.type == "Income") "+" else "-"} ${transaction.amount.formatToBDT()}",
+                    text = "${if (transaction.type == "Income") "+" else "-"}${transaction.amount.formatToBDT()}",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Black,
                     color = if (transaction.type == "Income") colors.success else colors.error

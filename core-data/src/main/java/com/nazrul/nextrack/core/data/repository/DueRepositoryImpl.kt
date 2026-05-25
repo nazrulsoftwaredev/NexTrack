@@ -77,7 +77,7 @@ class DueRepositoryImpl @Inject constructor(
         val id = dao.insertDuePayment(payment.toEntity())
         syncTrigger.onDataChanged("due_payments", id.toString(), mapOf(
             "id" to id, "dueId" to payment.dueId, "walletId" to payment.walletId,
-            "amount" to payment.amount, "paidAt" to payment.paidAt, "note" to payment.note
+            "amount" to Money.toCents(payment.amount), "paidAt" to payment.paidAt, "note" to payment.note
         ))
     }
 

@@ -116,6 +116,9 @@ abstract class WorkLogDao {
     @Query("SELECT * FROM work_logs WHERE date >= :fromDate AND status NOT IN ('Completed','Cancelled') AND isDeleted = 0 ORDER BY date ASC LIMIT :limit")
     abstract fun getUpcomingWorkLogs(fromDate: Long, limit: Int = 20): Flow<List<WorkLogEntity>>
 
+    @Query("SELECT DISTINCT location FROM work_logs WHERE isDeleted = 0 AND location != '' ORDER BY location ASC")
+    abstract fun getDistinctLocations(): Flow<List<String>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertWorkLog(workLog: WorkLogEntity): Long
 
@@ -155,14 +158,21 @@ abstract class WorkLogDao {
         }
     }
 
+    @Query("SELECT * FROM work_logs WHERE id = :id LIMIT 1")
+    abstract suspend fun getWorkLogByIdRaw(id: Long): WorkLogEntity?
+
     @Transaction
     open suspend fun upsertIfNewer(workLog: WorkLogEntity) {
-        val localUpdatedAt = getUpdatedAt(workLog.id)
-        if (localUpdatedAt == null) {
+        val localRecord = getWorkLogByIdRaw(workLog.id)
+        if (localRecord == null) {
             insertWorkLog(workLog)
-        } else if (workLog.updatedAt >= localUpdatedAt) {
-            val localIsDeleted = getIsDeleted(workLog.id) ?: false
-            if (localIsDeleted && !workLog.isDeleted) return
+        } else if (workLog.updatedAt >= localRecord.updatedAt) {
+            // Special case: if local is deleted but incoming is not, 
+            // only skip if local was deleted more recently than incoming's last update.
+            // This prevents placeholders (with old updatedAt) from blocking real data.
+            if (localRecord.isDeleted && !workLog.isDeleted && localRecord.updatedAt > workLog.updatedAt) {
+                return
+            }
             updateWorkLog(workLog)
         }
     }

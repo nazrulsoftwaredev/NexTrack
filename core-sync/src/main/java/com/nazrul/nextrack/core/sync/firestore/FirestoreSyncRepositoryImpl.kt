@@ -215,8 +215,8 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     )
 
     private fun buildDownloadConfigs(): List<DownloadConfig<Any>> = listOf(
-        downloadConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() }, { database.walletDao().insertWallet(it as WalletEntity) }),
-        downloadConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() }, { database.networkDao().insertEntity(it as NetworkEntity) }),
+        downloadConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() }, { database.walletDao().upsertIfNewer(it as WalletEntity) }),
+        downloadConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() }, { database.networkDao().upsertIfNewer(it as NetworkEntity) }),
         downloadConfig(FirestoreConstants.WORKFLOW_TEMPLATES, { it.toWorkflowTemplateEntity() }, { database.workflowDao().insertTemplate(it as WorkflowTemplateEntity) }),
         downloadConfig(FirestoreConstants.WORK_LOGS, { it.toWorkLogEntity() }, { safeInsert.insertWorkLog(it as WorkLogEntity) }, dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
         downloadConfig(FirestoreConstants.TRANSACTIONS, { it.toTransactionEntity() }, { safeInsert.insertTransaction(it as TransactionEntity) }, dependsOn = listOf(FirestoreConstants.WALLETS, FirestoreConstants.NETWORK_ENTITIES)),
@@ -226,7 +226,7 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         downloadConfig(FirestoreConstants.WORKFLOW_STEPS, { it.toWorkflowStepEntity() }, { safeInsert.insertWorkflowStep(it as WorkflowStepEntity) }, dependsOn = listOf(FirestoreConstants.WORKFLOW_TEMPLATES)),
         downloadConfig(FirestoreConstants.WORK_LOG_STEPS, { it.toWorkLogStepEntity() }, { safeInsert.insertWorkLogStep(it as WorkLogStepEntity) }, dependsOn = listOf(FirestoreConstants.WORK_LOGS)),
         downloadConfig(FirestoreConstants.TIMELINE, { it.toTimelineEntity() }, { database.timelineDao().insertTimelineEntry(it as TimelineEntity) }),
-        downloadConfig(FirestoreConstants.GOALS, { it.toGoalEntity() }, { database.goalDao().insertGoal(it as GoalEntity) }),
+        downloadConfig(FirestoreConstants.GOALS, { it.toGoalEntity() }, { database.goalDao().upsertIfNewer(it as GoalEntity) }),
         downloadConfig(FirestoreConstants.ITEMS, { it.toItemEntity() }, { database.itemDao().insertItem(it as ItemEntity) }),
         downloadConfig(FirestoreConstants.NOTIFICATIONS, { it.toNotificationEntity() }, { database.notificationDao().insertNotification(it as NotificationEntity) }),
         downloadConfig(FirestoreConstants.ANALYTICS, { it.toAnalyticsEntity() }, { database.analyticsDao().insertAnalytics(it as AnalyticsEntity) })
@@ -248,15 +248,15 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     )
 
     private fun buildListenerConfigs(): List<CollectionListener<Any>> = listOf(
-        listenerConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() }, { database.walletDao().insertWallet(it as WalletEntity) }),
-        listenerConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() }, { database.networkDao().insertEntity(it as NetworkEntity) }),
+        listenerConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() }, { database.walletDao().upsertIfNewer(it as WalletEntity) }),
+        listenerConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() }, { database.networkDao().upsertIfNewer(it as NetworkEntity) }),
         listenerConfig(FirestoreConstants.TRANSACTIONS, { it.toTransactionEntity() }, { safeInsert.insertTransaction(it as TransactionEntity) }),
         listenerConfig(FirestoreConstants.WORK_LOGS, { it.toWorkLogEntity() }, { safeInsert.insertWorkLog(it as WorkLogEntity) }),
         listenerConfig(FirestoreConstants.DUES, { it.toDueEntity() }, { safeInsert.insertDue(it as DueEntity) }),
         listenerConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() }, { safeInsert.insertDueItem(it as DueItemEntity) }),
         listenerConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() }, { safeInsert.insertDuePayment(it as DuePaymentEntity) }),
         listenerConfig(FirestoreConstants.TIMELINE, { it.toTimelineEntity() }, { database.timelineDao().insertTimelineEntry(it as TimelineEntity) }),
-        listenerConfig(FirestoreConstants.GOALS, { it.toGoalEntity() }, { database.goalDao().insertGoal(it as GoalEntity) }),
+        listenerConfig(FirestoreConstants.GOALS, { it.toGoalEntity() }, { database.goalDao().upsertIfNewer(it as GoalEntity) }),
         listenerConfig(FirestoreConstants.ITEMS, { it.toItemEntity() }, { database.itemDao().insertItem(it as ItemEntity) }),
         listenerConfig(FirestoreConstants.NOTIFICATIONS, { it.toNotificationEntity() }, { database.notificationDao().insertNotification(it as NotificationEntity) }),
         listenerConfig(FirestoreConstants.ANALYTICS, { it.toAnalyticsEntity() }, { database.analyticsDao().insertAnalytics(it as AnalyticsEntity) })

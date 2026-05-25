@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.detectWalletBrand
 import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.util.Locale
 
 @Composable
@@ -93,7 +94,7 @@ fun WalletCard(
                 }
                 Spacer(modifier = Modifier.height(spacing.xs))
                 Text(
-                    text = "৳${String.format(Locale.getDefault(), "%,.2f", wallet.balance)}",
+                    text = wallet.balance.formatToBDT(),
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold

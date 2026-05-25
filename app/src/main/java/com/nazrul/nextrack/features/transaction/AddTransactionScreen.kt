@@ -33,6 +33,7 @@ import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.components.textField.InputSearchTextField
+import com.nazrul.nextrack.core.ui.components.textField.SearchSuggestionTextField
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -118,76 +119,70 @@ fun AddTransactionScreen(
             )
 
             // Category Search Input
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Text(
-                    text = if (type == "Income") "Source" else "Category & Items",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(start = spacing.xs)
-                )
-
-                InputSearchTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    placeholder = if (type == "Income") "e.g. Salary, Side project" else "Search items or category...",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { isCategoryFocused = it.isFocused }
-                )
-
-                AnimatedVisibility(
-                    visible = isCategoryFocused && filteredItems.isNotEmpty() && type != "Income",
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 240.dp),
-                        shape = RoundedCornerShape(radius.xl),
-                        color = colors.card,
-                        tonalElevation = spacing.sm
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(vertical = spacing.sm)
+            SearchSuggestionTextField(
+                value = category,
+                onValueChange = { category = it },
+                label = if (type == "Income") "Source" else "Category & Items",
+                placeholder = if (type == "Income") "e.g. Salary, Side project" else "Search items or category...",
+                showSuggestions = isCategoryFocused && filteredItems.isNotEmpty() && type != "Income",
+                onSuggestionsDismiss = { isCategoryFocused = false },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { isCategoryFocused = it.isFocused },
+                suggestions = {
+                    filteredItems.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    category = item.name
+                                    if (amount.isBlank() || amount == "0") {
+                                        amount = item.price.toString()
+                                    }
+                                    focusManager.clearFocus()
+                                }
+                                .padding(horizontal = spacing.lg, vertical = spacing.md),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            items(filteredItems, key = { it.id }) { item ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            category = item.name
-                                            if (amount.isBlank() || amount == "0") {
-                                                amount = item.price.toString()
-                                            }
-                                            focusManager.clearFocus()
-                                        }
-                                        .padding(horizontal = spacing.lg, vertical = spacing.md),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .background(colors.primary.copy(alpha = 0.1f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Rounded.Category, null, tint = colors.primary, modifier = Modifier.size(spacing.lg))
-                                    }
-                                    Spacer(Modifier.width(spacing.md))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(item.name, color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        if (item.category.isNotBlank()) {
-                                            Text(item.category, color = colors.textSecondary, fontSize = 11.sp)
-                                        }
-                                    }
-                                    Text("৳${item.price}", color = colors.success, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(colors.primary.copy(alpha = 0.1f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Category,
+                                    null,
+                                    tint = colors.primary,
+                                    modifier = Modifier.size(spacing.lg)
+                                )
+                            }
+                            Spacer(Modifier.width(spacing.md))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    item.name,
+                                    color = colors.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                                if (item.category.isNotBlank()) {
+                                    Text(
+                                        item.category,
+                                        color = colors.textSecondary,
+                                        fontSize = 11.sp
+                                    )
                                 }
                             }
+                            Text(
+                                item.price.formatToBDT(),
+                                color = colors.success,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 14.sp
+                            )
                         }
                     }
                 }
-            }
+            )
 
             AppTextField(
                 value = note,
@@ -210,7 +205,7 @@ fun AddTransactionScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null && category.isNotEmpty(),
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null && (type == "Income" || category.isNotEmpty()),
                 containerColor = if (type == "Income") colors.success else colors.primary,
                 contentColor = Color.White
             )

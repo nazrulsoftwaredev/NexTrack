@@ -1,33 +1,73 @@
 package com.nazrul.nextrack.features.work
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
-import com.nazrul.nextrack.core.ui.components.*
+import com.nazrul.nextrack.core.ui.components.AppButton
+import com.nazrul.nextrack.core.ui.components.AppCard
+import com.nazrul.nextrack.core.ui.components.AppChip
+import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
+import com.nazrul.nextrack.core.ui.components.SuggestionItem
+import com.nazrul.nextrack.core.ui.components.SuggestionItemData
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
-import com.nazrul.nextrack.core.ui.components.textField.InputSearchTextField
-import androidx.compose.ui.tooling.preview.Preview
+import com.nazrul.nextrack.core.ui.components.textField.SearchSuggestionTextField
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.ui.shell.AppShellState
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
 
 private val WORK_CATEGORIES = listOf(
     "Event", "CCTV", "Repair", "Lighting", "Installation", "Other"
@@ -66,147 +106,177 @@ private fun AddWorkScreenContent(
     onBack: () -> Unit,
     onSetDate: (Long) -> Unit,
     onSaveWork: (
-        networkEntityId: Long,
-        title: String,
-        category: String,
-        description: String,
-        status: String,
-        location: String,
-        priority: String,
-        income: Double,
-        advancePaid: Double,
-        workerCost: Double,
-        equipmentCost: Double,
-        transportCost: Double,
-        progress: Int,
-        notes: String
+        networkEntityId: Long, title: String, category: String, description: String, status: String, location: String, priority: String, income: Double, advancePaid: Double, workerCost: Double, equipmentCost: Double, transportCost: Double, progress: Int, notes: String
     ) -> Unit,
     shellState: AppShellState? = null
 ) {
+
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
 
-    val currentOnBack by rememberUpdatedState(onBack)
-
-    // ───────────────── FORM STATE ─────────────────
     var title by rememberSaveable { mutableStateOf("") }
     var location by rememberSaveable { mutableStateOf("") }
+    var advancePaid by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf("") }
 
     var selectedClient by remember { mutableStateOf<NetworkEntity?>(null) }
+
     var selectedCategory by rememberSaveable { mutableStateOf("") }
     var categoryQuery by rememberSaveable { mutableStateOf("") }
+
     var clientQuery by rememberSaveable { mutableStateOf("") }
 
     var priority by rememberSaveable { mutableStateOf("Medium") }
-    var selectedDate by rememberSaveable { mutableLongStateOf(date) }
+
+    var selectedDate by rememberSaveable {
+        mutableLongStateOf(date)
+    }
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showClientSuggestions by remember { mutableStateOf(false) }
     var showCategorySuggestions by remember { mutableStateOf(false) }
+    var showLocationSuggestions by remember { mutableStateOf(false) }
 
     val dateFormat = remember {
         SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault())
     }
 
-    // ───────────────── FILTERS ─────────────────
-    val filteredClients by remember(clientQuery, uiState.networkEntities) {
-        derivedStateOf {
-            if (clientQuery.isBlank()) uiState.networkEntities.take(6)
-            else uiState.networkEntities.filter {
-                it.name.contains(clientQuery, true)
-            }.take(8)
-        }
+    val categories = uiState.workflowCategories.ifEmpty {
+        WORK_CATEGORIES
     }
 
-    val categories = uiState.workflowCategories.ifEmpty { WORK_CATEGORIES }
-
-    val filteredCategories by remember(categoryQuery) {
+    val filteredClients by remember(
+        clientQuery, uiState.networkEntities
+    ) {
         derivedStateOf {
-            if (categoryQuery.isBlank()) categories.take(6)
-            else categories.filter {
-                it.contains(categoryQuery, true)
+            if (clientQuery.isBlank()) {
+                uiState.networkEntities.take(6)
+            } else {
+                uiState.networkEntities.filter {
+                    it.name.contains(clientQuery, true)
+                }.take(8)
             }
         }
     }
 
-    // ───────────────── DATE PICKER ─────────────────
-    if (showDatePicker) {
-        val state = rememberDatePickerState(selectedDate)
+    val filteredCategories by remember(categoryQuery) {
+        derivedStateOf {
+            if (categoryQuery.isBlank()) {
+                categories.take(6)
+            } else {
+                categories.filter {
+                    it.contains(categoryQuery, true)
+                }
+            }
+        }
+    }
 
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
+    val filteredLocations by remember(location, uiState.pastLocations) {
+        derivedStateOf {
+            if (location.isBlank()) uiState.pastLocations.take(6)
+            else uiState.pastLocations.filter { it.contains(location, true) }.take(8)
+        }
+    }
+
+    if (showDatePicker) {
+
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate
+        )
+
+        DatePickerDialog(onDismissRequest = {
+            showDatePicker = false
+        }, confirmButton = {
+            TextButton(
+                onClick = {
                     state.selectedDateMillis?.let {
                         selectedDate = it
                         onSetDate(it)
                     }
                     showDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
-                }
+                }) {
+                Text("Save")
             }
-        ) {
+        }, dismissButton = {
+            TextButton(
+                onClick = {
+                    showDatePicker = false
+                }) {
+                Text("Cancel")
+            }
+        }) {
             DatePicker(state = state)
         }
     }
 
-    // ───────────────── SCAFFOLD ─────────────────
     NexTrackScaffold(
+
         topBar = {
+
             AppTopBar(
                 title = "Create Project",
-                subtitle = "Minimal workflow",
-            )
+                subtitle = "Professional workflow tracking",
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            tint = colors.textPrimary
+                        )
+                    }
+                },
+                forceShowProfile = false,
+                userInitials = shellState?.userInitials ?: "U",
+                userPhotoUrl = shellState?.userPhotoUrl,
+                onProfileClick = shellState?.onProfileClick ?: {})
         },
 
         bottomBar = {
-            Surface(color = colors.background.copy(alpha = 0.98f)) {
+
+            Surface(
+                color = colors.surface, tonalElevation = 10.dp, shadowElevation = 12.dp
+            ) {
+
                 AppButton(
+                    text = if (uiState.isSaving) "Creating..."
+                    else "Create Project",
                     onClick = {
+
                         selectedClient?.let { client ->
-                            val finalCategory =
-                                selectedCategory.ifBlank { categoryQuery.ifBlank { "Other" } }
 
                             onSaveWork(
                                 client.id,
                                 title,
-                                finalCategory,
+                                selectedCategory.ifBlank {
+                                    categoryQuery.ifBlank { "Other" }
+                                },
                                 "",
                                 "Pending",
                                 location,
                                 priority,
                                 0.0,
-                                0.0,
+                                advancePaid.toDoubleOrNull() ?: 0.0,
                                 0.0,
                                 0.0,
                                 0.0,
                                 0,
-                                ""
+                                notes
                             )
                         }
                     },
+                    enabled = title.isNotBlank() && selectedClient != null && !uiState.isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(spacing.screenPadding)
-                        .navigationBarsPadding()
-                        .height(52.dp),
-                    enabled = selectedClient != null && title.isNotBlank() && !uiState.isSaving
-                ) {
-                    if (uiState.isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = Color.White
+                        .padding(
+                            horizontal = spacing.lg, vertical = spacing.md
                         )
-                    } else {
-                        Text("Create Project", fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                        .navigationBarsPadding()
+                        .height(56.dp)
+                )
             }
         }
+
     ) { padding ->
 
         Column(
@@ -214,187 +284,276 @@ private fun AddWorkScreenContent(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.screenPadding)
-                .padding(top = spacing.md),
-            verticalArrangement = Arrangement.spacedBy(spacing.lg)
+                .padding(bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(
+                spacing.lg
+            )
         ) {
 
-            // ───────────── PROJECT SETUP ─────────────
-            Section("Project Setup") {
+            Spacer(Modifier.height(spacing.sm))
 
-                InputSearchTextField(
+            /**
+             * HERO CARD
+             */
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.screenPadding),
+                shape = RoundedCornerShape(radius.xl),
+                color = colors.primary.copy(alpha = 0.08f)
+            ) {
+
+                Column(
+                    modifier = Modifier.padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md)
+                ) {
+
+                    Text(
+                        text = "New Workflow Project",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+
+                    Text(
+                        text = "Organize work, track payments and manage milestones professionally.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(
+                            spacing.sm
+                        )
+                    ) {
+
+                        AppChip(
+                            label = priority, selected = true, onClick = {})
+
+                        AppChip(
+                            label = dateFormat.format(
+                                Date(selectedDate)
+                            ), selected = false, onClick = {
+                                showDatePicker = true
+                            })
+                    }
+                }
+            }
+
+            /**
+             * PROJECT INFO
+             */
+            ModernSection(
+                title = "PROJECT INFORMATION"
+            ) {
+
+                AppTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = "Project Title",
+                    placeholder = "Enter project title",
+                )
+
+                SearchSuggestionTextField(
                     value = selectedClient?.name ?: clientQuery,
                     onValueChange = {
                         clientQuery = it
                         selectedClient = null
                         showClientSuggestions = true
                     },
-                    placeholder = "Select client",
-                    onClear = {
-                        clientQuery = ""
-                        selectedClient = null
-                        showClientSuggestions = false
-                    }
-                )
-
-                if (showClientSuggestions && selectedClient == null) {
-                    SuggestionContainer {
-                        Column {
-                            filteredClients.forEach { client ->
-                                SuggestionItem(
-                                    suggestion = SuggestionItemData(
-                                        id = client.id.toString(),
-                                        title = client.name,
-                                        subtitle = "Client",
-                                        color = colors.primary
-                                    ),
-                                    onClick = {
-                                        selectedClient = client
-                                        clientQuery = client.name
-                                        showClientSuggestions = false
-                                    }
-                                )
-                            }
+                    label = "Client Name",
+                    placeholder = "Enter client name",
+                    showSuggestions = showClientSuggestions && selectedClient == null,
+                    onSuggestionsDismiss = { showClientSuggestions = false },
+                    suggestions = {
+                        filteredClients.forEach { client ->
+                            SuggestionItem(
+                                suggestion = SuggestionItemData(
+                                    id = client.id.toString(),
+                                    title = client.name,
+                                    subtitle = "Client",
+                                    color = colors.primary
+                                ), onClick = {
+                                    selectedClient = client
+                                    clientQuery = client.name
+                                    showClientSuggestions = false
+                                })
                         }
-                    }
-                }
+                    })
 
-                InputSearchTextField(
+                SearchSuggestionTextField(
                     value = selectedCategory.ifBlank { categoryQuery },
                     onValueChange = {
                         categoryQuery = it
                         selectedCategory = ""
                         showCategorySuggestions = true
                     },
-                    placeholder = "Category",
-                    onClear = {
-                        categoryQuery = ""
-                        selectedCategory = ""
-                        showCategorySuggestions = false
-                    }
-                )
-
-                if (showCategorySuggestions && selectedCategory.isBlank()) {
-                    SuggestionContainer {
-                        Column {
-                            filteredCategories.forEach { cat ->
-                                SuggestionItem(
-                                    suggestion = SuggestionItemData(
-                                        id = cat,
-                                        title = cat,
-                                        subtitle = "Category",
-                                        color = colors.primary
-                                    ),
-                                    onClick = {
-                                        selectedCategory = cat
-                                        categoryQuery = cat
-                                        showCategorySuggestions = false
-                                    }
-                                )
-                            }
+                    label = "Work Category",
+                    placeholder = "Select Work Category",
+                    showSuggestions = showCategorySuggestions && selectedCategory.isBlank(),
+                    onSuggestionsDismiss = { showCategorySuggestions = false },
+                    suggestions = {
+                        filteredCategories.forEach { category ->
+                            SuggestionItem(
+                                suggestion = SuggestionItemData(
+                                    id = category,
+                                    title = category,
+                                    subtitle = "Category",
+                                    color = colors.primary
+                                ), onClick = {
+                                    selectedCategory = category
+                                    categoryQuery = category
+                                    showCategorySuggestions = false
+                                })
                         }
-                    }
-                }
-            }
+                    })
 
-            // ───────────── DETAILS ─────────────
-            Section("Details") {
-
-                AppTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = "Title",
-                    placeholder = "Project title"
-                )
-
-                AppTextField(
+                SearchSuggestionTextField(
                     value = location,
-                    onValueChange = { location = it },
+                    onValueChange = {
+                        location = it
+                        showLocationSuggestions = true
+                    },
                     label = "Location",
-                    placeholder = "Work location"
-                )
+                    placeholder = "Project location",
+                    showSuggestions = showLocationSuggestions && filteredLocations.isNotEmpty(),
+                    onSuggestionsDismiss = { showLocationSuggestions = false },
+                    suggestions = {
+                        filteredLocations.forEach { loc ->
+                            SuggestionItem(
+                                suggestion = SuggestionItemData(
+                                    id = loc,
+                                    title = loc,
+                                    subtitle = "Past location",
+                                    color = colors.primary
+                                ), onClick = {
+                                    location = loc
+                                    showLocationSuggestions = false
+                                })
+                        }
+                    })
+            }
 
-                AppCard(
-                    modifier = Modifier.clickable { showDatePicker = true }
-                ) {
-                    Row(
-                        Modifier.padding(spacing.md),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+            /**
+             * FINANCIALS
+             */
+            ModernSection(
+                title = "FINANCIALS"
+            ) {
+
+                AppTextField(
+                    value = advancePaid,
+                    onValueChange = {
+                        if (it.all { char ->
+                                char.isDigit() || char == '.'
+                            }) {
+                            advancePaid = it
+                        }
+                    },
+                    label = "Advance Payment",
+                    placeholder = "0.00",
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    ),
+                    leadingIcon = {
                         Icon(
-                            Icons.Default.CalendarToday,
-                            null,
-                            tint = colors.primary
+                            Icons.Default.Payments, null, tint = colors.success
                         )
-                        Spacer(Modifier.width(spacing.sm))
-                        Text(dateFormat.format(Date(selectedDate)))
+                    })
+            }
+
+            /**
+             * PRIORITY
+             */
+            ModernSection(
+                title = "PRIORITY"
+            ) {
+
+                @OptIn(ExperimentalLayoutApi::class) FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    maxItemsInEachRow = 3
+                ) {
+
+                    listOf(
+                        "Low", "Medium", "High", "Emergency"
+                    ).forEach { item ->
+
+                        FilterChip(
+                            selected = priority == item, onClick = {
+                            priority = item
+                        }, label = {
+                            Text(item)
+                        }, modifier = Modifier.padding(bottom = spacing.xs)
+                        )
                     }
                 }
             }
 
-            // ───────────── PRIORITY ─────────────
-            Section("Priority") {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    listOf("Low", "Medium", "High", "Emergency").forEach { item ->
-                        AppChip(
-                            label = item,
-                            selected = priority == item,
-                            onClick = { priority = item }
-                        )
-                    }
-                }
-            }
+            /**
+             * NOTES
+             */
+            ModernSection(
+                title = "ADDITIONAL NOTES"
+            ) {
 
-            Spacer(Modifier.height(80.dp))
+                AppTextField(
+                    value = notes,
+                    onValueChange = {
+                        notes = it
+                    },
+                    label = "Notes",
+                    placeholder = "Write additional instructions...",
+                    singleLine = false,
+                    modifier = Modifier.heightIn(min = 120.dp),
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Description, null, tint = colors.primary
+                        )
+                    })
+            }
         }
     }
 }
 
-/* ───────────────── SECTION WRAPPER ───────────────── */
-
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    val spacing = NexTheme.spacing
+private fun ModernSection(
+    title: String, content: @Composable ColumnScope.() -> Unit
+) {
 
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    val radius = NexTheme.radius
+
+    Column(
+        modifier = Modifier.padding(
+            horizontal = spacing.screenPadding
+        ), verticalArrangement = Arrangement.spacedBy(
+            spacing.md
+        )
+    ) {
+
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = NexTheme.colors.textSecondary
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.textMuted
         )
 
-        AppCard {
-            Column(
-                modifier = Modifier.padding(spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.md)
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-/* ───────────────── SUGGESTION CONTAINER ───────────────── */
-
-@Composable
-private fun SuggestionContainer(content: @Composable () -> Unit) {
-    val spacing = NexTheme.spacing
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = spacing.sm),
-        shape = RoundedCornerShape(NexTheme.radius.lg),
-        color = NexTheme.colors.surface.copy(alpha = 0.95f),
-        tonalElevation = 6.dp
-    ) {
-        Box(
-            modifier = Modifier.heightIn(max = 240.dp)
+        Surface(
+            shape = RoundedCornerShape(radius.xl),
+            color = colors.surface,
         ) {
-            content()
+
+            Column(
+                modifier = Modifier.padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(
+                    spacing.md
+                ), content = content
+            )
         }
     }
 }
+
+
 /* ───────────────── PREVIEW ───────────────── */
 
 @Preview(showBackground = true)
@@ -403,25 +562,19 @@ private fun AddWorkScreenPreview() {
     NexTrackTheme {
         AddWorkScreenContent(
             uiState = AddWorkUiState(
-                networkEntities = listOf(
-                    NetworkEntity(
-                        id = 1,
-                        name = "John Doe",
-                        phone = "123456789",
-                        relationshipType = "Client"
-                    ),
-                    NetworkEntity(
-                        id = 2,
-                        name = "Jane Smith",
-                        phone = "987654321",
-                        relationshipType = "Client"
-                    )
-                ),
-                workflowCategories = listOf("Event", "CCTV", "Repair")
-            ),
+            networkEntities = listOf(
+                NetworkEntity(
+                    id = 1, name = "John Doe", phone = "123456789", relationshipType = "Client"
+                ), NetworkEntity(
+                    id = 2,
+                    name = "Jane Smith",
+                    phone = "987654321",
+                    relationshipType = "Client"
+                )
+            ), workflowCategories = listOf("Event", "CCTV", "Repair")
+        ),
             onBack = {},
             onSetDate = {},
-            onSaveWork = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
-        )
+            onSaveWork = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> })
     }
 }

@@ -102,8 +102,8 @@ class GoalRepositoryImpl @Inject constructor(
     }
 
     private fun Goal.toSyncMap(): Map<String, Any?> = mapOf(
-        "id" to id, "title" to title, "targetAmount" to targetAmount,
-        "currentAmount" to currentAmount, "deadline" to deadline,
+        "id" to id, "title" to title, "targetAmount" to Money.toCents(targetAmount),
+        "currentAmount" to Money.toCents(currentAmount), "deadline" to deadline,
         "createdAt" to createdAt, "updatedAt" to updatedAt,
         "isCompleted" to isCompleted, "color" to color
     )

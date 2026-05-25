@@ -25,6 +25,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 
 private fun detectWalletType(input: String): String {
     val text = input.lowercase()
@@ -122,7 +123,7 @@ fun AddWalletScreen(
                 WalletCard(
                     name = name,
                     type = currentType,
-                    balance = "৳${balance.ifEmpty { "0.00" }}",
+                    balance = balance.toDoubleOrNull()?.formatToBDT() ?: "৳0",
                     brandColor = brandColor,
                     accountNumber = if (currentType == "Physical") null else accountNumber,
                     modifier = Modifier.weight(0.6f).scale(0.9f),

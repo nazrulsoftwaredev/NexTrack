@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.nazrul.nextrack.core.domain.money.formatMoneyWithSymbol
 import com.nazrul.nextrack.core.notification.model.NotificationPriority
 import com.nazrul.nextrack.core.notification.model.SmartNotification
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -93,7 +94,7 @@ class NotificationHelper @Inject constructor(
             id = "txn_${System.currentTimeMillis()}",
             type = com.nazrul.nextrack.core.notification.model.NotificationType.TRANSACTION,
             priority = if (amount >= 5000) NotificationPriority.HIGH else NotificationPriority.MEDIUM,
-            title = "$type — ৳${"%,.0f".format(amount)}",
+            title = "$type — ${amount.formatMoneyWithSymbol()}",
             body = "$walletName • Detected from SMS",
             destination = "wallets",
             dedupeKey = "txn_${type}_${amount.toInt()}"
@@ -107,7 +108,7 @@ class NotificationHelper @Inject constructor(
             type = com.nazrul.nextrack.core.notification.model.NotificationType.BATCH_IMPORT,
             priority = NotificationPriority.MEDIUM,
             title = "$count transactions imported",
-            body = "Total ৳${"%,.0f".format(totalAmount)} • $type",
+            body = "Total ${totalAmount.formatMoneyWithSymbol()} • $type",
             destination = "wallets",
             dedupeKey = "batch_import"
         ))
@@ -119,7 +120,7 @@ class NotificationHelper @Inject constructor(
             type = com.nazrul.nextrack.core.notification.model.NotificationType.LOW_BALANCE,
             priority = NotificationPriority.MEDIUM,
             title = "Low Balance — $walletName",
-            body = "৳${"%,.0f".format(balance)} remaining",
+            body = "${balance.formatMoneyWithSymbol()} remaining",
             destination = "wallets",
             dedupeKey = "low_balance_$walletName"
         ))

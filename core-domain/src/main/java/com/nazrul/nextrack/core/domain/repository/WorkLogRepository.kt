@@ -42,4 +42,6 @@ interface WorkLogRepository {
 
     // Upcoming
     fun getUpcomingWorkLogs(fromDate: Long, limit: Int = 20): Flow<List<WorkLog>>
+
+    fun getDistinctLocations(): Flow<List<String>>
 }

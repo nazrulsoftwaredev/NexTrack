@@ -58,6 +58,7 @@ import com.nazrul.nextrack.core.ui.components.longPressable
 import com.nazrul.nextrack.core.ui.components.rememberHaptic
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.TransactionDetailModal
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import com.nazrul.nextrack.features.dashboard.components.SectionHeader
 import com.nazrul.nextrack.features.wallet.components.EditWalletModal
 import com.nazrul.nextrack.features.wallet.components.WalletsRecentActivityList
@@ -202,7 +203,7 @@ fun WalletScreen(
     longPressedWallet?.let { wallet ->
         LongPressActionSheet(
             title = wallet.name,
-            subtitle = "${wallet.type} • ৳${String.format("%,.2f", wallet.balance)}",
+            subtitle = "${wallet.type} • ${wallet.balance.formatToBDT()}",
             actions = buildList {
                 add(LongPressAction("Edit", Icons.Default.Edit) {
                     editingWallet = wallet; longPressedWallet = null

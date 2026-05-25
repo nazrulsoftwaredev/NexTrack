@@ -32,18 +32,31 @@ object Money {
     /** Convert nullable Double to nullable Long (cents). */
     fun toCentsOrNull(amount: Double?): Long? = amount?.let { toCents(it) }
 
-    /** Format cents as a display string (e.g., "1,234.56"). */
-    fun format(cents: Long, locale: Locale = Locale.getDefault()): String {
+    /** Format cents as a display string (e.g., "1,234" or "1,234.56"). */
+    fun format(cents: Long, locale: Locale = Locale.US): String {
         val formatter = NumberFormat.getNumberInstance(locale).apply {
-            minimumFractionDigits = 2
+            minimumFractionDigits = 0
             maximumFractionDigits = 2
         }
         return formatter.format(toAmount(cents))
     }
 
-    /** Format cents with currency symbol (e.g., "৳1,234.56"). */
+    /** Format Double amount as a display string. */
+    fun formatAmount(amount: Double, locale: Locale = Locale.US): String {
+        val formatter = NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 2
+        }
+        return formatter.format(amount)
+    }
+
+    /** Format cents with currency symbol (e.g., "৳1,234"). */
     fun formatWithSymbol(cents: Long, symbol: String = "৳"): String =
         "$symbol${format(cents)}"
+
+    /** Format amount with currency symbol (e.g., "৳1,234"). */
+    fun formatAmountWithSymbol(amount: Double, symbol: String = "৳"): String =
+        "$symbol${formatAmount(amount)}"
 }
 
 /** Extension: Double amount to Long cents. */
@@ -57,3 +70,6 @@ fun Long.formatMoney(): String = Money.format(this)
 
 /** Extension: Long cents to formatted string with symbol. */
 fun Long.formatMoneyWithSymbol(symbol: String = "৳"): String = Money.formatWithSymbol(this, symbol)
+
+/** Extension: Double amount to formatted string with symbol. */
+fun Double.formatMoneyWithSymbol(symbol: String = "৳"): String = Money.formatAmountWithSymbol(this, symbol)

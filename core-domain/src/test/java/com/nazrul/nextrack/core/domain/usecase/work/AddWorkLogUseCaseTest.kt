@@ -2,6 +2,7 @@ package com.nazrul.nextrack.core.domain.usecase.work
 
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
+import com.nazrul.nextrack.core.domain.repository.WorkflowRepository
 import com.nazrul.nextrack.core.domain.usecase.timeline.AddTimelineEntryUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -14,11 +15,12 @@ class AddWorkLogUseCaseTest {
 
     private lateinit var useCase: AddWorkLogUseCase
     private val repository: WorkLogRepository = mockk()
+    private val workflowRepository: WorkflowRepository = mockk()
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase = mockk()
 
     @Before
     fun setUp() {
-        useCase = AddWorkLogUseCase(repository, addTimelineEntryUseCase)
+        useCase = AddWorkLogUseCase(repository, workflowRepository, addTimelineEntryUseCase)
     }
 
     @Test
@@ -33,6 +35,7 @@ class AddWorkLogUseCaseTest {
             status = "Scheduled"
         )
         coEvery { repository.insertWorkLog(any()) } returns 1L
+        coEvery { workflowRepository.getTemplateByCategory(any()) } returns null
         coEvery { addTimelineEntryUseCase(any(), any(), any(), any()) } returns Unit
 
         // When

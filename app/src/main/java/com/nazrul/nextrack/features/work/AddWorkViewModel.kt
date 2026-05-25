@@ -22,6 +22,7 @@ data class AddWorkUiState(
     val date: Long = System.currentTimeMillis(),
     val networkEntities: List<NetworkEntity> = emptyList(),
     val workflowCategories: List<String> = emptyList(),
+    val pastLocations: List<String> = emptyList(),
     val startTime: Long? = null,
     val endTime: Long? = null,
     val isLoading: Boolean = false,
@@ -34,6 +35,7 @@ class AddWorkViewModel @Inject constructor(
     private val addWorkLogUseCase: AddWorkLogUseCase,
     private val getNetworkEntitiesUseCase: GetNetworkEntitiesUseCase,
     private val workflowRepository: WorkflowRepository,
+    private val workLogRepository: com.nazrul.nextrack.core.domain.repository.WorkLogRepository,
     savedStateHandle: SavedStateHandle,
     private val syncOrchestrator: SyncOrchestrator,
 
@@ -48,6 +50,15 @@ class AddWorkViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(date = dateMillis)
         loadNetworkEntities()
         loadWorkflowCategories()
+        loadPastLocations()
+    }
+
+    private fun loadPastLocations() {
+        viewModelScope.launch {
+            workLogRepository.getDistinctLocations().collect { locations ->
+                _uiState.value = _uiState.value.copy(pastLocations = locations)
+            }
+        }
     }
 
     private fun loadNetworkEntities() {

@@ -28,7 +28,7 @@ class AddTransactionUseCaseTest {
     @Before
     fun setUp() {
         coEvery { automationServiceProvider.get() } returns automationService
-        coEvery { automationService.onTransactionCreated(any(), any()) } returns Unit
+        coEvery { automationService.onTransactionCreated(any(), any(), any()) } returns Unit
         useCase = AddTransactionUseCase(
             transactionRepository,
             walletRepository,
@@ -68,6 +68,6 @@ class AddTransactionUseCaseTest {
                 type = "TRANSACTION"
             ) 
         }
-        coVerify { automationService.onTransactionCreated(500.0, "Income") }
+        coVerify { automationService.onTransactionCreated(500.0, "Income", walletId) }
     }
 }

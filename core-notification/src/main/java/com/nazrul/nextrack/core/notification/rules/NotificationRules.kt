@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.notification.rules
 
+import com.nazrul.nextrack.core.domain.money.formatMoneyWithSymbol
 import com.nazrul.nextrack.core.domain.repository.DueRepository
 import com.nazrul.nextrack.core.domain.repository.GoalRepository
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
@@ -22,7 +23,7 @@ class OverdueDueRule @Inject constructor(
             type = NotificationType.OVERDUE_DUE,
             priority = NotificationPriority.HIGH,
             title = "$count Overdue Due${if (count > 1) "s" else ""}",
-            body = "৳${"%,.0f".format(total)} pending collection",
+            body = "${total.formatMoneyWithSymbol()} pending collection",
             destination = "dues",
             dedupeKey = "overdue_daily",
             cooldownMs = 86_400_000L
@@ -74,7 +75,7 @@ class SpendingAlertRule @Inject constructor(
             type = NotificationType.SPENDING_ALERT,
             priority = NotificationPriority.HIGH,
             title = "Spending Alert — ${pct}% of daily average",
-            body = "Today ৳${"%,.0f".format(todaySummary.expense)} vs average ৳${"%,.0f".format(avgDaily)}/day",
+            body = "Today ${todaySummary.expense.formatMoneyWithSymbol()} vs average ${avgDaily.formatMoneyWithSymbol()}/day",
             destination = "analytics",
             dedupeKey = "spending_alert_daily",
             cooldownMs = 86_400_000L
@@ -100,7 +101,7 @@ class DailySummaryRule @Inject constructor(
             type = NotificationType.DAILY_SUMMARY,
             priority = NotificationPriority.LOW,
             title = "Daily Financial Summary",
-            body = "Income ৳${"%,.0f".format(summary.income)} • Expense ৳${"%,.0f".format(summary.expense)} • Net ৳${"%,.0f".format(summary.income - summary.expense)}",
+            body = "Income ${summary.income.formatMoneyWithSymbol()} • Expense ${summary.expense.formatMoneyWithSymbol()} • Net ${(summary.income - summary.expense).formatMoneyWithSymbol()}",
             destination = "analytics",
             dedupeKey = "daily_summary",
             cooldownMs = 86_400_000L
@@ -127,7 +128,7 @@ class GoalMilestoneRule @Inject constructor(
                 type = NotificationType.GOAL_MILESTONE,
                 priority = NotificationPriority.LOW,
                 title = "Goal Progress — $milestone",
-                body = "${goal.title}: ${(progress * 100).toInt()}% of ৳${"%,.0f".format(goal.targetAmount)}",
+                body = "${goal.title}: ${(progress * 100).toInt()}% of ${goal.targetAmount.formatMoneyWithSymbol()}",
                 destination = "goals",
                 dedupeKey = "goal_${goal.id}_milestone_${(progress * 4).toInt()}",
                 cooldownMs = Long.MAX_VALUE // once per milestone
@@ -147,7 +148,7 @@ class LowBalanceRule @Inject constructor(
                 type = NotificationType.LOW_BALANCE,
                 priority = NotificationPriority.MEDIUM,
                 title = "Low Balance — ${wallet.name}",
-                body = "৳${"%,.0f".format(wallet.balance)} remaining",
+                body = "${wallet.balance.formatMoneyWithSymbol()} remaining",
                 destination = "wallets",
                 dedupeKey = "low_balance_${wallet.id}",
                 cooldownMs = 43_200_000L // 12h

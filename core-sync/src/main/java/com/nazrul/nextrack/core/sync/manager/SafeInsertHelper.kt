@@ -23,7 +23,7 @@ class SafeInsertHelper @Inject constructor(
         ensureWalletExists(tx.walletId)
         tx.networkEntityId?.let { ensureNetworkEntityExists(it) }
         tx.workLogId?.let { ensureWorkLogExists(it) }
-        database.transactionDao().insertTransaction(tx)
+        database.transactionDao().upsertIfNewer(tx)
     }
 
     suspend fun insertWorkLog(workLog: WorkLogEntity) {
@@ -35,7 +35,7 @@ class SafeInsertHelper @Inject constructor(
     suspend fun insertDue(due: DueEntity) {
         ensureNetworkEntityExists(due.networkEntityId)
         due.workLogId?.let { ensureWorkLogExists(it) }
-        database.dueDao().insertDue(due)
+        database.dueDao().upsertIfNewer(due)
     }
 
     suspend fun insertDueItem(item: DueItemEntity) {
@@ -77,7 +77,7 @@ class SafeInsertHelper @Inject constructor(
 
     suspend fun insertWorkLogStep(step: WorkLogStepEntity) {
         ensureWorkLogExists(step.workLogId)
-        database.workLogStepDao().insertStep(step)
+        database.workLogStepDao().upsertIfNewer(step)
     }
 
     private suspend fun ensureWalletExists(walletId: Long) {
@@ -86,9 +86,10 @@ class SafeInsertHelper @Inject constructor(
             knownWalletIds.add(walletId)
             return
         }
-        database.walletDao().insertWallet(WalletEntity(
+        database.walletDao().upsertIfNewer(WalletEntity(
             id = walletId, name = "Deleted Wallet", type = "Unknown",
-            isDefault = false, isRemovable = true, isDeleted = true
+            isDefault = false, isRemovable = true, isDeleted = true,
+            updatedAt = 0L // Placeholder
         ))
         knownWalletIds.add(walletId)
     }
@@ -101,16 +102,17 @@ class SafeInsertHelper @Inject constructor(
         }
         // Use the actual id as-is; autoGenerate only fires when id == 0,
         // so any real FK id (including PLACEHOLDER_NETWORK_ID) is stored as provided.
-        database.networkDao().insertEntity(NetworkEntity(
+        database.networkDao().upsertIfNewer(NetworkEntity(
             id = id, name = "Unknown Contact", phone = "",
-            relationshipType = "Unknown", isDeleted = true
+            relationshipType = "Unknown", isDeleted = true,
+            updatedAt = 0L // Placeholder
         ))
         knownNetworkIds.add(id)
     }
 
     private suspend fun ensureWorkLogExists(id: Long) {
         if (id in knownWorkLogIds) return
-        if (database.workLogDao().getWorkLogById(id) != null) {
+        if (database.workLogDao().getWorkLogByIdRaw(id) != null) {
             knownWorkLogIds.add(id)
             return
         }
@@ -118,7 +120,8 @@ class SafeInsertHelper @Inject constructor(
         database.workLogDao().insertWorkLog(WorkLogEntity(
             id = id, networkEntityId = PLACEHOLDER_NETWORK_ID, title = "Unknown Work Log",
             category = "Unknown", date = System.currentTimeMillis(),
-            status = "Unknown", isDeleted = true
+            status = "Unknown", isDeleted = true,
+            updatedAt = 0L // Placeholder
         ))
         knownWorkLogIds.add(id)
     }

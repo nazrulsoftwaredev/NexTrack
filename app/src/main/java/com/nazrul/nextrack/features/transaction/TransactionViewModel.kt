@@ -79,13 +79,14 @@ class TransactionViewModel @Inject constructor(
         note: String = ""
     ) {
         if (amount <= 0) return
+        val finalCategory = if (type == "Income" && category.isBlank()) "Income" else category
         viewModelScope.launch {
             val result = addTransactionUseCase(
                 Transaction(
                     walletId = walletId,
                     amount = amount,
                     type = type,
-                    category = category,
+                    category = finalCategory,
                     note = note,
                     date = System.currentTimeMillis()
                 )
