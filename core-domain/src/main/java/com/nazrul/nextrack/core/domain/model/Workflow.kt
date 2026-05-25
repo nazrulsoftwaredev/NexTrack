@@ -22,5 +22,6 @@ data class WorkLogStep(
     val description: String = "",
     val order: Int,
     val isCompleted: Boolean = false,
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    val isDeleted: Boolean = false
 )

@@ -58,6 +58,7 @@ fun AppTextField(
             singleLine = singleLine,
             interactionSource = interactionSource,
             shape = RoundedCornerShape(radius.md),
+            keyboardOptions = keyboardOptions,
 
             placeholder = {
                 if (placeholder != null) {

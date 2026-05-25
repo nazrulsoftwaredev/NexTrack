@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -22,13 +21,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Goal
@@ -42,11 +42,11 @@ import com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.components.heavy
 import com.nazrul.nextrack.core.ui.components.rememberHaptic
+import com.nazrul.nextrack.core.ui.components.items.AppTransactionItem
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.text.SimpleDateFormat
 import java.util.*
-import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,7 +57,6 @@ fun GoalDetailsScreen(
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showContributeModal by remember { mutableStateOf(false) }
@@ -119,8 +118,7 @@ fun GoalDetailsScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.lg)
             ) {
                 item { GoalHeroCard(goal) }
-                item { GoalInsights(goal) }
-                item { TrendCard(goal) }
+                item { TrendCard(uiState.trendPoints, Color(goal.color)) }
                 item {
                     Text(
                         "Recent Contributions",
@@ -137,8 +135,15 @@ fun GoalDetailsScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(uiState.recentTransactions) { i, txn ->
-                        ContributionRow(txn, i == uiState.recentTransactions.lastIndex)
+                    itemsIndexed(uiState.recentTransactions) { _, txn ->
+                        AppTransactionItem(
+                            category = txn.category,
+                            amount = txn.amount.formatToBDT(),
+                            timestamp = txn.date,
+                            type = txn.type,
+                            note = txn.note,
+                            modifier = Modifier.padding(horizontal = spacing.xl)
+                        )
                     }
                 }
             }
@@ -225,149 +230,116 @@ private fun GoalHeroCard(goal: Goal) {
     val radius = NexTheme.radius
 
     val goalColor = Color(goal.color)
-    val animProgress by animateFloatAsState(goal.progress, tween(1200, easing = FastOutSlowInEasing), label = "prog")
-
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xl),
-        shape = RoundedCornerShape(radius.xl),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-    ) {
-        Box(
-            Modifier.background(
-                Brush.linearGradient(
-                    listOf(goalColor.copy(alpha = 0.2f), colors.surfaceVariant, colors.background)
-                )
-            )
-        ) {
-            Column(Modifier.padding(spacing.xxl), horizontalAlignment = Alignment.CenterHorizontally) {
-                // Header
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(spacing.xxxl).background(goalColor.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(getGoalIcon(goal.title), null, tint = goalColor, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(spacing.md))
-                    Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                }
-
-                Spacer(Modifier.height(spacing.xxxl))
-
-                // Progress Ring
-                Box(Modifier.size(160.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val stroke = spacing.md.toPx()
-                        drawArc(colors.border.copy(alpha = 0.3f), 0f, 360f, false, style = Stroke(stroke, cap = StrokeCap.Round))
-                        drawArc(
-                            brush = Brush.sweepGradient(listOf(goalColor.copy(alpha = 0.5f), goalColor, goalColor)),
-                            startAngle = -90f,
-                            sweepAngle = animProgress * 360f,
-                            useCenter = false,
-                            style = Stroke(stroke, cap = StrokeCap.Round)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${(animProgress * 100).roundToInt()}%", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold, color = colors.textPrimary)
-                        val motivationalText = when {
-                            animProgress < 0.2f -> "Just started! 🚀"
-                            animProgress < 0.5f -> "Moving steady! 💪"
-                            animProgress < 0.8f -> "Almost there! ✨"
-                            else -> "Great progress! 🏆"
-                        }
-                        Text(motivationalText, style = MaterialTheme.typography.labelSmall, color = goalColor.copy(alpha = 0.8f))
-                    }
-                }
-
-                Spacer(Modifier.height(spacing.xxl))
-
-                Text(goal.currentAmount.formatToBDT(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                Text("of ${goal.targetAmount.formatToBDT()} target", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-
-                Spacer(Modifier.height(spacing.xxl))
-
-                // Integrated Stats
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(radius.md)).background(colors.textPrimary.copy(alpha = 0.03f)).padding(spacing.lg),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    CompactStatItem("Remaining", goal.remainingAmount.formatToBDT(), colors.error, Icons.Rounded.ArrowDownward)
-                    Box(Modifier.width(1.dp).height(spacing.xxl).background(colors.border).align(Alignment.CenterVertically))
-                    CompactStatItem("Saved", goal.currentAmount.formatToBDT(), colors.success, Icons.Rounded.ArrowUpward)
-                    
-                    val daysLeft = goal.deadline?.let { ((it - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(1) }
-                    if (daysLeft != null) {
-                        Box(Modifier.width(1.dp).height(spacing.xxl).background(colors.border).align(Alignment.CenterVertically))
-                        CompactStatItem("Days Left", daysLeft.toString(), colors.accent, Icons.Rounded.Timer)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactStatItem(label: String, value: String, color: Color, icon: ImageVector) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(10.dp))
-            Spacer(Modifier.width(spacing.xs))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-        }
-        Spacer(Modifier.height(2.dp))
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-    }
-}
-
-@Composable
-private fun GoalInsights(goal: Goal) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
+    val progress = goal.progress.coerceIn(0f, 1f)
+    val animProgress by animateFloatAsState(progress, tween(1200, easing = FastOutSlowInEasing), label = "prog")
+    val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
 
     Surface(
-        Modifier.fillMaxWidth().padding(horizontal = spacing.xl),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xl),
         shape = RoundedCornerShape(radius.xl),
-        color = colors.surfaceVariant,
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.borderSubtle),
     ) {
-        Column(Modifier.padding(spacing.xl)) {
-            Text("Goal Insights", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-            Spacer(Modifier.height(spacing.xl))
-            
-            val daysLeft = goal.deadline?.let { ((it - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(1) } ?: 30L
-            val dailyPace = goal.remainingAmount / daysLeft
-            
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                InsightItem("Daily Pace", dailyPace.formatToBDT() + "/day", colors.textPrimary)
-                InsightItem("Est. Completion", goal.deadline?.let { SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it)) } ?: "No deadline", colors.accent)
+        Column(Modifier.padding(spacing.xxl)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = goal.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Target ${goal.targetAmount.formatToBDT()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    goal.deadline?.let {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Flag,
+                                contentDescription = null,
+                                tint = colors.error.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Due ${dateFormat.format(Date(it))}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.error.copy(alpha = 0.7f),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier.size(72.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        progress = { animProgress },
+                        modifier = Modifier.fillMaxSize(),
+                        color = goalColor,
+                        trackColor = goalColor.copy(alpha = 0.10f),
+                        strokeWidth = 7.dp,
+                        strokeCap = StrokeCap.Round
+                    )
+                    Text(
+                        text = "${(progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.textPrimary
+                    )
+                }
             }
-            
-            Spacer(Modifier.height(spacing.lg))
-            HorizontalDivider(color = colors.border, thickness = 0.5.dp)
-            Spacer(Modifier.height(spacing.lg))
-            
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                InsightItem("Consistency", "High 🔥", colors.success)
-                InsightItem("Probability", "Likely ✨", colors.primary)
+
+            Spacer(modifier = Modifier.height(spacing.xxl))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
+                    Text("Saved", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                    Text(
+                        text = goal.currentAmount.formatToBDT(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Last: ${dateFormat.format(Date(goal.updatedAt))}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textMuted.copy(alpha = 0.7f)
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Remaining", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                    Text(
+                        text = goal.remainingAmount.formatToBDT(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = goalColor
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun InsightItem(label: String, value: String, valueColor: Color) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-        Spacer(Modifier.height(spacing.xs))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = valueColor)
-    }
-}
-
-@Composable
-private fun TrendCard(goal: Goal) {
+private fun TrendCard(points: List<Float>, chartColor: Color) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
@@ -379,13 +351,15 @@ private fun TrendCard(goal: Goal) {
     ) {
         Column(Modifier.padding(spacing.xl)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Savings Trend", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                Text("Last 7 days", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                Text("Growth Trend", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                Text("Cumulative", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
             }
             Spacer(Modifier.height(spacing.xxl))
-            Canvas(Modifier.fillMaxWidth().height(72.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+                if (points.isEmpty()) return@Canvas
+                
                 val w = size.width; val h = size.height
-                val pts = listOf(0.1f, 0.25f, 0.2f, 0.4f, 0.55f, 0.5f, 0.75f, goal.progress.coerceIn(0f, 1f))
+                val pts = if (points.size == 1) listOf(0f, points[0]) else points
                 val step = w / (pts.size - 1)
                 
                 val path = Path().apply {
@@ -397,39 +371,13 @@ private fun TrendCard(goal: Goal) {
                     }
                 }
                 
-                drawPath(Path().apply { addPath(path); lineTo(w, h); lineTo(0f, h); close() }, Brush.verticalGradient(listOf(colors.primary.copy(alpha = 0.15f), Color.Transparent)))
-                drawPath(path, colors.primary, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(Path().apply { addPath(path); lineTo(w, h); lineTo(0f, h); close() }, Brush.verticalGradient(listOf(chartColor.copy(alpha = 0.15f), Color.Transparent)))
+                drawPath(path, chartColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 
                 val lastX = (pts.size - 1) * step
                 val lastY = h - pts.last() * h
                 drawCircle(Color.White, 5.dp.toPx(), Offset(lastX, lastY))
-                drawCircle(colors.primary, 3.dp.toPx(), Offset(lastX, lastY))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContributionRow(txn: Transaction, isLast: Boolean) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
-
-    Row(Modifier.fillMaxWidth().padding(horizontal = spacing.xxl, vertical = spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(spacing.xl)) {
-            Box(Modifier.size(10.dp).background(colors.success.copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(spacing.xs).background(colors.success, CircleShape))
-            }
-            if (!isLast) Box(Modifier.width(1.dp).height(48.dp).background(Brush.verticalGradient(listOf(colors.border, Color.Transparent))))
-        }
-        Spacer(Modifier.width(spacing.lg))
-        Surface(shape = RoundedCornerShape(radius.md), color = colors.surfaceVariant, border = BorderStroke(0.5.dp, colors.border), modifier = Modifier.weight(1f)) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(txn.note.ifBlank { "Contribution" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                    Text(SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(txn.date)), style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                }
-                Text("+${txn.amount.formatToBDT()}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.success)
+                drawCircle(chartColor, 3.dp.toPx(), Offset(lastX, lastY))
             }
         }
     }
@@ -503,16 +451,52 @@ private fun ContributeDialog(goalTitle: String, wallets: List<Wallet>, onDismiss
     }
 }
 
-private fun getGoalIcon(title: String): ImageVector {
-    val t = title.lowercase()
-    return when {
-        t.contains("vacation") || t.contains("travel") -> Icons.Rounded.Flight
-        t.contains("car") -> Icons.Rounded.DirectionsCar
-        t.contains("laptop") || t.contains("computer") -> Icons.Rounded.Laptop
-        t.contains("home") || t.contains("house") -> Icons.Rounded.Home
-        t.contains("education") || t.contains("study") -> Icons.Rounded.School
-        t.contains("phone") -> Icons.Rounded.Smartphone
-        t.contains("investment") -> Icons.AutoMirrored.Rounded.TrendingUp
-        else -> Icons.Rounded.Savings
+@Preview(showBackground = true)
+@Composable
+private fun GoalDetailsScreenPreview() {
+    val sampleGoal = Goal(
+        id = 1,
+        title = "Dream House",
+        targetAmount = 5000000.0,
+        currentAmount = 1250000.0,
+        deadline = System.currentTimeMillis() + 31536000000L,
+        updatedAt = System.currentTimeMillis() - 86400000L,
+        color = 0xFF2196F3.toInt()
+    )
+    val sampleTransactions = listOf(
+        Transaction(id = 1, walletId = 1, amount = 50000.0, date = System.currentTimeMillis(), category = "Goal: Dream House", type = "Expense", note = "Monthly saving"),
+        Transaction(id = 2, walletId = 1, amount = 25000.0, date = System.currentTimeMillis() - 172800000L, category = "Goal: Dream House", type = "Expense", note = "Bonus contribution")
+    )
+    
+    NexTrackTheme {
+        Surface(color = NexTheme.colors.background) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item { GoalHeroCard(goal = sampleGoal) }
+                item { TrendCard(points = listOf(0.1f, 0.15f, 0.25f), chartColor = Color(sampleGoal.color)) }
+                item {
+                    Text(
+                        "Recent Contributions",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NexTheme.colors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                    )
+                }
+                itemsIndexed(sampleTransactions) { _, txn ->
+                    AppTransactionItem(
+                        category = txn.category,
+                        amount = txn.amount.formatToBDT(),
+                        timestamp = txn.date,
+                        type = txn.type,
+                        note = txn.note,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+        }
     }
 }

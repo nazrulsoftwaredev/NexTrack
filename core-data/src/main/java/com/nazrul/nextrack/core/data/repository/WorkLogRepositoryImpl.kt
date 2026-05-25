@@ -1,9 +1,15 @@
 package com.nazrul.nextrack.core.data.repository
 
-import androidx.paging.PagingSource
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.map
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
+import com.nazrul.nextrack.core.database.dao.DueDao
+import com.nazrul.nextrack.core.database.dao.TransactionDao
 import com.nazrul.nextrack.core.database.dao.WorkLogDao
+import com.nazrul.nextrack.core.database.dao.WorkLogStepDao
 import com.nazrul.nextrack.core.domain.model.ClientInsight
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.money.Money
@@ -15,6 +21,9 @@ import javax.inject.Inject
 
 class WorkLogRepositoryImpl @Inject constructor(
     private val dao: WorkLogDao,
+    private val stepDao: WorkLogStepDao,
+    private val dueDao: DueDao,
+    private val transactionDao: TransactionDao,
     private val syncTrigger: SyncTrigger
 ) : WorkLogRepository {
     override fun getAllWorkLogs(): Flow<List<WorkLog>> {
@@ -53,45 +62,33 @@ class WorkLogRepositoryImpl @Inject constructor(
         maxIncome: Double?,
         search: String?,
         sortBy: String
-    ): PagingSource<Int, WorkLog> {
-        return object : PagingSource<Int, WorkLog>() {
-            private val delegate = dao.getWorkLogsFilteredPaged(status, category, clientId, fromDate, toDate, minIncome?.let { Money.toCents(it) }, maxIncome?.let { Money.toCents(it) }, search, sortBy)
-
-            init {
-                delegate.registerInvalidatedCallback { invalidate() }
-            }
-
-            override fun getRefreshKey(state: androidx.paging.PagingState<Int, WorkLog>): Int? = 
-                state.anchorPosition
-
-            override suspend fun load(params: LoadParams<Int>): LoadResult<Int, WorkLog> {
-                return when (val result = delegate.load(params)) {
-                    is LoadResult.Page -> LoadResult.Page(result.data.map { it.toModel() }, result.prevKey, result.nextKey)
-                    is LoadResult.Error -> LoadResult.Error(result.throwable)
-                    is LoadResult.Invalid -> LoadResult.Invalid()
-                }
-            }
+    ): Flow<PagingData<WorkLog>> {
+        return Pager(
+            config = PagingConfig(pageSize = 50, prefetchDistance = 10)
+        ) {
+            dao.getWorkLogsFilteredPaged(
+                status = status,
+                category = category,
+                clientId = clientId,
+                fromDate = fromDate,
+                toDate = toDate,
+                minIncome = minIncome?.let { Money.toCents(it) },
+                maxIncome = maxIncome?.let { Money.toCents(it) },
+                search = search,
+                sortBy = sortBy
+            )
+        }.flow.map { pagingData ->
+            pagingData.map { it.toModel() }
         }
     }
 
-    override fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLog> {
-        return object : PagingSource<Int, WorkLog>() {
-            private val delegate = dao.searchWorkLogsFts(query)
-
-            init {
-                delegate.registerInvalidatedCallback { invalidate() }
-            }
-
-            override fun getRefreshKey(state: androidx.paging.PagingState<Int, WorkLog>): Int? = 
-                state.anchorPosition
-
-            override suspend fun load(params: LoadParams<Int>): LoadResult<Int, WorkLog> {
-                return when (val result = delegate.load(params)) {
-                    is LoadResult.Page -> LoadResult.Page(result.data.map { it.toModel() }, result.prevKey, result.nextKey)
-                    is LoadResult.Error -> LoadResult.Error(result.throwable)
-                    is LoadResult.Invalid -> LoadResult.Invalid()
-                }
-            }
+    override fun searchWorkLogsFts(query: String): Flow<PagingData<WorkLog>> {
+        return Pager(
+            config = PagingConfig(pageSize = 50, prefetchDistance = 10)
+        ) {
+            dao.searchWorkLogsFts(query)
+        }.flow.map { pagingData ->
+            pagingData.map { it.toModel() }
         }
     }
 
@@ -132,17 +129,29 @@ class WorkLogRepositoryImpl @Inject constructor(
 
     override suspend fun deleteWorkLog(workLog: WorkLog) {
         val now = System.currentTimeMillis()
-        dao.softDeleteById(workLog.id, now)
-        syncTrigger.onDataChanged("work_logs", workLog.id.toString(), workLog.toSyncMap(now) + ("isDeleted" to true))
+        val deletedLog = workLog.copy(isDeleted = true, updatedAt = now)
+        val affected = dao.cascadingSoftDelete(
+            id = workLog.id,
+            now = now,
+            stepDao = stepDao,
+            dueDao = dueDao,
+            transactionDao = transactionDao
+        )
+        if (affected <= 0) {
+            error("Delete failed. No rows updated.")
+        }
+        syncTrigger.onDataChanged("work_logs", workLog.id.toString(), deletedLog.toSyncMap(now))
     }
 
     private fun WorkLog.toSyncMap(updatedAt: Long = System.currentTimeMillis()): Map<String, Any?> = mapOf(
         "id" to id, "networkEntityId" to networkEntityId, "title" to title,
         "description" to description, "category" to category, "location" to location,
-        "date" to date, "income" to income, "advancePaid" to advancePaid, "expense" to expense,
+        "date" to date, "startTime" to startTime, "endTime" to endTime,
+        "income" to income, "advancePaid" to advancePaid, "expense" to expense,
         "workerCost" to workerCost, "equipmentCost" to equipmentCost,
         "transportCost" to transportCost, "paidAmount" to paidAmount,
         "status" to status, "priority" to priority,
-        "progress" to progress, "notes" to notes, "updatedAt" to updatedAt
+        "progress" to progress, "notes" to notes, "updatedAt" to updatedAt,
+        "isDeleted" to isDeleted
     )
 }

@@ -99,6 +99,8 @@ class SafeInsertHelper @Inject constructor(
             knownNetworkIds.add(id)
             return
         }
+        // Use the actual id as-is; autoGenerate only fires when id == 0,
+        // so any real FK id (including PLACEHOLDER_NETWORK_ID) is stored as provided.
         database.networkDao().insertEntity(NetworkEntity(
             id = id, name = "Unknown Contact", phone = "",
             relationshipType = "Unknown", isDeleted = true
@@ -112,13 +114,18 @@ class SafeInsertHelper @Inject constructor(
             knownWorkLogIds.add(id)
             return
         }
-        ensureNetworkEntityExists(0L)
+        ensureNetworkEntityExists(PLACEHOLDER_NETWORK_ID)
         database.workLogDao().insertWorkLog(WorkLogEntity(
-            id = id, networkEntityId = 0L, title = "Unknown Work Log",
+            id = id, networkEntityId = PLACEHOLDER_NETWORK_ID, title = "Unknown Work Log",
             category = "Unknown", date = System.currentTimeMillis(),
             status = "Unknown", isDeleted = true
         ))
         knownWorkLogIds.add(id)
+    }
+
+    companion object {
+        // Non-zero sentinel so Room stores it with this exact id (autoGenerate skips id=0 only)
+        private const val PLACEHOLDER_NETWORK_ID = Long.MAX_VALUE
     }
 
     /** Call on user sign-out to clear cached IDs */

@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.domain.model.Transaction
-import com.nazrul.nextrack.core.ui.components.AppTransactionItem
+import com.nazrul.nextrack.core.ui.components.items.AppTransactionItem
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 

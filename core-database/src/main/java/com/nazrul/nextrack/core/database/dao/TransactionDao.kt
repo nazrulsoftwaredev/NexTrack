@@ -60,6 +60,12 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions WHERE workLogId = :workLogId AND isDeleted = 0 ORDER BY date DESC")
     abstract fun getTransactionsByWorkLog(workLogId: Long): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE workLogId = :workLogId AND isDeleted = 0")
+    abstract suspend fun getTransactionsByWorkLogList(workLogId: Long): List<TransactionEntity>
+
+    @Query("UPDATE transactions SET isDeleted = 1, updatedAt = :now WHERE workLogId = :workLogId")
+    abstract suspend fun softDeleteByWorkLogId(workLogId: Long, now: Long = System.currentTimeMillis())
+
     @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY date DESC LIMIT :limit")
     abstract fun getRecentTransactions(limit: Int): Flow<List<TransactionEntity>>
 

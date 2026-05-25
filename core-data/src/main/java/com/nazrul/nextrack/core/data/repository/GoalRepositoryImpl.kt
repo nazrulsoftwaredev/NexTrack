@@ -59,7 +59,11 @@ class GoalRepositoryImpl @Inject constructor(
         val amountCents = Money.toCents(amount)
         val newAmount = currentGoal.currentAmount + amountCents
         val isNowCompleted = newAmount >= currentGoal.targetAmount
-        val updatedGoal = currentGoal.copy(currentAmount = newAmount, isCompleted = isNowCompleted)
+        val updatedGoal = currentGoal.copy(
+            currentAmount = newAmount, 
+            isCompleted = isNowCompleted,
+            updatedAt = System.currentTimeMillis()
+        )
 
         // Atomic DB transaction: update goal + insert transaction
         database.withTransaction {
@@ -100,6 +104,7 @@ class GoalRepositoryImpl @Inject constructor(
     private fun Goal.toSyncMap(): Map<String, Any?> = mapOf(
         "id" to id, "title" to title, "targetAmount" to targetAmount,
         "currentAmount" to currentAmount, "deadline" to deadline,
-        "createdAt" to createdAt, "isCompleted" to isCompleted, "color" to color
+        "createdAt" to createdAt, "updatedAt" to updatedAt,
+        "isCompleted" to isCompleted, "color" to color
     )
 }

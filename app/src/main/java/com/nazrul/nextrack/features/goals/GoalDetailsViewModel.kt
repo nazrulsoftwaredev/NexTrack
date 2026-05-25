@@ -22,6 +22,7 @@ data class GoalDetailsUiState(
     val goal: Goal? = null,
     val recentTransactions: List<Transaction> = emptyList(),
     val wallets: List<Wallet> = emptyList(),
+    val trendPoints: List<Float> = emptyList(),
     val isLoading: Boolean = true
 )
 
@@ -55,14 +56,29 @@ class GoalDetailsViewModel @Inject constructor(
                     getTransactionsUseCase(),
                     getWalletsUseCase()
                 ) { transactions, wallets ->
-                    val filteredTransactions = transactions.filter { 
+                    val goalTransactions = transactions.filter { 
                         it.category == "Goal: ${goal.title}" 
-                    }.sortedByDescending { it.date }.take(10)
+                    }.sortedBy { it.date }
+                    
+                    val filteredTransactions = goalTransactions.sortedByDescending { it.date }.take(10)
+                    
+                    // Compute trend points (cumulative growth)
+                    var cumulative = 0.0
+                    val points = mutableListOf<Float>()
+                    if (goalTransactions.isEmpty()) {
+                        points.add(0f)
+                    } else {
+                        goalTransactions.forEach { 
+                            cumulative += it.amount
+                            points.add((cumulative / goal.targetAmount).toFloat().coerceIn(0f, 1f))
+                        }
+                    }
                     
                     GoalDetailsUiState(
                         goal = goal,
                         recentTransactions = filteredTransactions,
                         wallets = wallets,
+                        trendPoints = points,
                         isLoading = false
                     )
                 }.collect {

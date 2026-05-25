@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 39,
-    "identityHash": "219d02a448df308b1f62dbad6952fe36",
+    "identityHash": "e5d710218772d00696f606e959f1ee8a",
     "entities": [
       {
         "tableName": "network_entities",
@@ -1852,7 +1852,7 @@
       },
       {
         "tableName": "work_log_steps",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workLogId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `stepOrder` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL, `completedAt` INTEGER)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workLogId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `stepOrder` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL, `completedAt` INTEGER, `updatedAt` INTEGER NOT NULL DEFAULT 0, `syncState` TEXT NOT NULL DEFAULT 'SYNCED', `isDeleted` INTEGER NOT NULL DEFAULT 0)",
         "fields": [
           {
             "fieldPath": "id",
@@ -1895,6 +1895,27 @@
             "columnName": "completedAt",
             "affinity": "INTEGER",
             "notNull": false
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "syncState",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'SYNCED'"
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "isDeleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -1922,6 +1943,16 @@
             ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_work_log_steps_workLogId_title` ON `${TABLE_NAME}` (`workLogId`, `title`)"
+          },
+          {
+            "name": "index_work_log_steps_isDeleted_workLogId",
+            "unique": false,
+            "columnNames": [
+              "isDeleted",
+              "workLogId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_work_log_steps_isDeleted_workLogId` ON `${TABLE_NAME}` (`isDeleted`, `workLogId`)"
           }
         ],
         "foreignKeys": []
@@ -1986,7 +2017,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '219d02a448df308b1f62dbad6952fe36')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e5d710218772d00696f606e959f1ee8a')"
     ]
   }
 }

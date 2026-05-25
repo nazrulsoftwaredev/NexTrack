@@ -34,6 +34,12 @@ interface DueDao {
     @Query("SELECT * FROM dues WHERE workLogId = :workLogId AND isDeleted = 0")
     fun getDuesByWorkLogId(workLogId: Long): Flow<List<DueWithPayments>>
 
+    @Query("SELECT * FROM dues WHERE workLogId = :workLogId AND isDeleted = 0")
+    suspend fun getDuesByWorkLogIdList(workLogId: Long): List<DueEntity>
+
+    @Query("UPDATE dues SET isDeleted = 1, updatedAt = :now WHERE workLogId = :workLogId")
+    suspend fun softDeleteByWorkLogId(workLogId: Long, now: Long = System.currentTimeMillis())
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDue(due: DueEntity): Long
 

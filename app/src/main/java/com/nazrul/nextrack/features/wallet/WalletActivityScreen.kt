@@ -55,7 +55,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.paging.compose.itemContentType
 import com.nazrul.nextrack.core.ui.components.AppTopBar
-import com.nazrul.nextrack.core.ui.components.AppTransactionItem
+import com.nazrul.nextrack.core.ui.components.items.AppTransactionItem
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.dashboard.formatToBDT

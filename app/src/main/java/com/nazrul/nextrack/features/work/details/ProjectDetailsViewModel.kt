@@ -76,36 +76,45 @@ class ProjectDetailsViewModel @Inject constructor(
                 completedAt = if (!step.isCompleted) System.currentTimeMillis() else null
             )
             workflowRepository.updateWorkLogStep(updatedStep)
-            // No need to manually update as it should be driven by flow
-            
-            // Get latest steps to calculate progress correctly
-            val currentSteps = steps.value.map { 
+
+            val currentSteps = steps.value.map {
                 if (it.id == step.id) updatedStep else it
             }
-            updateProjectProgress(currentSteps)
+            updateProjectProgressAndTimes(currentSteps)
         }
     }
 
-    private suspend fun updateProjectProgress(currentSteps: List<WorkLogStep>) {
-        if (currentSteps.isEmpty()) return
-        
+    private suspend fun updateProjectProgressAndTimes(currentSteps: List<WorkLogStep>) {
+        val current = project.value ?: return
+
         val completedCount = currentSteps.count { it.isCompleted }
-        val progress = (completedCount.toFloat() / currentSteps.size * 100).toInt()
-        
-        project.value?.let { currentProject ->
-            val newStatus = when {
-                progress == 100 -> "Completed"
-                progress > 0 && (currentProject.status == "Confirmed" || currentProject.status == "Scheduled") -> "In Progress"
-                progress > 0 -> currentProject.status
-                else -> currentProject.status
-            }
-            val updatedProject = currentProject.copy(progress = progress, status = newStatus)
-            workLogRepository.updateWorkLog(updatedProject)
-            
-            if (progress == 100) {
-                _showFinishModal.emit(Unit)
-            }
+        val progress = if (currentSteps.isEmpty()) 0
+                       else (completedCount.toFloat() / currentSteps.size * 100).toInt()
+
+        val newStatus = when {
+            progress == 100 -> "Completed"
+            progress > 0 && (current.status == "Confirmed" || current.status == "Scheduled") -> "In Progress"
+            else -> current.status
         }
+
+        val completedTimes = currentSteps.mapNotNull { it.completedAt }
+        val startTime = completedTimes.minOrNull()
+        val endTime = if (progress == 100) completedTimes.maxOrNull() else null
+
+        workLogRepository.updateWorkLog(
+            current.copy(
+                progress = progress,
+                status = newStatus,
+                startTime = startTime,
+                endTime = endTime
+            )
+        )
+
+        if (progress == 100) _showFinishModal.emit(Unit)
+    }
+
+    private suspend fun updateProjectProgress(currentSteps: List<WorkLogStep>) {
+        updateProjectProgressAndTimes(currentSteps)
     }
 
     fun updateProject(updated: WorkLog) {
@@ -256,11 +265,19 @@ class ProjectDetailsViewModel @Inject constructor(
                 workLogRepository.updateWorkLog(updated)
                 
                 // Complete all steps
+                val now = System.currentTimeMillis()
                 steps.value.forEach { step ->
                     if (!step.isCompleted) {
-                        workflowRepository.updateWorkLogStep(step.copy(isCompleted = true, completedAt = System.currentTimeMillis()))
+                        workflowRepository.updateWorkLogStep(step.copy(isCompleted = true, completedAt = now))
                     }
                 }
+                val allCompletedTimes = steps.value.map { it.completedAt ?: now }
+                workLogRepository.updateWorkLog(
+                    updated.copy(
+                        startTime = updated.startTime ?: allCompletedTimes.min(),
+                        endTime = allCompletedTimes.max()
+                    )
+                )
             }
             
             ToastChannel.success("Project finished successfully")
@@ -270,10 +287,16 @@ class ProjectDetailsViewModel @Inject constructor(
     fun deleteProject(onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             project.value?.let {
-                workLogRepository.deleteWorkLog(it)
-                ToastChannel.delete("Project deleted")
-                onSuccess()
-            }
+                try {
+                    android.util.Log.d("ProjectDetailsVM", "Deleting project: ${it.id}")
+                    workLogRepository.deleteWorkLog(it)
+                    ToastChannel.delete("Project deleted")
+                    onSuccess()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    ToastChannel.error("Delete failed: ${e.message}")
+                }
+            } ?: android.util.Log.w("ProjectDetailsVM", "No project to delete")
         }
     }
 }

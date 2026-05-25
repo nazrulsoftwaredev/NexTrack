@@ -2,8 +2,8 @@ package com.nazrul.nextrack.features.dashboard.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BusinessCenter
@@ -35,12 +33,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.ui.components.items.WorkItem
 import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -58,18 +58,21 @@ fun WeeklyWorkCalendar(
 
     val weekDays = remember {
         (0..6).map { offset ->
-            Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset - 3) }
+            Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
         }
     }
 
     val selectedDayWorkLogs = remember(selectedDateMillis, workLogs) {
-        workLogs.filter { isSameDay(it.date, selectedDateMillis) }
+        workLogs.filter { 
+            isSameDay(it.date, selectedDateMillis) && 
+            it.status != "Cancelled" 
+        }
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = spacing.md)
+            .padding(horizontal = spacing.screenPadding,vertical = spacing.md)
     ) {
         SectionHeader(
             title = "Weekly Schedule",
@@ -82,16 +85,26 @@ fun WeeklyWorkCalendar(
 
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = spacing.screenPadding),
+            contentPadding = PaddingValues(horizontal = spacing.none),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             items(weekDays) { day ->
+                val isPast = remember(day) {
+                    val today = Calendar.getInstance().apply {
+                        set(Calendar.HOUR_OF_DAY, 0)
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    day.before(today)
+                }
+
                 DayItem(
                     date = day,
                     isSelected = isSameDay(day.timeInMillis, selectedDateMillis),
                     hasWork = workLogs.any { isSameDay(it.date, day.timeInMillis) },
-                    onClick = { selectedDateMillis = day.timeInMillis }
-                )
+                    enabled = !isPast,
+                    onClick = { selectedDateMillis = day.timeInMillis })
             }
         }
 
@@ -99,12 +112,16 @@ fun WeeklyWorkCalendar(
             Spacer(modifier = Modifier.height(spacing.lg))
             Column(
                 modifier = Modifier
-                    .padding(horizontal = spacing.screenPadding)
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 selectedDayWorkLogs.forEach { workLog ->
-                    WorkLogSmallItem(workLog = workLog, onClick = { onWorkClick(workLog) })
+                    WorkItem(
+                        title = workLog.title,
+                        category = workLog.category,
+                        status = workLog.status,
+                        onClick = { onWorkClick(workLog) }
+                    )
                 }
             }
         }
@@ -113,9 +130,10 @@ fun WeeklyWorkCalendar(
 
 @Composable
 private fun DayItem(
-    date: Calendar,
-    isSelected: Boolean,
-    hasWork: Boolean,
+    date: Calendar, 
+    isSelected: Boolean, 
+    hasWork: Boolean, 
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     val dayName = remember(date) { SimpleDateFormat("EEE", Locale.getDefault()).format(date.time) }
@@ -123,31 +141,41 @@ private fun DayItem(
     val colors = NexTheme.colors
     val scale by animateFloatAsState(
         targetValue = if (isSelected) 1.04f else 0.98f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
         label = "day_scale"
     )
     val containerColor by animateColorAsState(
         targetValue = when {
+            !enabled -> colors.card.copy(alpha = 0.2f)
             isSelected -> colors.primary
-            hasWork -> colors.primary.copy(alpha = 0.12f)
+            hasWork -> colors.income
             else -> colors.card.copy(alpha = 0.6f)
         },
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
         label = "day_container"
     )
     val contentColor = when {
+        !enabled -> colors.textMuted.copy(alpha = 0.4f)
         isSelected -> colors.background
-        hasWork -> colors.primary
+        hasWork -> colors.background
         else -> colors.textPrimary.copy(alpha = 0.6f)
     }
     val borderColor = when {
+        !enabled -> colors.borderSubtle.copy(alpha = 0.1f)
         isSelected -> colors.primary.copy(alpha = 0.5f)
-        hasWork -> colors.primary.copy(alpha = 0.2f)
+        hasWork -> colors.income.copy(alpha = 0.2f)
         else -> colors.borderSubtle
     }
 
     Surface(
-        onClick = onClick,
+        onClick = if (enabled) onClick else ({}),
+        enabled = enabled,
         shape = RoundedCornerShape(NexTheme.radius.md),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
@@ -156,8 +184,8 @@ private fun DayItem(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            }
-    ) {
+                alpha = if (enabled) 1f else 0.6f
+            }) {
         Column(
             modifier = Modifier.padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -175,58 +203,6 @@ private fun DayItem(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = if (hasWork || isSelected) FontWeight.Bold else FontWeight.SemiBold,
                 color = contentColor
-            )
-        }
-    }
-}
-
-@Composable
-private fun WorkLogSmallItem(
-    workLog: WorkLog,
-    onClick: () -> Unit
-) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(NexTheme.radius.md),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.borderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = spacing.md, vertical = spacing.sm)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(colors.primary, CircleShape)
-            )
-
-            Spacer(modifier = Modifier.width(spacing.md))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = workLog.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = workLog.category,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textMuted
-                )
-            }
-
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = colors.textMuted.copy(alpha = 0.4f),
-                modifier = Modifier.size(16.dp)
             )
         }
     }
@@ -251,10 +227,61 @@ private fun EmptyWorkState() {
 private fun isSameDay(millis: Long, otherMillis: Long): Boolean {
     val left = Calendar.getInstance().apply { timeInMillis = millis }
     val right = Calendar.getInstance().apply { timeInMillis = otherMillis }
-    return left.get(Calendar.YEAR) == right.get(Calendar.YEAR) &&
-        left.get(Calendar.DAY_OF_YEAR) == right.get(Calendar.DAY_OF_YEAR)
+    return left.get(Calendar.YEAR) == right.get(Calendar.YEAR) && left.get(Calendar.DAY_OF_YEAR) == right.get(
+        Calendar.DAY_OF_YEAR
+    )
 }
 
 private fun Long.toTimeStr(): String {
     return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(this))
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun WeeklyWorkCalendarPreview() {
+    val sampleWorkLogs = listOf(
+        WorkLog(
+            id = 1,
+            networkEntityId = 1,
+            title = "Modern House Design",
+            category = "Architecture",
+            date = System.currentTimeMillis(),
+            status = "In Progress",
+            income = 50000.0,
+            paidAmount = 20000.0
+        ), WorkLog(
+            id = 2,
+            networkEntityId = 2,
+            title = "Garden Landscape",
+            category = "Exterior",
+            date = System.currentTimeMillis(),
+            status = "Pending",
+            income = 15000.0,
+            paidAmount = 5000.0
+        ), WorkLog(
+            id = 3,
+            networkEntityId = 1,
+            title = "Interior Renovation",
+            category = "Interior",
+            date = System.currentTimeMillis() + 86400000, // Tomorrow
+            status = "Confirmed",
+            income = 30000.0,
+            paidAmount = 10000.0
+        ), WorkLog(
+            id = 4,
+            networkEntityId = 1,
+            title = "Cancelled Project",
+            category = "Interior",
+            date = System.currentTimeMillis(),
+            status = "Cancelled",
+            income = 10000.0,
+            paidAmount = 0.0
+        )
+    )
+
+    NexTrackTheme {
+        Surface(color = NexTheme.colors.background) {
+            WeeklyWorkCalendar(workLogs = sampleWorkLogs, onWorkClick = {}, onViewAll = {})
+        }
+    }
 }

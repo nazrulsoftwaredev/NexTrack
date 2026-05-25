@@ -8,7 +8,7 @@ import androidx.navigation.navArgument
 import com.nazrul.nextrack.features.work.AddWorkScreen
 import com.nazrul.nextrack.features.work.AllWorksScreen
 import com.nazrul.nextrack.features.work.WorkScreen
-import com.nazrul.nextrack.features.work.details.ProjectDetailsScreen
+import com.nazrul.nextrack.features.work.details.WorkDetailsScreen
 import com.nazrul.nextrack.features.work.details.FinishProjectScreen
 import com.nazrul.nextrack.features.work.workflow.WorkflowSettingsScreen
 import com.nazrul.nextrack.navigation.Screen
@@ -60,7 +60,7 @@ fun NavGraphBuilder.workGraph(
         exitTransition = { NavTransitions.pushExit },
         popEnterTransition = { NavTransitions.popEnter },
         popExitTransition = { NavTransitions.popExit }) {
-        ProjectDetailsScreen(
+        WorkDetailsScreen(
             onBack = { navigator.back() },
             onNavigateToEdit = { id -> navigator.navigateSub(Screen.EditProject.createRoute(id)) },
             onNavigateToFinish = { id -> navigator.navigateSub(Screen.FinishProject.createRoute(id)) })

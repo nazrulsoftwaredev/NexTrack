@@ -24,4 +24,15 @@ data class DashboardUiState(
     val activeGoals: List<Goal> = emptyList(),
     val networkEntities: List<NetworkEntity> = emptyList(),
     val isLoading: Boolean = true,
-)
+    val netMonthly: Double = 0.0,
+    val savingsRate: Float = 0f,
+) {
+    fun isEmpty(): Boolean = wallets.isEmpty() &&
+            recentTransactions.isEmpty() &&
+            recentTimeline.isEmpty() &&
+            activeGoals.isEmpty() &&
+            monthlyIncome == 0.0 &&
+            monthlyExpense == 0.0 &&
+            pendingReceivables == 0.0 &&
+            pendingPayables == 0.0
+}

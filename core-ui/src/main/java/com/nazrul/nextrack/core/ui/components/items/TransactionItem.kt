@@ -1,4 +1,4 @@
-package com.nazrul.nextrack.core.ui.components
+package com.nazrul.nextrack.core.ui.components.items
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -21,8 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -188,4 +190,21 @@ private fun formatDateTime(timestamp: Long): String {
     )
 
     return formatter.format(date)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun TransactionItemPreview() {
+    NexTrackTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            AppTransactionItem(
+                category = "Salary",
+                note = "November",
+                amount = "৳50,000",
+                timestamp = System.currentTimeMillis(),
+                type = "income",
+                onClick = {}
+            )
+        }
+    }
 }

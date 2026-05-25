@@ -45,8 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import kotlin.math.roundToInt
 
@@ -80,14 +82,15 @@ fun HeroBalanceCard(
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
-    // Cache gradient brushes to prevent graphics allocation overhead during animations
     val cardBackgroundGradient = remember(colors.primary, colors.primaryVariant) {
         Brush.linearGradient(
             colors = listOf(
                 colors.primary,
                 colors.primaryVariant,
                 colors.primary.copy(alpha = GRADIENT_ALPHA_MODIFIER)
-            )
+            ),
+            start = androidx.compose.ui.geometry.Offset(0f, 0f),
+            end = androidx.compose.ui.geometry.Offset(1000f, 1000f)
         )
     }
 
@@ -100,7 +103,6 @@ fun HeroBalanceCard(
         )
     }
 
-    // Single-pass direct entrance progress tracking
     val entranceProgress by animateFloatAsState(
         targetValue = TARGET_ANIMATION_VALUE,
         animationSpec = BalanceAnimSpec,
@@ -118,7 +120,8 @@ fun HeroBalanceCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(NexTheme.radius.xl),
         color = Color.Transparent,
-        border = BorderStroke(BORDER_THICKNESS_DP.dp, Color.White.copy(alpha = BORDER_ALPHA))
+        border = BorderStroke(BORDER_THICKNESS_DP.dp, Color.White.copy(alpha = BORDER_ALPHA)),
+        shadowElevation = 8.dp
     ) {
         Box(modifier = Modifier.background(brush = cardBackgroundGradient)) {
             Box(
@@ -134,14 +137,14 @@ fun HeroBalanceCard(
                     onToggleVisibility = onToggleVisibility
                 )
 
-                Spacer(Modifier.height(spacing.sm))
+                Spacer(Modifier.height(spacing.lg))
 
                 BalanceSection(
                     balance = calculatedBalance,
                     isVisible = state.isVisible
                 )
 
-                Spacer(Modifier.height(spacing.sm))
+                Spacer(Modifier.height(spacing.md))
 
                 MonthlyTrend(
                     netMonthly = state.netMonthly,
@@ -288,6 +291,7 @@ private fun StatsRow(
             amount = monthlyIncome,
             icon = Icons.Rounded.ArrowDownward,
             isVisible = isVisible,
+            accentColor = Color(COLOR_HEX_TREND_POSITIVE),
             modifier = Modifier.weight(1f)
         )
 
@@ -303,6 +307,7 @@ private fun StatsRow(
             amount = monthlyExpense,
             icon = Icons.Rounded.ArrowUpward,
             isVisible = isVisible,
+            accentColor = Color(COLOR_HEX_TREND_NEGATIVE),
             modifier = Modifier.weight(1f)
         )
     }
@@ -314,6 +319,7 @@ private fun FlowStat(
     amount: Double,
     icon: ImageVector,
     isVisible: Boolean,
+    accentColor:Color,
     modifier: Modifier = Modifier
 ) {
     val formattedAmount = remember(amount, isVisible) {
@@ -327,13 +333,13 @@ private fun FlowStat(
         Box(
             modifier = Modifier
                 .size(ICON_CONTAINER_SIZE_DP.dp)
-                .background(Color.White.copy(alpha = CHIP_BACKGROUND_ALPHA), CircleShape),
+                .background(accentColor.copy(alpha = CHIP_BACKGROUND_ALPHA), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = accentColor,
                 modifier = Modifier.size(ICON_SIZE_DP.dp)
             )
         }
@@ -391,3 +397,60 @@ private const val COLOR_HEX_TREND_NEGATIVE = 0xFFFF5252
 
 private const val OBFUSCATED_CURRENCY_STRING = "৳ ****"
 private const val OBFUSCATED_STAT_STRING = "****"
+
+@Preview(showBackground = true)
+@Composable
+private fun HeroBalanceCardPreview() {
+    NexTrackTheme {
+        HeroBalanceCard(
+            state = HeroBalanceUiState(
+                totalBalance = 125000.0,
+                netMonthly = 45000.0,
+                savingsRate = 0.35f,
+                monthlyIncome = 150000.0,
+                monthlyExpense = 105000.0,
+                isVisible = true
+            ),
+            onToggleVisibility = {},
+            onClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HeroBalanceCardHiddenPreview() {
+    NexTrackTheme {
+        HeroBalanceCard(
+            state = HeroBalanceUiState(
+                totalBalance = 125000.0,
+                netMonthly = 45000.0,
+                savingsRate = 0.35f,
+                monthlyIncome = 150000.0,
+                monthlyExpense = 105000.0,
+                isVisible = false
+            ),
+            onToggleVisibility = {},
+            onClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HeroBalanceCardNegativePreview() {
+    NexTrackTheme {
+        HeroBalanceCard(
+            state = HeroBalanceUiState(
+                totalBalance = 85000.0,
+                netMonthly = -5000.0,
+                savingsRate = -0.05f,
+                monthlyIncome = 95000.0,
+                monthlyExpense = 100000.0,
+                isVisible = true
+            ),
+            onToggleVisibility = {},
+            onClick = {}
+        )
+    }
+}

@@ -9,7 +9,8 @@ import com.nazrul.nextrack.core.domain.money.Money
 fun WalletEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "name" to name, "type" to type,
     "accountNumber" to accountNumber, "balance" to balance, "isDefault" to isDefault,
-    "initialBalance" to initialBalance, "isRemovable" to isRemovable
+    "initialBalance" to initialBalance, "isRemovable" to isRemovable,
+    "createdAt" to createdAt, "updatedAt" to updatedAt, "isDeleted" to isDeleted
 )
 
 fun NetworkEntity.toMap(): Map<String, Any?> = mapOf(
@@ -32,7 +33,8 @@ fun NetworkEntity.toMap(): Map<String, Any?> = mapOf(
 fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "networkEntityId" to networkEntityId, "title" to title,
     "description" to description, "category" to category, "location" to location,
-    "date" to date, "income" to income, "advancePaid" to advancePaid, "expense" to expense,
+    "date" to date, "startTime" to startTime, "endTime" to endTime,
+    "income" to income, "advancePaid" to advancePaid, "expense" to expense,
     "workerCost" to workerCost, "equipmentCost" to equipmentCost,
     "transportCost" to transportCost, "paidAmount" to paidAmount,
     "status" to status, "priority" to priority,
@@ -43,14 +45,16 @@ fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
 fun WorkLogStepEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "workLogId" to workLogId, "title" to title,
     "description" to description, "stepOrder" to stepOrder,
-    "isCompleted" to isCompleted, "completedAt" to completedAt
+    "isCompleted" to isCompleted, "completedAt" to completedAt,
+    "updatedAt" to updatedAt, "isDeleted" to isDeleted
 )
 
 fun TransactionEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "walletId" to walletId, "networkEntityId" to networkEntityId,
     "workLogId" to workLogId, "amount" to amount, "fee" to fee, "date" to date,
     "category" to category, "note" to note, "type" to type, "transactionId" to transactionId,
-    "balanceAfter" to balanceAfter, "merchant" to merchant
+    "balanceAfter" to balanceAfter, "merchant" to merchant,
+    "updatedAt" to updatedAt, "isDeleted" to isDeleted
 )
 
 fun DueEntity.toMap(): Map<String, Any?> = mapOf(
@@ -78,7 +82,8 @@ fun TimelineEntity.toMap(): Map<String, Any?> = mapOf(
 fun GoalEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "title" to title, "targetAmount" to targetAmount,
     "currentAmount" to currentAmount, "deadline" to deadline,
-    "createdAt" to createdAt, "isCompleted" to isCompleted, "color" to color
+    "createdAt" to createdAt, "isCompleted" to isCompleted, "color" to color,
+    "updatedAt" to updatedAt, "isDeleted" to isDeleted
 )
 
 fun ItemEntity.toMap(): Map<String, Any?> = mapOf(

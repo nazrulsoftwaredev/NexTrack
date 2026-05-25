@@ -44,7 +44,8 @@ data class WorkflowStepEntity(
     tableName = "work_log_steps",
     indices = [
         Index("workLogId"),
-        Index("workLogId", "title", unique = true)
+        Index("workLogId", "title", unique = true),
+        Index(value = ["isDeleted", "workLogId"])
     ]
 )
 data class WorkLogStepEntity(
@@ -55,7 +56,13 @@ data class WorkLogStepEntity(
     val description: String = "",
     val stepOrder: Int,
     val isCompleted: Boolean = false,
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "SYNCED")
+    val syncState: String = "SYNCED",
+    @ColumnInfo(defaultValue = "0")
+    val isDeleted: Boolean = false
 )
 
 data class WorkflowTemplateWithSteps(
@@ -92,7 +99,8 @@ fun WorkLogStepEntity.toModel() = WorkLogStep(
     description = description,
     order = stepOrder,
     isCompleted = isCompleted,
-    completedAt = completedAt
+    completedAt = completedAt,
+    isDeleted = isDeleted
 )
 
 fun WorkflowTemplate.toEntity() = WorkflowTemplateEntity(
@@ -116,5 +124,6 @@ fun WorkLogStep.toEntity() = WorkLogStepEntity(
     description = description,
     stepOrder = order,
     isCompleted = isCompleted,
-    completedAt = completedAt
+    completedAt = completedAt,
+    isDeleted = isDeleted
 )

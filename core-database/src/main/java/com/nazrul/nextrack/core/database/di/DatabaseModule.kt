@@ -14,6 +14,9 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 import com.nazrul.nextrack.core.database.dao.*
+import com.nazrul.nextrack.core.database.migration.MIGRATION_37_38
+import com.nazrul.nextrack.core.database.migration.MIGRATION_38_39
+import com.nazrul.nextrack.core.database.migration.MIGRATION_39_40
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
@@ -501,6 +504,12 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_35_36 = object : Migration(35, 36) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // No-op migration to fill the gap
+        }
+    }
+
     private val MIGRATION_36_37 = object : Migration(36, 37) {
         override fun migrate(db: SupportSQLiteDatabase) {
             // Create sync_metadata table
@@ -555,8 +564,8 @@ object DatabaseModule {
                 MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
                 MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
                 MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
-                MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_36_37,
-                com.nazrul.nextrack.core.database.migration.MIGRATION_37_38
+                MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, 
+                MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40
             )
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {

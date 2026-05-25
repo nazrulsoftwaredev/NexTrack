@@ -7,6 +7,7 @@ data class Goal(
     val currentAmount: Double = 0.0,
     val deadline: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
     val isCompleted: Boolean = false,
     val color: Int = 0xFF00E676.toInt()
 ) {

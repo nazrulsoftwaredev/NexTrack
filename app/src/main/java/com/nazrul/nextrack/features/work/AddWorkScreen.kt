@@ -22,7 +22,9 @@ import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.components.textField.InputSearchTextField
+import androidx.compose.ui.tooling.preview.Preview
 import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.ui.shell.AppShellState
 import java.text.SimpleDateFormat
 import java.util.*
@@ -40,14 +42,51 @@ fun AddWorkScreen(
     shellState: AppShellState? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-
     val currentOnBack by rememberUpdatedState(onBack)
 
     LaunchedEffect(uiState.savedSuccessfully) {
         if (uiState.savedSuccessfully) currentOnBack()
     }
+
+    AddWorkScreenContent(
+        date = date,
+        uiState = uiState,
+        onBack = onBack,
+        onSetDate = viewModel::setDate,
+        onSaveWork = viewModel::saveWork,
+        shellState = shellState
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddWorkScreenContent(
+    date: Long = System.currentTimeMillis(),
+    uiState: AddWorkUiState,
+    onBack: () -> Unit,
+    onSetDate: (Long) -> Unit,
+    onSaveWork: (
+        networkEntityId: Long,
+        title: String,
+        category: String,
+        description: String,
+        status: String,
+        location: String,
+        priority: String,
+        income: Double,
+        advancePaid: Double,
+        workerCost: Double,
+        equipmentCost: Double,
+        transportCost: Double,
+        progress: Int,
+        notes: String
+    ) -> Unit,
+    shellState: AppShellState? = null
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+
+    val currentOnBack by rememberUpdatedState(onBack)
 
     // ───────────────── FORM STATE ─────────────────
     var title by rememberSaveable { mutableStateOf("") }
@@ -100,7 +139,7 @@ fun AddWorkScreen(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
                         selectedDate = it
-                        viewModel.setDate(it)
+                        onSetDate(it)
                     }
                     showDatePicker = false
                 }) { Text("OK") }
@@ -121,19 +160,6 @@ fun AddWorkScreen(
             AppTopBar(
                 title = "Create Project",
                 subtitle = "Minimal workflow",
-                forceShowProfile = true,
-                userInitials = shellState?.userInitials ?: "U",
-                userPhotoUrl = shellState?.userPhotoUrl,
-                onProfileClick = shellState?.onProfileClick ?: {},
-                navigationIcon = {
-                    IconButton(onClick = currentOnBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            null,
-                            tint = colors.textPrimary
-                        )
-                    }
-                }
             )
         },
 
@@ -145,21 +171,21 @@ fun AddWorkScreen(
                             val finalCategory =
                                 selectedCategory.ifBlank { categoryQuery.ifBlank { "Other" } }
 
-                            viewModel.saveWork(
-                                networkEntityId = client.id,
-                                title = title,
-                                category = finalCategory,
-                                description = "",
-                                status = "Pending",
-                                location = location,
-                                priority = priority,
-                                income = 0.0,
-                                advancePaid = 0.0,
-                                workerCost = 0.0,
-                                equipmentCost = 0.0,
-                                transportCost = 0.0,
-                                progress = 0,
-                                notes = ""
+                            onSaveWork(
+                                client.id,
+                                title,
+                                finalCategory,
+                                "",
+                                "Pending",
+                                location,
+                                priority,
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0,
+                                0,
+                                ""
                             )
                         }
                     },
@@ -367,5 +393,35 @@ private fun SuggestionContainer(content: @Composable () -> Unit) {
         ) {
             content()
         }
+    }
+}
+/* ───────────────── PREVIEW ───────────────── */
+
+@Preview(showBackground = true)
+@Composable
+private fun AddWorkScreenPreview() {
+    NexTrackTheme {
+        AddWorkScreenContent(
+            uiState = AddWorkUiState(
+                networkEntities = listOf(
+                    NetworkEntity(
+                        id = 1,
+                        name = "John Doe",
+                        phone = "123456789",
+                        relationshipType = "Client"
+                    ),
+                    NetworkEntity(
+                        id = 2,
+                        name = "Jane Smith",
+                        phone = "987654321",
+                        relationshipType = "Client"
+                    )
+                ),
+                workflowCategories = listOf("Event", "CCTV", "Repair")
+            ),
+            onBack = {},
+            onSetDate = {},
+            onSaveWork = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
+        )
     }
 }

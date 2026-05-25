@@ -11,6 +11,7 @@ fun GoalEntity.toExternalModel() = Goal(
     currentAmount = Money.toAmount(currentAmount),
     deadline = deadline,
     createdAt = createdAt,
+    updatedAt = updatedAt,
     isCompleted = isCompleted,
     color = color
 )
@@ -22,6 +23,7 @@ fun Goal.toEntity() = GoalEntity(
     currentAmount = Money.toCents(currentAmount),
     deadline = deadline,
     createdAt = createdAt,
+    updatedAt = updatedAt,
     isCompleted = isCompleted,
     color = color
 )

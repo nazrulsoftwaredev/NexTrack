@@ -11,17 +11,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Transaction
-import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import com.nazrul.nextrack.features.wallet.components.*
-import com.nazrul.nextrack.features.wallet.data.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nazrul.nextrack.core.ui.components.items.AppTransactionItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
