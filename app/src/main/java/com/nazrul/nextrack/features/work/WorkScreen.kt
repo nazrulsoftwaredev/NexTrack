@@ -192,17 +192,17 @@ fun WorkScreenContent(
         /**
          * HERO SECTION
          */
-        item {
-            AppHeroCard(
-                title = "",
-                subtitle = "",
-                icon = Icons.Rounded.Analytics,
-                mainLabel = "Total Profit",
-                mainValue = stats.totalProfit.formatToBDT(),
-                badgeValue = projects.size.toString(),
-                badgeLabel = "Projects"
-            )
-        }
+//        item {
+//            AppHeroCard(
+//                title = "",
+//                subtitle = "",
+//                icon = Icons.Rounded.Analytics,
+//                mainLabel = "Total Profit",
+//                mainValue = stats.totalProfit.formatToBDT(),
+//                badgeValue = projects.size.toString(),
+//                badgeLabel = "Projects"
+//            )
+//        }
 
         item {
             Spacer(modifier = Modifier.height(spacing.xs))
