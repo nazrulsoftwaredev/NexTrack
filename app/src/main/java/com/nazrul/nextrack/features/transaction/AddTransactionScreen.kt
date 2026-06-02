@@ -244,12 +244,21 @@ fun AddTransactionContent(
                 text = "Confirm $type",
                 onClick = {
                     val amt = amount.toDoubleOrNull() ?: 0.0
-                    selectedWallet?.let {
-                        onAddTransaction(it.id, amt, type, category, note)
+                    val wallet = selectedWallet
+                    val categoryTrimmed = category.trim()
+
+                    if (wallet == null) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a wallet")
+                    } else if (amount.isBlank() || amt <= 0) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Amount must be greater than zero")
+                    } else if (categoryTrimmed.isEmpty()) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error(if (type == "Income") "Please enter a source" else "Please enter an item/category")
+                    } else {
+                        onAddTransaction(wallet.id, amt, type, categoryTrimmed, note.trim())
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null && category.isNotEmpty(),
+                enabled = true,
                 containerColor = if (type == "Income") colors.success else colors.primary,
                 contentColor = Color.White
             )

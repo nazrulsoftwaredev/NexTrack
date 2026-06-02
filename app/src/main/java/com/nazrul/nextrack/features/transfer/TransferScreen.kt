@@ -180,18 +180,33 @@ fun TransferScreen(
             AppButton(
                 text = "Confirm Transfer",
                 onClick = {
+                    val from = fromWallet
+                    val to = toWallet
                     val amt = amount.toDoubleOrNull() ?: 0.0
                     val f = fee.toDoubleOrNull() ?: 0.0
-                    if (fromWallet != null && toWallet != null && amt > 0) {
-                        viewModel.transfer(fromWallet!!.id, toWallet!!.id, amt, f, note)
+
+                    if (from == null) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a source wallet")
+                    } else if (to == null) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a destination wallet")
+                    } else if (from.id == to.id) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Source and destination wallets must be different")
+                    } else if (isBkashToBank && transferMethod == null) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a transfer method")
+                    } else if (amount.isBlank() || amt <= 0.0) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Transfer amount must be greater than zero")
+                    } else if (fee.isNotEmpty() && fee.toDoubleOrNull() == null) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please enter a valid numeric fee")
+                    } else if (f < 0.0) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Fee cannot be negative")
+                    } else if (from.balance < (amt + f)) {
+                        com.nazrul.nextrack.core.ui.components.ToastChannel.error("Insufficient balance in source wallet")
                     } else {
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Select wallets and enter a valid amount.")
-                        }
+                        viewModel.transfer(from.id, to.id, amt, f, note.trim())
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = fromWallet != null && toWallet != null && amount.isNotEmpty() && (!isBkashToBank || transferMethod != null)
+                enabled = true
             )
         }
     }

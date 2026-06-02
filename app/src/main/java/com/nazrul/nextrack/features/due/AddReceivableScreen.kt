@@ -98,20 +98,27 @@ fun AddReceivableScreen(
             ) {
                 AppButton(
                     text = "Save Receivable",
-                    enabled = selectedEntity != null && amount.isNotBlank(),
+                    enabled = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = spacing.lg, vertical = spacing.md)
                         .navigationBarsPadding()
                         .height(56.dp),
                     onClick = {
-                        selectedEntity?.let { entity ->
+                        val entity = selectedEntity
+                        val amt = amount.toDoubleOrNull() ?: 0.0
+
+                        if (entity == null) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a person who owes you")
+                        } else if (amount.isBlank() || amt <= 0.0) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Amount must be greater than zero")
+                        } else {
                             viewModel.addDue(
                                 person = entity,
-                                amount = amount.toDoubleOrNull() ?: 0.0,
+                                amount = amt,
                                 dueDate = dueDate,
                                 type = DueType.Receivable,
-                                notes = notes,
+                                notes = notes.trim(),
                                 workLogId = selectedProject?.id
                             )
                             onBack()

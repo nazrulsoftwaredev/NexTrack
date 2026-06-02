@@ -281,33 +281,51 @@ private fun AddWorkScreenContent(
                     text = if (uiState.isSaving) "Creating..."
                     else "Create Project",
                     onClick = {
+                        val titleTrimmed = title.trim()
                         val categoryValue = selectedCategory.ifBlank { categoryQuery }.trim()
-                        if (categoryValue.isBlank()) {
+                        val client = selectedClient
+                        val budgetVal = budget.toDoubleOrNull() ?: 0.0
+                        val advanceVal = advancePaid.toDoubleOrNull() ?: 0.0
+
+                        if (titleTrimmed.isBlank()) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Project title is required")
+                        } else if (client == null) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a client from suggestions")
+                        } else if (categoryValue.isBlank()) {
                             com.nazrul.nextrack.core.ui.components.ToastChannel.error("Project category is required")
+                        } else if (budget.isNotEmpty() && budget.toDoubleOrNull() == null) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please enter a valid numeric budget")
+                        } else if (budgetVal < 0) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Budget cannot be negative")
+                        } else if (advancePaid.isNotEmpty() && advancePaid.toDoubleOrNull() == null) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please enter a valid numeric advance payment")
+                        } else if (advanceVal < 0) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Advance payment cannot be negative")
+                        } else if (advanceVal > 0 && selectedWallet == null) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a payment wallet for the advance payment")
+                        } else if (advanceVal > budgetVal && budgetVal > 0.0) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Advance payment cannot be greater than the budget")
                         } else {
-                            selectedClient?.let { client ->
-                                onSaveWork(
-                                    client.id,
-                                    title,
-                                    categoryValue,
-                                    "",
-                                    "Pending",
-                                    location,
-                                    priority,
-                                    budget.toDoubleOrNull() ?: 0.0,
-                                    advancePaid.toDoubleOrNull() ?: 0.0,
-                                    0.0,
-                                    0.0,
-                                    0.0,
-                                    0,
-                                    notes,
-                                    selectedWallet?.id
-                                )
-                            }
+                            onSaveWork(
+                                client.id,
+                                titleTrimmed,
+                                categoryValue,
+                                "",
+                                "Pending",
+                                location.trim(),
+                                priority,
+                                budgetVal,
+                                advanceVal,
+                                0.0,
+                                0.0,
+                                0.0,
+                                0,
+                                notes.trim(),
+                                selectedWallet?.id
+                            )
                         }
                     },
-                    enabled = title.isNotBlank() && selectedClient != null && !uiState.isSaving &&
-                            (advancePaid.toDoubleOrNull() ?: 0.0 == 0.0 || selectedWallet != null),
+                    enabled = !uiState.isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(

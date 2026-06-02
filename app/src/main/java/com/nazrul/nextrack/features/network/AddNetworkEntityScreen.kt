@@ -111,7 +111,7 @@ fun AddNetworkEntityScreen(
             ) {
                 AppButton(
                     text = "Save Contact",
-                    enabled = !attempted || formValid,
+                    enabled = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = spacing.lg, vertical = spacing.md)
@@ -119,21 +119,34 @@ fun AddNetworkEntityScreen(
                         .height(56.dp),
                     onClick = {
                         attempted = true
-                        if (!formValid) return@AppButton
-                        viewModel.addEntity(
-                            NetworkEntity(
-                                name = name.trim(),
-                                phone = phone.trim(),
-                                whatsapp = phone.trim().ifBlank { null },
-                                email = email.ifBlank { null },
-                                relationshipType = relationshipType,
-                                companyName = companyName.ifBlank { null },
-                                jobTitle = jobTitle.ifBlank { null },
-                                address = address.trim(),
-                                notes = notes.trim()
+                        val nameTrimmed = name.trim()
+                        val phoneTrimmed = phone.trim()
+                        val emailTrimmed = email.trim()
+
+                        if (nameTrimmed.isBlank()) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Name is required")
+                        } else if (phoneTrimmed.isBlank()) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Phone number is required")
+                        } else if (phoneTrimmed.length < 10) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Phone number must be at least 10 digits")
+                        } else if (emailTrimmed.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(emailTrimmed).matches()) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Invalid email format")
+                        } else {
+                            viewModel.addEntity(
+                                NetworkEntity(
+                                    name = nameTrimmed,
+                                    phone = phoneTrimmed,
+                                    whatsapp = phoneTrimmed,
+                                    email = emailTrimmed.ifBlank { null },
+                                    relationshipType = relationshipType,
+                                    companyName = companyName.trim().ifBlank { null },
+                                    jobTitle = jobTitle.trim().ifBlank { null },
+                                    address = address.trim(),
+                                    notes = notes.trim()
+                                )
                             )
-                        )
-                        onBack()
+                            onBack()
+                        }
                     }
                 )
             }

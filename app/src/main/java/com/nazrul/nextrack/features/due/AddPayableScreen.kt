@@ -123,18 +123,26 @@ fun AddPayableContent(
             ) {
                 AppButton(
                     text = if (subType == PayableSubType.Store) "Create Store Due" else "Save Payable",
-                    enabled = selectedEntity != null && (subType == PayableSubType.Store || amount.isNotBlank()),
+                    enabled = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = spacing.lg, vertical = spacing.md)
                         .navigationBarsPadding()
                         .height(56.dp),
                     onClick = {
-                        selectedEntity?.let { entity ->
-                            val finalAmount = if (subType == PayableSubType.Store) 0.0 else (amount.toDoubleOrNull() ?: 0.0)
+                        val entity = selectedEntity
+                        val amt = amount.toDoubleOrNull() ?: 0.0
+                        
+                        if (entity == null) {
+                            val msg = if (subType == PayableSubType.Store) "Please select a store" else "Please select a person"
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error(msg)
+                        } else if (subType == PayableSubType.Individual && (amount.isBlank() || amt <= 0.0)) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Amount must be greater than zero")
+                        } else {
+                            val finalAmount = if (subType == PayableSubType.Store) 0.0 else amt
                             val finalDate = if (subType == PayableSubType.Store) System.currentTimeMillis() else dueDate
                             
-                            onAddDue(entity, finalAmount, finalDate, DueType.Payable, subType, notes)
+                            onAddDue(entity, finalAmount, finalDate, DueType.Payable, subType, notes.trim())
                         }
                     }
                 )
