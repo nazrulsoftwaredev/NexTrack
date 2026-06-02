@@ -28,6 +28,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +67,7 @@ fun WorkflowSettingsScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var sortMode by rememberSaveable { mutableStateOf(WorkflowSortMode.RECENT) }
+    var showSortSheet by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
 
@@ -132,61 +134,65 @@ fun WorkflowSettingsScreen(
             return@NexTrackScaffold
         }
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding = PaddingValues(
-                start = spacing.xl, end = spacing.xl, top = spacing.md, bottom = 120.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .background(colors.background)
         ) {
-
-            item(key = "search") {
-                AppTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    label = "Search Workflow",
-                    placeholder = "Search by name or category",
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.Search, contentDescription = null
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Search
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+            // Search and Filter inline
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.xl, vertical = spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                AppSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search workflows...",
+                    modifier = Modifier.weight(1f)
+                )
+                AppFilterButton(
+                    onClick = { showSortSheet = true },
+                    isActive = sortMode != WorkflowSortMode.RECENT
                 )
             }
 
-            item(key = "sort") {
-                WorkflowSortSection(
-                    selected = sortMode, onSelected = { sortMode = it })
-            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = spacing.xl, end = spacing.xl, top = spacing.xs, bottom = 120.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
 
-            if (categories.size > 1) {
-                item(key = "categories") {
-                    WorkflowCategorySection(
-                        categories = categories, templates = templates
-                    )
+                if (categories.size > 1) {
+                    item(key = "categories") {
+                        WorkflowCategorySection(
+                            categories = categories, templates = templates
+                        )
+                    }
                 }
-            }
 
-            items(
-                items = filteredTemplates, key = { it.id }) { template ->
+                items(
+                    items = filteredTemplates, key = { it.id }) { template ->
 
-                WorkflowCard(template = template, onClick = {
-                    selectedTemplate = template
-                }, onLongPress = {
-                    longPressTemplate = template
-                })
-            }
+                    WorkflowCard(template = template, onClick = {
+                        selectedTemplate = template
+                    }, onLongPress = {
+                        longPressTemplate = template
+                    })
+                }
 
-            item(key = "empty-search") {
-                AnimatedVisibility(
-                    visible = filteredTemplates.isEmpty(), enter = fadeIn(), exit = fadeOut()
-                ) {
-                    EmptySearchResult(searchQuery)
+                item(key = "empty-search") {
+                    AnimatedVisibility(
+                        visible = filteredTemplates.isEmpty(), enter = fadeIn(), exit = fadeOut()
+                    ) {
+                        EmptySearchResult(searchQuery)
+                    }
                 }
             }
         }
@@ -272,38 +278,76 @@ fun WorkflowSettingsScreen(
                 selectedTemplate = null
             })
     }
+
+    if (showSortSheet) {
+        SortBottomSheet(
+            currentSort = sortMode,
+            onSortSelected = { sortMode = it },
+            onDismiss = { showSortSheet = false }
+        )
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WorkflowSortSection(
-    selected: WorkflowSortMode, onSelected: (WorkflowSortMode) -> Unit
+private fun SortBottomSheet(
+    currentSort: WorkflowSortMode,
+    onSortSelected: (WorkflowSortMode) -> Unit,
+    onDismiss: () -> Unit
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
 
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-    ) {
-        items(
-            items = WorkflowSortMode.entries, key = { it.name }) { mode ->
-
-            FilterChip(
-                selected = selected == mode, onClick = { onSelected(mode) }, label = {
-                Text(
-                    text = mode.label, fontSize = 12.sp
-                )
-            }, border = FilterChipDefaults.filterChipBorder(
-                enabled = true,
-                selected = selected == mode,
-                borderColor = colors.border,
-                selectedBorderColor = colors.primary
-            ), colors = FilterChipDefaults.filterChipColors(
-                containerColor = colors.surface,
-                selectedContainerColor = colors.primary.copy(alpha = 0.12f),
-                labelColor = colors.textSecondary,
-                selectedLabelColor = colors.primary
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.xxl)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            Text(
+                "Sort Workflows",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
             )
-            )
+            Spacer(Modifier.height(spacing.xs))
+            WorkflowSortMode.entries.forEach { mode ->
+                val selected = currentSort == mode
+                Surface(
+                    onClick = {
+                        onSortSelected(mode)
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(radius.md),
+                    color = if (selected) colors.primary.copy(alpha = 0.08f) else Color.Transparent,
+                    border = BorderStroke(1.dp, if (selected) colors.primary.copy(alpha = 0.2f) else Color.Transparent)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = mode.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) colors.primary else colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

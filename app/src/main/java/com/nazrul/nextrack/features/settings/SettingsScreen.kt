@@ -298,12 +298,8 @@ fun DataStorageSettingsScreen(
     val radius = NexTheme.radius
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val showSeedingToast by viewModel.showSeedingCompleteToast.collectAsStateWithLifecycle()
     val showDataClearedToast by viewModel.showDataClearedToast.collectAsStateWithLifecycle()
-    val seedingError by viewModel.seedingError.collectAsStateWithLifecycle()
-    val isSeeding by viewModel.isSeeding.collectAsStateWithLifecycle()
     
-    var showSeedingDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
 
     NexTrackScaffold(
@@ -318,24 +314,17 @@ fun DataStorageSettingsScreen(
             )
         },
         snackbarHost = {
-            if (showSeedingToast || showDataClearedToast || seedingError != null) {
+            if (showDataClearedToast) {
                 Snackbar(
                     modifier = Modifier.padding(spacing.lg),
-                    containerColor = if (seedingError != null) colors.error else colors.success,
+                    containerColor = colors.success,
                     contentColor = Color.White,
                     shape = RoundedCornerShape(radius.md)
                 ) {
-                    Text(
-                        when {
-                            showSeedingToast -> "Dummy data seeded successfully"
-                            showDataClearedToast -> "All application data cleared"
-                            seedingError != null -> "Seeding failed: $seedingError"
-                            else -> ""
-                        }
-                    )
+                    Text("All application data cleared")
                 }
-                LaunchedEffect(showSeedingToast, showDataClearedToast, seedingError) {
-                    kotlinx.coroutines.delay(if (seedingError != null) 5000 else 2000)
+                LaunchedEffect(showDataClearedToast) {
+                    kotlinx.coroutines.delay(2000)
                     viewModel.dismissToast()
                 }
             }
@@ -358,14 +347,6 @@ fun DataStorageSettingsScreen(
             Spacer(Modifier.height(spacing.xxl))
 
             SettingsSection(title = "Danger Zone") {
-                ActionRow(
-                    Icons.Default.Science, 
-                    "Seed Dummy Data", 
-                    "Insert tiny amount of test data", 
-                    if (isSeeding) "Seeding..." else "Seed"
-                ) {
-                    if (!isSeeding) showSeedingDialog = true
-                }
                 ActionRow(Icons.Default.DeleteForever, "Clear All Data", "Wipe all local database tables", "Wipe") {
                     showClearDataDialog = true
                 }
@@ -373,18 +354,6 @@ fun DataStorageSettingsScreen(
         }
     }
 
-    if (showSeedingDialog) {
-        ConfirmDialog(
-            "Seed Dummy Data?", 
-            "This will insert a very small amount of test data to verify system health.", 
-            "Seed Data", 
-            { 
-                showSeedingDialog = false
-                viewModel.seedDummyData() 
-            }, 
-            { showSeedingDialog = false }
-        )
-    }
     if (showClearDataDialog) {
         ConfirmDialog(
             "Wipe All Data?", 

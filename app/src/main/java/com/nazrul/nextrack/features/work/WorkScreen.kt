@@ -313,13 +313,16 @@ private fun EmptyProjectsCard() {
                 text = "No projects available",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = colors.textPrimary
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center
             )
 
             Text(
                 text = "Create your first project to start tracking work progress.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = colors.textMuted
+                color = colors.textMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp)
             )
         }
     }

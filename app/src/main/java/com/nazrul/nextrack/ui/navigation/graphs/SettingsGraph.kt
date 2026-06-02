@@ -70,18 +70,9 @@ fun NavGraphBuilder.settingsGraph(
     }
 
     composable(Screen.Items.route) {
-        ScreenContainer(
-            title = "Items",
-            subtitle = "Quick-add presets",
-            shellState = shellState,
-            navigationIcon = {
-                IconButton(onClick = { navigator.back() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                }
-            }
-        ) {
-            com.nazrul.nextrack.features.items.ItemsScreen()
-        }
+        com.nazrul.nextrack.features.items.ItemsScreen(
+            onBack = { navigator.back() }
+        )
     }
 
     composable(Screen.NotificationSettings.route) {

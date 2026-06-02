@@ -12,7 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,7 +42,10 @@ enum class ItemSortMode(val label: String) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun ItemsScreen(viewModel: ItemsViewModel = hiltViewModel()) {
+fun ItemsScreen(
+    onBack: () -> Unit,
+    viewModel: ItemsViewModel = hiltViewModel()
+) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
@@ -52,10 +57,11 @@ fun ItemsScreen(viewModel: ItemsViewModel = hiltViewModel()) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var itemToDelete by remember { mutableStateOf<Item?>(null) }
     var sortMode by remember { mutableStateOf(ItemSortMode.RECENT) }
-    var selectedItems by remember { mutableStateOf(setOf<Long>()) }
     var showContent by remember { mutableStateOf(false) }
 
-    val isSelectionMode = selectedItems.isNotEmpty()
+    var showSortSheet by remember { mutableStateOf(false) }
+    var longPressedItem by remember { mutableStateOf<Item?>(null) }
+
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     LaunchedEffect(Unit) { showContent = true }
@@ -82,124 +88,111 @@ fun ItemsScreen(viewModel: ItemsViewModel = hiltViewModel()) {
         } else null
     }
 
-    val totalValue = remember(items) { items.sumOf { it.price } }
-    val categoryCount = remember(items) { items.map { it.category.ifBlank { "General" } }.distinct().size }
-
-    Box(Modifier.fillMaxSize().background(colors.background)) {
-        Column(Modifier.fillMaxSize()) {
-            // Bulk action bar
-            if (isSelectionMode) {
-                Surface(
-                    color = colors.primaryVariant.copy(alpha = 0.15f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        Modifier.statusBarsPadding().padding(horizontal = spacing.xl, vertical = spacing.md),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { selectedItems = emptySet() }) {
-                            Icon(Icons.Default.Close, "Clear", tint = colors.textPrimary)
-                        }
-                        Text("${selectedItems.size} selected", color = colors.textPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { selectedItems = items.map { it.id }.toSet() }) {
-                            Text("All", color = colors.primary)
-                        }
-                        IconButton(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            itemToDelete = Item(id = -1, name = "${selectedItems.size} items", price = 0.0)
-                        }) {
-                            Icon(Icons.Default.Delete, "Delete selected", tint = colors.error)
-                        }
+    NexTrackScaffold(
+        topBar = {
+            AppTopBar(
+                title = "Items",
+                subtitle = "${items.size} items",
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showAddSheet = true }) {
+                        Icon(Icons.Rounded.Add, "Add Item", tint = colors.primary)
                     }
                 }
-            }
-
-            // Stats row
-            if (!isSelectionMode && items.isNotEmpty()) {
+            )
+        },
+        floatingActionButton = {
+            AppFAB(
+                onClick = { showAddSheet = true },
+                icon = Icons.Default.Add,
+                label = "Add Item"
+            )
+        }
+    ) { padding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(colors.background)
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                // Search and Filter inline
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = spacing.xl, vertical = spacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.md)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.xl, vertical = spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    MiniStat(label = "Items", value = "${items.size}", icon = Icons.Default.Inventory2, color = colors.primary, modifier = Modifier.weight(1f))
-                    MiniStat(label = "Value", value = "৳${String.format("%,.0f", totalValue)}", icon = Icons.Default.Sell, color = colors.success, modifier = Modifier.weight(1f))
-                    MiniStat(label = "Categories", value = "$categoryCount", icon = Icons.Default.Category, color = colors.accent, modifier = Modifier.weight(1f))
+                    AppSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = "Search items...",
+                        modifier = Modifier.weight(1f)
+                    )
+                    AppFilterButton(
+                        onClick = { showSortSheet = true },
+                        isActive = sortMode != ItemSortMode.RECENT
+                    )
                 }
-            }
 
-            // Search
-            if (!isSelectionMode) {
-                AppSearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = "Search items...",
-                    modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.sm)
-                )
-            }
-
-            // Sort
-            if (!isSelectionMode) {
-                Column {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = spacing.xl),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                    ) {
-                        items(ItemSortMode.entries) { mode ->
-                            FilterChip(
-                                selected = sortMode == mode,
-                                onClick = { sortMode = mode },
-                                label = { Text(mode.label, fontSize = 12.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = colors.surface,
-                                    selectedContainerColor = colors.primary.copy(alpha = 0.12f),
-                                    labelColor = colors.textSecondary,
-                                    selectedLabelColor = colors.primary
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = sortMode == mode,
-                                    borderColor = colors.border,
-                                    selectedBorderColor = colors.primary
-                                )
-                            )
+                // Content
+                if (items.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Default.Inventory2, null, tint = colors.border, modifier = Modifier.size(64.dp))
+                            Spacer(Modifier.height(spacing.lg))
+                            Text("No items yet", color = colors.textSecondary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Create presets for quick transaction entry", color = colors.textMuted, fontSize = 13.sp)
+                            Spacer(Modifier.height(spacing.xxl))
+                            AppButton(text = "Add First Item", onClick = { showAddSheet = true })
                         }
                     }
-                    Spacer(Modifier.height(spacing.md))
-                }
-            }
-
-            // Content
-            if (items.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Inventory2, null, tint = colors.border, modifier = Modifier.size(64.dp))
-                        Spacer(Modifier.height(spacing.lg))
-                        Text("No items yet", color = colors.textSecondary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Create presets for quick transaction entry", color = colors.textMuted, fontSize = 13.sp)
-                        Spacer(Modifier.height(spacing.xxl))
-                        AppButton(text = "Add First Item", onClick = { showAddSheet = true })
+                } else if (filteredItems.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Default.SearchOff, null, tint = colors.textMuted, modifier = Modifier.size(48.dp))
+                            Spacer(Modifier.height(spacing.md))
+                            Text("No results for \"$searchQuery\"", color = colors.textSecondary, fontSize = 15.sp)
+                        }
                     }
-                }
-            } else if (filteredItems.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.SearchOff, null, tint = colors.textMuted, modifier = Modifier.size(48.dp))
-                        Spacer(Modifier.height(spacing.md))
-                        Text("No results for \"$searchQuery\"", color = colors.textSecondary, fontSize = 15.sp)
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    state = listState,
-                    contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, bottom = 100.dp, top = spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
-                ) {
-                    if (groupedItems != null) {
-                        groupedItems.forEach { (category, categoryItems) ->
-                            stickyHeader(key = "header_$category") {
-                                CategoryHeader(category = category, count = categoryItems.size)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        state = listState,
+                        contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, bottom = 100.dp, top = spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        if (groupedItems != null) {
+                            groupedItems.forEach { (category, categoryItems) ->
+                                stickyHeader(key = "header_$category") {
+                                    CategoryHeader(category = category, count = categoryItems.size)
+                                }
+                                items(categoryItems, key = { it.id }) { item ->
+                                    SwipeToDismissItem(
+                                        onDismiss = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            viewModel.deleteItem(item)
+                                        },
+                                        modifier = Modifier
+                                    ) {
+                                        ItemCard(
+                                            item = item,
+                                            onTap = { editingItem = item },
+                                            onLongPress = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                longPressedItem = item
+                                            }
+                                        )
+                                    }
+                                }
                             }
-                            items(categoryItems, key = { it.id }) { item ->
+                        } else {
+                            items(filteredItems, key = { it.id }) { item ->
                                 SwipeToDismissItem(
                                     onDismiss = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -209,78 +202,28 @@ fun ItemsScreen(viewModel: ItemsViewModel = hiltViewModel()) {
                                 ) {
                                     ItemCard(
                                         item = item,
-                                        isSelected = item.id in selectedItems,
-                                        isSelectionMode = isSelectionMode,
-                                        onTap = {
-                                            if (isSelectionMode) {
-                                                selectedItems = if (item.id in selectedItems) selectedItems - item.id else selectedItems + item.id
-                                            } else {
-                                                editingItem = item
-                                            }
-                                        },
+                                        onTap = { editingItem = item },
                                         onLongPress = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            selectedItems = selectedItems + item.id
+                                            longPressedItem = item
                                         }
                                     )
                                 }
-                            }
-                        }
-                    } else {
-                        items(filteredItems, key = { it.id }) { item ->
-                            SwipeToDismissItem(
-                                onDismiss = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.deleteItem(item)
-                                },
-                                modifier = Modifier
-                            ) {
-                                ItemCard(
-                                    item = item,
-                                    isSelected = item.id in selectedItems,
-                                    isSelectionMode = isSelectionMode,
-                                    onTap = {
-                                        if (isSelectionMode) {
-                                            selectedItems = if (item.id in selectedItems) selectedItems - item.id else selectedItems + item.id
-                                        } else {
-                                            editingItem = item
-                                        }
-                                    },
-                                    onLongPress = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        selectedItems = selectedItems + item.id
-                                    }
-                                )
                             }
                         }
                     }
                 }
             }
         }
-
-        // FAB
-        Box(modifier = Modifier.align(Alignment.BottomEnd).padding(end = spacing.lg, bottom = 96.dp)) {
-            com.nazrul.nextrack.core.ui.components.AppFAB(
-                onClick = { showAddSheet = true },
-                icon = Icons.Default.Add,
-                label = "Add Item"
-            )
-        }
     }
 
     // Delete confirmation
     if (itemToDelete != null) {
         DeleteConfirmDialog(
-            title = if (itemToDelete?.id == -1L) "Delete ${selectedItems.size} Items?" else "Delete Item?",
-            message = if (itemToDelete?.id == -1L) "This will permanently delete all selected items."
-            else "Are you sure you want to delete '${itemToDelete?.name}'?",
+            title = "Delete Item?",
+            message = "Are you sure you want to delete '${itemToDelete?.name}'?",
             onConfirm = {
-                if (itemToDelete?.id == -1L) {
-                    items.filter { it.id in selectedItems }.forEach { viewModel.deleteItem(it) }
-                    selectedItems = emptySet()
-                } else {
-                    itemToDelete?.let { viewModel.deleteItem(it) }
-                }
+                itemToDelete?.let { viewModel.deleteItem(it) }
                 itemToDelete = null
             },
             onDismiss = { itemToDelete = null }
@@ -307,6 +250,34 @@ fun ItemsScreen(viewModel: ItemsViewModel = hiltViewModel()) {
         })
     }
 
+    // Sort sheet modal
+    if (showSortSheet) {
+        SortBottomSheet(
+            currentSort = sortMode,
+            onSortSelected = { sortMode = it },
+            onDismiss = { showSortSheet = false }
+        )
+    }
+
+    // Long press action sheet modal
+    longPressedItem?.let { item ->
+        LongPressActionSheet(
+            title = item.name,
+            subtitle = if (item.category.isNotBlank()) "${item.category} • ৳${String.format("%,.0f", item.price)}" else "৳${String.format("%,.0f", item.price)}",
+            actions = listOf(
+                LongPressAction(label = "Edit", icon = Icons.Default.Edit) {
+                    editingItem = item
+                    longPressedItem = null
+                },
+                LongPressAction(label = "Delete", icon = Icons.Default.Delete, destructive = true) {
+                    itemToDelete = item
+                    longPressedItem = null
+                }
+            ),
+            onDismiss = { longPressedItem = null }
+        )
+    }
+
     DisposableEffect(Unit) {
         ItemsScreenState.onAddClick = { showAddSheet = true }
         onDispose { ItemsScreenState.onAddClick = null }
@@ -317,59 +288,66 @@ object ItemsScreenState {
     var onAddClick: (() -> Unit)? = null
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MiniStat(
-    label: String,
-    value: String,
-    icon: ImageVector,
-    color: Color,
-    modifier: Modifier = Modifier
+private fun SortBottomSheet(
+    currentSort: ItemSortMode,
+    onSortSelected: (ItemSortMode) -> Unit,
+    onDismiss: () -> Unit
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
-    Surface(
-        shape = RoundedCornerShape(radius.lg),
-        color = color.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.15f)),
-        modifier = modifier
-    ) {
+    AppBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            modifier = Modifier.padding(spacing.md),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.xxl)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textSecondary
-                )
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = color,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
             Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
+                "Sort Items",
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = colors.textPrimary
             )
+            Spacer(Modifier.height(spacing.xs))
+            ItemSortMode.entries.forEach { mode ->
+                val selected = currentSort == mode
+                Surface(
+                    onClick = {
+                        onSortSelected(mode)
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(radius.md),
+                    color = if (selected) colors.primary.copy(alpha = 0.08f) else Color.Transparent,
+                    border = BorderStroke(1.dp, if (selected) colors.primary.copy(alpha = 0.2f) else Color.Transparent)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = mode.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) colors.primary else colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -391,30 +369,23 @@ private fun CategoryHeader(category: String, count: Int) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ItemCard(item: Item, isSelected: Boolean, isSelectionMode: Boolean, onTap: () -> Unit, onLongPress: () -> Unit) {
+private fun ItemCard(
+    item: Item,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
-    val borderColor = if (isSelected) colors.primary.copy(alpha = 0.5f) else colors.border
-    val bgColor = if (isSelected) colors.primary.copy(alpha = 0.06f) else colors.card
-
     Surface(
         shape = RoundedCornerShape(radius.lg),
-        color = bgColor,
-        border = BorderStroke(1.dp, borderColor),
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onTap, onLongClick = onLongPress)
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.border),
+        modifier = modifier.fillMaxWidth().combinedClickable(onClick = onTap, onLongClick = onLongPress)
     ) {
         Row(Modifier.padding(spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            if (isSelectionMode) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = { onTap() },
-                    colors = CheckboxDefaults.colors(checkedColor = colors.primary, uncheckedColor = colors.textMuted)
-                )
-                Spacer(Modifier.width(spacing.sm))
-            }
-
             Box(
                 modifier = Modifier.size(42.dp).clip(RoundedCornerShape(radius.md))
                     .background(colors.primary.copy(alpha = 0.10f)),
