@@ -117,33 +117,35 @@ val PriorityCritical = Error700
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // SURFACE TOKENS
-// Material 3 + AMOLED hierarchy
+// Modern Midnight Slate theme for excellent contrast and premium styling
 // ═══════════════════════════════════════════════════════════════════════════════
 
-val SurfacePrimary = Color(0xFF0F1115)
-val SurfaceSecondary = Color(0xFF141720)
-val SurfaceTertiary = Color(0xFF1A1D27)
-val SurfaceElevated = Color(0xFF1E2230)
-val SurfaceCard = Color(0xFF141720)
+val SurfacePrimary = Color(0xFF0A0F1D)      // Dark deep navy-slate background
+val SurfaceSecondary = Color(0xFF141D2F)    // Distinct secondary surface for fields
+val SurfaceTertiary = Color(0xFF1E293B)     // Tertiary slate surface
+val SurfaceElevated = Color(0xFF24324D)     // Lighter elevated surface for dialogs/modals
+val SurfaceCard = Color(0xFF121B2A)         // Clean distinct color for cards
 val SurfaceGlass = Color(0x1AFFFFFF)
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // TEXT TOKENS
+// High contrast readable slate text scale
 // ═══════════════════════════════════════════════════════════════════════════════
 
-val TextPrimary = Color(0xFFF9FAFB)
-val TextSecondary = Color(0xFFE5E7EB)
-val TextMuted = Color(0xFF9CA3AF)
-val TextDisabled = Color(0xFF6B7280)
+val TextPrimary = Color(0xFFF8FAFC)         // Slate 50 (Crisp off-white)
+val TextSecondary = Color(0xFFE2E8F0)       // Slate 200 (Highly readable secondary text)
+val TextMuted = Color(0xFF94A3B8)           // Slate 400 (Informational/Muted text)
+val TextDisabled = Color(0xFF64748B)        // Slate 500 (Disabled/Hint text)
 val TextOnPrimary = Neutral0
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // BORDER TOKENS
+// High contrast, defined borders for inputs and divisions
 // ═══════════════════════════════════════════════════════════════════════════════
 
-val BorderSubtle = Color(0xFF1D2230)
-val BorderDefault = Color(0xFF161922)
-val BorderStrong = Color(0xFF252B3C)
+val BorderSubtle = Color(0xFF1E293B)        // Subtle inner dividers (Slate 800)
+val BorderDefault = Color(0xFF2D3B55)       // Standard visible borders for inputs
+val BorderStrong = Color(0xFF3E4F70)        // Focus state/emphasis borders
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // OVERLAYS

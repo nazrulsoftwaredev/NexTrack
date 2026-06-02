@@ -47,10 +47,10 @@ fun <T> AppDropdown(
                     .fillMaxWidth()
                     .height(spacing.inputHeight)
                     .clip(RoundedCornerShape(radius.md))
-                    .background(colors.surface)
+                    .background(colors.surfaceSecondary)
                     .border(
                         width = 1.dp,
-                        color = if (expanded) colors.primary else colors.border.copy(alpha = 0.1f),
+                        color = if (expanded) colors.primary else colors.border,
                         shape = RoundedCornerShape(radius.md)
                     )
                     .menuAnchor(MenuAnchorType.PrimaryNotEditable)
@@ -79,8 +79,8 @@ fun <T> AppDropdown(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
-                    .background(colors.surface)
-                    .border(1.dp, colors.border.copy(alpha = 0.1f), RoundedCornerShape(radius.md))
+                    .background(colors.surfaceSecondary)
+                    .border(1.dp, colors.border, RoundedCornerShape(radius.md))
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(

@@ -83,12 +83,12 @@ fun AppTextField(
                 disabledTextColor = colors.textDisabled,
 
                 focusedContainerColor = colors.surfaceSecondary,
-                unfocusedContainerColor = colors.surface.copy(alpha = 0.8f),
-                disabledContainerColor = colors.surface.copy(alpha = 0.3f),
+                unfocusedContainerColor = colors.surfaceSecondary,
+                disabledContainerColor = colors.surfaceSecondary.copy(alpha = 0.5f),
 
-                focusedBorderColor = brandColor.copy(alpha = 0.6f),
-                unfocusedBorderColor = colors.border.copy(alpha = 0.5f),
-                disabledBorderColor = colors.border.copy(alpha = 0.2f),
+                focusedBorderColor = brandColor,
+                unfocusedBorderColor = colors.border,
+                disabledBorderColor = colors.borderSubtle,
 
                 cursorColor = brandColor,
                 focusedPlaceholderColor = colors.textMuted,

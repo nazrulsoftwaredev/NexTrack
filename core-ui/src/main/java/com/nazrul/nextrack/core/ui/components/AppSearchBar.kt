@@ -37,7 +37,7 @@ fun AppSearchBar(
             .height(48.dp),
         shape = RoundedCornerShape(radius.md),
         color = colors.surfaceSecondary,
-        border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f))
+        border = BorderStroke(1.dp, colors.border)
     ) {
         Row(
             Modifier.padding(horizontal = 14.dp),
