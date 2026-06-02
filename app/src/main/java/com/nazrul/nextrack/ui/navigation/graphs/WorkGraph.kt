@@ -28,7 +28,7 @@ fun NavGraphBuilder.workGraph(
                     Screen.ProjectDetails.createRoute(id)
                 )
             },
-            onNavigateToAllProjects = { navigator.navigateSub(Screen.AllProjects.route) },
+            onNavigateToAllProjects = { status -> navigator.navigateSub(Screen.AllProjects.createRoute(status)) },
             userInitials = shellState.userInitials,
             userPhotoUrl = shellState.userPhotoUrl,
             onProfileClick = shellState.onProfileClick
@@ -37,14 +37,21 @@ fun NavGraphBuilder.workGraph(
 
     composable(
         Screen.AllProjects.route,
+        arguments = listOf(navArgument("status") {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        }),
         enterTransition = { NavTransitions.pushEnter },
         exitTransition = { NavTransitions.pushExit },
         popEnterTransition = { NavTransitions.popEnter },
         popExitTransition = { NavTransitions.popExit }
-    ) {
+    ) { backStackEntry ->
+        val status = backStackEntry.arguments?.getString("status")
         AllWorksScreen(
             onBack = { navigator.back() },
-            onNavigateToProjectDetails = { id -> navigator.navigateSub(Screen.ProjectDetails.createRoute(id)) }
+            onNavigateToProjectDetails = { id -> navigator.navigateSub(Screen.ProjectDetails.createRoute(id)) },
+            initialStatus = status
         )
     }
 

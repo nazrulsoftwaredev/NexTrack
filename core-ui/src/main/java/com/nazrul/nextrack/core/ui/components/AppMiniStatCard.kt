@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,13 +21,14 @@ fun AppMiniStatCard(
     title: String,
     value: String,
     icon: ImageVector,
-    color: Color
+    color: Color,
+    onClick: () -> Unit = {}
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
     ElevatedCard(
-        modifier = modifier,
+        modifier = modifier.clickable { onClick() },
         shape = RoundedCornerShape(NexTheme.radius.xl),
         elevation = CardDefaults.elevatedCardElevation(
             defaultElevation = 0.dp

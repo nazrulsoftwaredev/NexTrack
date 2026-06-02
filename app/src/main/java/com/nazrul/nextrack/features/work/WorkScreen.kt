@@ -66,7 +66,7 @@ import java.util.Locale
 fun WorkScreen(
     onNavigateToAddWork: (Long) -> Unit = {},
     onNavigateToProjectDetails: (Long) -> Unit = {},
-    onNavigateToAllProjects: () -> Unit = {},
+    onNavigateToAllProjects: (String?) -> Unit = {},
     userInitials: String = "U",
     userPhotoUrl: String? = null,
     onProfileClick: () -> Unit = {},
@@ -141,7 +141,7 @@ fun WorkScreenContent(
     onMonthSelected: (MonthOption) -> Unit,
     onNavigateToAddWork: (Long) -> Unit,
     onNavigateToProjectDetails: (Long) -> Unit,
-    onNavigateToAllProjects: () -> Unit,
+    onNavigateToAllProjects: (String?) -> Unit,
     onUpdateStatus: (WorkLog, String) -> Unit,
     onDeleteWorkLog: (WorkLog) -> Unit
 ) {
@@ -230,7 +230,8 @@ fun WorkScreenContent(
                     title = "Active",
                     value = stats.activeCount.toString(),
                     icon = Icons.AutoMirrored.Rounded.Assignment,
-                    color = colors.primary
+                    color = colors.primary,
+                    onClick = { onNavigateToAllProjects("In Progress") }
                 )
 
                 AppMiniStatCard(
@@ -238,7 +239,8 @@ fun WorkScreenContent(
                     title = "Pending",
                     value = stats.pendingCount.toString(),
                     icon = Icons.Rounded.PendingActions,
-                    color = colors.warning
+                    color = colors.warning,
+                    onClick = { onNavigateToAllProjects("Pending") }
                 )
 
                 AppMiniStatCard(
@@ -246,7 +248,8 @@ fun WorkScreenContent(
                     title = "Done",
                     value = stats.completedCount.toString(),
                     icon = Icons.Rounded.TaskAlt,
-                    color = colors.success
+                    color = colors.success,
+                    onClick = { onNavigateToAllProjects("Completed") }
                 )
             }
         }
@@ -262,7 +265,7 @@ fun WorkScreenContent(
             AppSectionHeader(
                 title = "Active Projects",
                 action = "See All",
-                onAction = onNavigateToAllProjects
+                onAction = { onNavigateToAllProjects(null) }
             )
         }
 

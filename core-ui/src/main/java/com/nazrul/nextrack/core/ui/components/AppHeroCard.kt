@@ -49,45 +49,47 @@ fun AppHeroCard(
             verticalArrangement = Arrangement.spacedBy(spacing.lg)
         ) {
             // --- TOP ROW ---
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+            if (title.isNotEmpty() || subtitle.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
 
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.8f)
-                    )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.8f)
+                        )
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.15f)
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.padding(spacing.md)
+                        )
+                    }
                 }
 
-                Surface(
-                    shape = CircleShape,
+                // --- DIVIDER ---
+                HorizontalDivider(
                     color = Color.White.copy(alpha = 0.15f)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.padding(spacing.md)
-                    )
-                }
+                )
             }
-
-            // --- DIVIDER ---
-            HorizontalDivider(
-                color = Color.White.copy(alpha = 0.15f)
-            )
 
             // --- BOTTOM ROW ---
             Row(

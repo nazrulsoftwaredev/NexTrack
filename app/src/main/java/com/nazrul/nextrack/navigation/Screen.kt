@@ -87,7 +87,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     }
 
     object Items : Screen("items", "Items", Icons.Default.Inventory2)
-    object AllProjects : Screen("all_projects", "All Projects", Icons.Default.BusinessCenter)
+    object AllProjects : Screen("all_projects?status={status}", "All Projects", Icons.Default.BusinessCenter) {
+        fun createRoute(status: String? = null) = if (status != null) "all_projects?status=$status" else "all_projects"
+    }
     object AllGoals : Screen("all_goals", "All Goals", Icons.Default.Star)
     object WorkflowSettings : Screen("workflow_settings", "Workflows", Icons.Default.Route)
     object Profile : Screen("profile", "Profile", Icons.Default.Person)

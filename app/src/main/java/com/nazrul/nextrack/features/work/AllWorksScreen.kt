@@ -26,10 +26,17 @@ import com.nazrul.nextrack.features.work.data.WorkSortType
 fun AllWorksScreen(
     onBack: () -> Unit,
     onNavigateToProjectDetails: (Long) -> Unit,
+    initialStatus: String? = null,
     viewModel: WorkViewModel = hiltViewModel()
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(searchQuery) { viewModel.setSearch(searchQuery) }
+
+    LaunchedEffect(initialStatus) {
+        if (initialStatus != null) {
+            viewModel.setStatusFilter(initialStatus)
+        }
+    }
 
     val pagedItems = viewModel.pagedWorkLogs.collectAsLazyPagingItems()
     val clients by viewModel.clients.collectAsStateWithLifecycle()
