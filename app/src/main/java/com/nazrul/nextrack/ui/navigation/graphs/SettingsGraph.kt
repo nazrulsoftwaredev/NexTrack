@@ -76,7 +76,13 @@ fun NavGraphBuilder.settingsGraph(
     }
 
     composable(Screen.NotificationSettings.route) {
-        com.nazrul.nextrack.features.settings.NotificationSettingsScreen(onBack = { navigator.back() })
+        com.nazrul.nextrack.features.settings.NotificationCenterScreen(
+            onBack = { navigator.back() },
+            onNavigateToPreferences = { navigator.navigateSub(Screen.NotificationPreferences.route) }
+        )
+    }
+    composable(Screen.NotificationPreferences.route) {
+        com.nazrul.nextrack.features.settings.NotificationPreferencesScreen(onBack = { navigator.back() })
     }
     composable(Screen.SmsSettings.route) {
         com.nazrul.nextrack.features.settings.SmsAutomationSettingsScreen(

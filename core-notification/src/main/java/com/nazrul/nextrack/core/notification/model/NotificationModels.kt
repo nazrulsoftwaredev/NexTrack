@@ -18,7 +18,10 @@ enum class NotificationPriority(val androidPriority: Int) {
     HIGH(1),      // PRIORITY_HIGH
     MEDIUM(0),    // PRIORITY_DEFAULT
     LOW(-1),      // PRIORITY_LOW
-    SILENT(-2)    // PRIORITY_MIN
+    SILENT(-2);   // PRIORITY_MIN
+
+    val isBypassQuietHours: Boolean
+        get() = androidPriority >= 1
 }
 
 data class SmartNotification(

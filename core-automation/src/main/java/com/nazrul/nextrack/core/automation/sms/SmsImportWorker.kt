@@ -31,11 +31,17 @@ class SmsImportWorker @AssistedInject constructor(
                     // Real-time notification (bypasses quiet hours)
                     if (result.importedCount == 1) {
                         val txn = result.transactions.first()
-                        engine.dispatchRealtime(engine.createTransactionNotification(txn.amount, txn.type, txn.walletName))
+                        val notification = engine.createTransactionNotification(txn.amount, txn.type, txn.walletName)
+                        if (notification != null) {
+                            engine.dispatchRealtime(notification)
+                        }
                     } else {
                         val totalAmount = result.transactions.sumOf { it.amount }
                         val types = result.transactions.map { it.type }.distinct().joinToString("/")
-                        engine.dispatchRealtime(engine.createBatchNotification(result.importedCount, totalAmount, types))
+                        val notification = engine.createBatchNotification(result.importedCount, totalAmount, types)
+                        if (notification != null) {
+                            engine.dispatchRealtime(notification)
+                        }
                     }
 
                     // Trigger automation (goal contributions, low balance)

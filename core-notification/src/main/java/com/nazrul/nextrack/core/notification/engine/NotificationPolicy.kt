@@ -28,7 +28,7 @@ class NotificationPolicy @Inject constructor(
         if (notification.priority == NotificationPriority.CRITICAL) return true
 
         // Quiet hours (except HIGH+)
-        if (isQuietHours() && notification.priority.ordinal > NotificationPriority.HIGH.ordinal) return false
+        if (isQuietHours() && !notification.priority.isBypassQuietHours) return false
 
         // Cooldown dedup
         if (!passesCooldown(notification.dedupeKey, notification.cooldownMs)) return false

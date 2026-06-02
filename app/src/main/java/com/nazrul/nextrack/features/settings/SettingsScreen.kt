@@ -166,7 +166,7 @@ fun AboutSettingsScreen(
 }
 
 @Composable
-fun NotificationSettingsScreen(
+fun NotificationPreferencesScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -180,7 +180,7 @@ fun NotificationSettingsScreen(
     NexTrackScaffold(
         topBar = {
             AppTopBar(
-                title = "Notifications",
+                title = "Notification Settings",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)

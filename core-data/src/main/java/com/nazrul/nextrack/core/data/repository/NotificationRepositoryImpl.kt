@@ -46,4 +46,14 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun deleteOldReadNotifications(before: Long): Int {
         return dao.deleteOldReadNotifications(before)
     }
+
+    override suspend fun markAllAsRead() {
+        dao.markAllAsRead()
+        syncTrigger.onDataChanged("notifications", "bulk_update", emptyMap())
+    }
+
+    override suspend fun clearAllNotifications() {
+        dao.clearAllNotifications()
+        syncTrigger.onDataDeleted("notifications", "all")
+    }
 }

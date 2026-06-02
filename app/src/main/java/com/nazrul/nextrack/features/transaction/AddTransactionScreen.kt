@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -48,12 +49,14 @@ fun AddTransactionScreen(
 ) {
     val wallets by viewModel.wallets.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val networkEntities by viewModel.networkEntities.collectAsStateWithLifecycle()
 
     AddTransactionContent(
         type = type,
         onBack = onBack,
         wallets = wallets,
         items = items,
+        networkEntities = networkEntities,
         onAddTransaction = { walletId, amount, txnType, category, note ->
             viewModel.addTransaction(walletId, amount, txnType, category, note)
             onBack()
@@ -68,6 +71,7 @@ fun AddTransactionContent(
     onBack: () -> Unit,
     wallets: List<Wallet>,
     items: List<com.nazrul.nextrack.core.domain.model.Item>,
+    networkEntities: List<com.nazrul.nextrack.core.domain.model.NetworkEntity>,
     onAddTransaction: (Long, Double, String, String, String) -> Unit
 ) {
     val colors = NexTheme.colors
@@ -81,12 +85,22 @@ fun AddTransactionContent(
     var isCategoryFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
-    val filteredItems = remember(category, items) {
-        if (category.isBlank()) items.take(10)
+    val suggestions = remember(category, items, networkEntities) {
+        val filteredItems = if (category.isBlank()) items.take(10)
         else items.filter {
             it.name.contains(category, ignoreCase = true) ||
-            it.category.contains(category, ignoreCase = true)
+                    it.category.contains(category, ignoreCase = true)
         }.take(10)
+
+        val filteredNetwork = if (category.isBlank()) networkEntities.take(5)
+        else networkEntities.filter {
+            it.name.contains(category, ignoreCase = true) ||
+                    it.relationshipType.contains(category, ignoreCase = true)
+        }.take(10)
+
+        // Combine both for suggestions
+        (filteredNetwork.map { it.name to it.relationshipType } +
+                filteredItems.map { it.name to it.category }).distinctBy { it.first }
     }
 
     LaunchedEffect(wallets) {
@@ -146,19 +160,22 @@ fun AddTransactionContent(
                 onValueChange = { category = it },
                 label = if (type == "Income") "Source / Item" else "Items",
                 placeholder = if (type == "Income") "Search source or items..." else "Enter the items name",
-                showSuggestions = isCategoryFocused && filteredItems.isNotEmpty(),
+                showSuggestions = isCategoryFocused && suggestions.isNotEmpty(),
                 onSuggestionsDismiss = { isCategoryFocused = false },
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { isCategoryFocused = it.isFocused },
                 suggestions = {
-                    filteredItems.forEach { item ->
+                    suggestions.forEach { suggestion ->
+                        val isNetworkEntity = networkEntities.any { it.name == suggestion.first }
+                        val item = items.find { it.name == suggestion.first }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    category = item.name
-                                    if (amount.isBlank() || amount == "0") {
+                                    category = suggestion.first
+                                    if (item != null && (amount.isBlank() || amount == "0")) {
                                         amount = item.price.toString()
                                     }
                                     focusManager.clearFocus()
@@ -169,38 +186,44 @@ fun AddTransactionContent(
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .background(colors.primary.copy(alpha = 0.1f), CircleShape),
+                                    .background(
+                                        (if (isNetworkEntity) colors.secondary else colors.primary).copy(
+                                            alpha = 0.1f
+                                        ), CircleShape
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    Icons.Rounded.Category,
+                                    if (isNetworkEntity) Icons.Default.Person else Icons.Rounded.Category,
                                     null,
-                                    tint = colors.primary,
+                                    tint = if (isNetworkEntity) colors.secondary else colors.primary,
                                     modifier = Modifier.size(spacing.lg)
                                 )
                             }
                             Spacer(Modifier.width(spacing.md))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    item.name,
+                                    suggestion.first,
                                     color = colors.textPrimary,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 )
-                                if (item.category.isNotBlank()) {
+                                if (suggestion.second.isNotBlank()) {
                                     Text(
-                                        item.category,
+                                        suggestion.second,
                                         color = colors.textSecondary,
                                         fontSize = 11.sp
                                     )
                                 }
                             }
-                            Text(
-                                item.price.formatToBDT(),
-                                color = colors.success,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 14.sp
-                            )
+                            if (item != null) {
+                                Text(
+                                    item.price.formatToBDT(),
+                                    color = colors.success,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 14.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -249,6 +272,9 @@ private fun AddTransactionScreenExpensePreview() {
                 com.nazrul.nextrack.core.domain.model.Item(name = "Rice", price = 65.0, category = "Grocery"),
                 com.nazrul.nextrack.core.domain.model.Item(name = "Egg", price = 12.0, category = "Grocery")
             ),
+            networkEntities = listOf(
+                com.nazrul.nextrack.core.domain.model.NetworkEntity(name = "John Doe", phone = "123", relationshipType = "Friend")
+            ),
             onAddTransaction = { _, _, _, _, _ -> }
         )
     }
@@ -268,6 +294,9 @@ private fun AddTransactionScreenIncomePreview() {
             items = listOf(
                 com.nazrul.nextrack.core.domain.model.Item(name = "Salary", price = 50000.0, category = "Job"),
                 com.nazrul.nextrack.core.domain.model.Item(name = "Freelancing", price = 1500.0, category = "Project")
+            ),
+            networkEntities = listOf(
+                com.nazrul.nextrack.core.domain.model.NetworkEntity(name = "Client X", phone = "456", relationshipType = "Client")
             ),
             onAddTransaction = { _, _, _, _, _ -> }
         )
