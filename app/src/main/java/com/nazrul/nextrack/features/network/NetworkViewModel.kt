@@ -12,7 +12,12 @@ import com.nazrul.nextrack.core.domain.model.NetworkCardUiModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.NetworkMemberUiModel
 import com.nazrul.nextrack.core.domain.usecase.network.AddNetworkEntityUseCase
+import com.nazrul.nextrack.core.data.helper.ContactHelper
+import com.nazrul.nextrack.core.data.helper.DeviceContact
+import com.nazrul.nextrack.core.data.helper.FullContactDetails
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -56,8 +61,26 @@ class NetworkViewModel @Inject constructor(
     private val addNetworkEntityUseCase: AddNetworkEntityUseCase,
     private val networkRepository: com.nazrul.nextrack.core.domain.repository.NetworkRepository,
     private val syncOrchestrator: SyncOrchestrator,
-
+    private val contactHelper: ContactHelper
 ) : ViewModel() {
+
+    private val _contactSuggestions = MutableStateFlow<List<DeviceContact>>(emptyList())
+    val contactSuggestions: StateFlow<List<DeviceContact>> = _contactSuggestions.asStateFlow()
+
+    fun searchDeviceContacts(query: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val results = contactHelper.queryContacts(query)
+            _contactSuggestions.value = results
+        }
+    }
+
+    fun clearDeviceContactSuggestions() {
+        _contactSuggestions.value = emptyList()
+    }
+
+    suspend fun getFullContactDetails(contactId: Long): FullContactDetails = withContext(Dispatchers.IO) {
+        contactHelper.getFullContactDetails(contactId)
+    }
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -292,9 +315,17 @@ class NetworkViewModel @Inject constructor(
 
     fun addEntity(entity: NetworkEntity) {
         viewModelScope.launch {
-            addNetworkEntityUseCase(entity)
-            _refreshTrigger.value++
-            com.nazrul.nextrack.core.ui.components.ToastChannel.contact("Contact added • ${entity.name}")
+            val result = addNetworkEntityUseCase(entity)
+            when (result) {
+                is com.nazrul.nextrack.core.common.result.NexResult.Success -> {
+                    _refreshTrigger.value++
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.contact("Contact added • ${entity.name}")
+                }
+                is com.nazrul.nextrack.core.common.result.NexResult.Error -> {
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.error(result.exception.message ?: "Failed to add contact")
+                }
+                else -> {}
+            }
         }
     }
 

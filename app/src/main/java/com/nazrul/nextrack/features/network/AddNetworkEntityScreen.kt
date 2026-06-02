@@ -52,6 +52,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.tooling.preview.Preview
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.launch
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppTopBar
@@ -69,6 +82,35 @@ fun AddNetworkEntityScreen(
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var hasContactPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_CONTACTS
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        hasContactPermission = isGranted
+        if (!isGranted) {
+            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Contacts permission is required for suggestions")
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasContactPermission) {
+            permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+        }
+    }
+
+    val suggestions by viewModel.contactSuggestions.collectAsState()
+    var isNameFocused by remember { mutableStateOf(false) }
 
     var name by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
@@ -224,11 +266,76 @@ fun AddNetworkEntityScreen(
             ModernSection(title = "CONTACT INFORMATION") {
                 AppTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = {
+                        name = it
+                        if (hasContactPermission) {
+                            viewModel.searchDeviceContacts(it)
+                        }
+                    },
                     label = "Full Name *",
                     placeholder = "Enter name",
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isNameFocused = it.isFocused }
                 )
+
+                if (isNameFocused && suggestions.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        shape = RoundedCornerShape(radius.md),
+                        color = colors.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, colors.border)
+                    ) {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState())
+                        ) {
+                            suggestions.forEach { suggestion ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            name = suggestion.name
+                                            phone = suggestion.phone
+                                            viewModel.clearDeviceContactSuggestions()
+                                            scope.launch {
+                                                val details = viewModel.getFullContactDetails(suggestion.id)
+                                                details.email?.let { email = it }
+                                                details.company?.let { companyName = it }
+                                                details.jobTitle?.let { jobTitle = it }
+                                                details.address?.let { address = it }
+                                            }
+                                        }
+                                        .padding(horizontal = spacing.md, vertical = spacing.sm),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Person,
+                                        contentDescription = null,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(spacing.md))
+                                    Column {
+                                        Text(
+                                            text = suggestion.name,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = suggestion.phone,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.textMuted
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (attempted && !nameValid) {
                     Text("Name is required", style = MaterialTheme.typography.labelSmall, color = colors.error)
                 }
