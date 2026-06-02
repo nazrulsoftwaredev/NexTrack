@@ -31,9 +31,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+
+data class MonthOption(
+    val label: String,
+    val monthName: String,
+    val year: Int,
+    val startMillis: Long,
+    val endMillis: Long
+)
 
 data class WorkStats(
     val activeCount: Int = 0,
@@ -65,6 +75,40 @@ class WorkViewModel @Inject constructor(
 
         private const val STOP_TIMEOUT_MILLIS = 5000L
         private const val SEARCH_MIN_LENGTH = 2
+
+        fun generateRecentMonths(): List<MonthOption> {
+            val months = mutableListOf<MonthOption>()
+            val calendar = Calendar.getInstance()
+            val monthFormat = SimpleDateFormat("MMM yyyy", Locale.getDefault())
+            val nameFormat = SimpleDateFormat("MMMM", Locale.getDefault())
+            
+            for (i in 0 until 6) {
+                val startCal = calendar.clone() as Calendar
+                startCal.set(Calendar.DAY_OF_MONTH, 1)
+                startCal.set(Calendar.HOUR_OF_DAY, 0)
+                startCal.set(Calendar.MINUTE, 0)
+                startCal.set(Calendar.SECOND, 0)
+                startCal.set(Calendar.MILLISECOND, 0)
+                val start = startCal.timeInMillis
+                
+                val endCal = calendar.clone() as Calendar
+                endCal.set(Calendar.DAY_OF_MONTH, endCal.getActualMaximum(Calendar.DAY_OF_MONTH))
+                endCal.set(Calendar.HOUR_OF_DAY, 23)
+                endCal.set(Calendar.MINUTE, 59)
+                endCal.set(Calendar.SECOND, 59)
+                endCal.set(Calendar.MILLISECOND, 999)
+                val end = endCal.timeInMillis
+                
+                val label = monthFormat.format(calendar.time)
+                val name = nameFormat.format(calendar.time)
+                val year = calendar.get(Calendar.YEAR)
+                
+                months.add(MonthOption(label, name, year, start, end))
+                
+                calendar.add(Calendar.MONTH, -1)
+            }
+            return months
+        }
     }
 
     private val _filter = MutableStateFlow(WorkFilter())
@@ -114,54 +158,81 @@ class WorkViewModel @Inject constructor(
     val statusCounts: StateFlow<Map<String, Int>> = workLogRepository.getStatusCounts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyMap())
 
-    // Date references for smart chips
-    private val todayStart: Long
-        get() = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+    val recentMonths: List<MonthOption> = generateRecentMonths()
 
+    private val _selectedMonth = MutableStateFlow(recentMonths.first())
+    val selectedMonth: StateFlow<MonthOption> = _selectedMonth.asStateFlow()
 
-    private val monthStart: Long
-        get() = Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+    fun selectMonth(month: MonthOption) {
+        _selectedMonth.value = month
+    }
 
-    private val monthEnd: Long
-        get() = Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
-            set(Calendar.HOUR_OF_DAY, 23)
-            set(Calendar.MINUTE, 59)
-            set(Calendar.SECOND, 59)
-            set(Calendar.MILLISECOND, 999)
-        }.timeInMillis
-
-    val thisMonthProjects: StateFlow<List<WorkLog>> =
-        workLogRepository.getWorkLogsByDateRange(monthStart, monthEnd).stateIn(
+    val thisMonthProjects: StateFlow<List<WorkLog>> = _selectedMonth
+        .flatMapLatest { month ->
+            workLogRepository.getWorkLogsByDateRange(month.startMillis, month.endMillis)
+        }
+        .stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList()
         )
 
-    val stats: StateFlow<WorkStats> = combine(
-        workLogRepository.getStatusCounts(),
-        workLogRepository.getTotalProfit(),
-        workLogRepository.getTotalCount()
-    ) { counts, profit, total ->
-        WorkStats(
-            activeCount = counts.getOrDefault(STATUS_IN_PROGRESS, 0),
-            completedCount = counts.getOrDefault(STATUS_COMPLETED, 0),
-            pendingCount = (counts.getOrDefault(STATUS_PENDING, 0) + counts.getOrDefault(
-                STATUS_CONFIRMED, 0
-            )),
-            totalProfit = profit ?: 0.0,
-            totalProjects = total
+    val sixMonthsProjects: StateFlow<List<WorkLog>> =
+        workLogRepository.getWorkLogsByDateRange(
+            recentMonths.last().startMillis,
+            recentMonths.first().endMillis
+        ).stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList()
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), WorkStats())
+
+    val monthProjectCounts: StateFlow<Map<String, Int>> = sixMonthsProjects
+        .map { list ->
+            val counts = mutableMapOf<String, Int>()
+            val cal = Calendar.getInstance()
+            val monthFormat = SimpleDateFormat("MMM yyyy", Locale.getDefault())
+            
+            recentMonths.forEach { month ->
+                counts[month.label] = 0
+            }
+            
+            list.filterNot { it.isDeleted }.forEach { project ->
+                cal.timeInMillis = project.date
+                val label = monthFormat.format(cal.time)
+                if (label in counts) {
+                    counts[label] = counts.getOrDefault(label, 0) + 1
+                }
+            }
+            counts
+        }
+        .stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyMap()
+        )
+
+    val stats: StateFlow<WorkStats> = thisMonthProjects
+        .map { projects ->
+            val nonDeleted = projects.filterNot { it.isDeleted }
+            val active = nonDeleted.count { it.status == STATUS_IN_PROGRESS }
+            val completed = nonDeleted.count { it.status == STATUS_COMPLETED }
+            val pending = nonDeleted.count { it.status == STATUS_PENDING || it.status == STATUS_CONFIRMED }
+            
+            val profit = nonDeleted
+                .filter { it.status == STATUS_COMPLETED }
+                .sumOf { it.income - it.expense - it.workerCost - it.equipmentCost - it.transportCost }
+                
+            val revenue = nonDeleted
+                .filter { it.status == STATUS_COMPLETED }
+                .sumOf { it.income }
+
+            WorkStats(
+                activeCount = active,
+                completedCount = completed,
+                pendingCount = pending,
+                totalProfit = profit,
+                totalRevenue = revenue,
+                totalProjects = nonDeleted.size
+            )
+        }
+        .stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), WorkStats()
+        )
 
 
     @Deprecated("Retained for backward compatibility. Use pagedWorkLogs instead.")

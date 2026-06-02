@@ -1,5 +1,7 @@
 package com.nazrul.nextrack.features.work
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,6 +76,9 @@ fun WorkScreen(
     val thisMonthProjects by viewModel.thisMonthProjects.collectAsStateWithLifecycle()
     val clients by viewModel.clients.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
+    val recentMonths = viewModel.recentMonths
+    val monthProjectCounts by viewModel.monthProjectCounts.collectAsStateWithLifecycle()
 
     val currentDate = remember {
         SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date())
@@ -109,6 +115,10 @@ fun WorkScreen(
             thisMonthProjects = thisMonthProjects,
             clients = clients,
             stats = stats,
+            selectedMonth = selectedMonth,
+            recentMonths = recentMonths,
+            monthProjectCounts = monthProjectCounts,
+            onMonthSelected = viewModel::selectMonth,
             onNavigateToAddWork = onNavigateToAddWork,
             onNavigateToProjectDetails = onNavigateToProjectDetails,
             onNavigateToAllProjects = onNavigateToAllProjects,
@@ -125,16 +135,20 @@ fun WorkScreenContent(
     thisMonthProjects: List<WorkLog>,
     clients: List<NetworkEntity>,
     stats: WorkStats,
+    selectedMonth: MonthOption,
+    recentMonths: List<MonthOption>,
+    monthProjectCounts: Map<String, Int>,
+    onMonthSelected: (MonthOption) -> Unit,
     onNavigateToAddWork: (Long) -> Unit,
     onNavigateToProjectDetails: (Long) -> Unit,
     onNavigateToAllProjects: () -> Unit,
     onUpdateStatus: (WorkLog, String) -> Unit,
     onDeleteWorkLog: (WorkLog) -> Unit
 ) {
-
+ 
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-
+ 
     val todayStart = remember {
         java.util.Calendar.getInstance().apply {
             set(java.util.Calendar.HOUR_OF_DAY, 0)
@@ -143,11 +157,11 @@ fun WorkScreenContent(
             set(java.util.Calendar.MILLISECOND, 0)
         }.timeInMillis
     }
-
+ 
     val todayEnd = remember(todayStart) {
         todayStart + 86_400_000L
     }
-
+ 
     val projects = remember(thisMonthProjects, todayStart, todayEnd) {
         thisMonthProjects.asSequence()
             .filterNot { it.isDeleted }
@@ -159,7 +173,7 @@ fun WorkScreenContent(
             )
             .toList()
     }
-
+ 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -169,13 +183,28 @@ fun WorkScreenContent(
         ),
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
+ 
+        /**
+         * MONTH SELECTOR
+         */
+        item {
+            MonthSelector(
+                selectedMonth = selectedMonth,
+                recentMonths = recentMonths,
+                monthProjectCounts = monthProjectCounts,
+                onMonthSelected = onMonthSelected,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = spacing.xs)
+            )
+        }
 
         /**
          * HERO SECTION
          */
         item {
             AppHeroCard(
-                title = "Work Dashboard",
+                title = "${selectedMonth.monthName} Dashboard",
                 subtitle = "Manage projects professionally",
                 icon = Icons.Rounded.Analytics,
                 mainLabel = "Total Profit",
@@ -331,9 +360,9 @@ private fun EmptyProjectsCard() {
 @Preview(showBackground = true)
 @Composable
 private fun WorkScreenPreview() {
-
+ 
     NexTrackTheme {
-
+ 
         WorkScreenContent(
             thisMonthProjects = listOf(
             WorkLog(
@@ -366,6 +395,17 @@ private fun WorkScreenPreview() {
             stats = WorkStats(
                 activeCount = 4, pendingCount = 2, completedCount = 8, totalProfit = 250000.0
             ),
+            selectedMonth = MonthOption("Jun 2026", "June", 2026, 0L, 0L),
+            recentMonths = listOf(
+                MonthOption("Jun 2026", "June", 2026, 0L, 0L),
+                MonthOption("May 2026", "May", 2026, 0L, 0L),
+                MonthOption("Apr 2026", "April", 2026, 0L, 0L),
+                MonthOption("Mar 2026", "March", 2026, 0L, 0L),
+                MonthOption("Feb 2026", "February", 2026, 0L, 0L),
+                MonthOption("Jan 2026", "January", 2026, 0L, 0L)
+            ),
+            monthProjectCounts = mapOf("Jun 2026" to 2, "May 2026" to 1),
+            onMonthSelected = {},
             onNavigateToAddWork = {},
             onNavigateToProjectDetails = {},
             onNavigateToAllProjects = {},
@@ -382,5 +422,85 @@ private fun WorkScreenPreview() {
 private fun EmptyProjectsCardPreview() {
     NexTrackTheme {
         EmptyProjectsCard()
+    }
+}
+
+@Composable
+fun MonthSelector(
+    selectedMonth: MonthOption,
+    recentMonths: List<MonthOption>,
+    monthProjectCounts: Map<String, Int>,
+    onMonthSelected: (MonthOption) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    
+    LazyRow(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+    ) {
+        items(recentMonths) { month ->
+            val isSelected = month.label == selectedMonth.label
+            val projectCount = monthProjectCounts[month.label] ?: 0
+            
+            val backgroundColor by animateColorAsState(
+                targetValue = if (isSelected) colors.primary else colors.surface,
+                label = "bgColor"
+            )
+            
+            val contentColor by animateColorAsState(
+                targetValue = if (isSelected) colors.textOnPrimary else colors.textPrimary,
+                label = "contentColor"
+            )
+
+            val borderColor = if (isSelected) Color.Transparent else colors.borderSubtle
+            
+            Surface(
+                modifier = Modifier
+                    .clickable { onMonthSelected(month) },
+                shape = RoundedCornerShape(16.dp),
+                color = backgroundColor,
+                border = BorderStroke(1.dp, borderColor),
+                shadowElevation = if (isSelected) 4.dp else 0.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = month.monthName.take(3),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor
+                        )
+                        Text(
+                            text = month.year.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isSelected) contentColor.copy(alpha = 0.8f) else colors.textMuted
+                        )
+                    }
+                    
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isSelected) colors.textOnPrimary.copy(alpha = 0.25f) else colors.primary.copy(alpha = 0.12f),
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = projectCount.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) colors.textOnPrimary else colors.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
