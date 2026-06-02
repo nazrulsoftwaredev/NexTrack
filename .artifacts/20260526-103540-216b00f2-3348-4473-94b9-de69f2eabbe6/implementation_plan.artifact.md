@@ -1,63 +1,61 @@
-# Fix TopBar moving up with keyboard in AddWorkScreen
+# Fix Goals Synchronization and Balance Desync Issues
 
-The goal is to keep the TopBar fixed at the top of the screen when the keyboard appears in the `AddWorkScreen`. Currently, the entire screen pans up to show focused bottom fields, pushing the TopBar out of view.
+The goal is to fix the bug where goal contributions are not correctly persisted to Firebase and cause local wallet balance desync.
+
+## Analysis of the Problem
+1. **Sync Miss**: `GoalRepositoryImpl.addGoalContribution` updates the goal and inserts a transaction but forgets to trigger a sync for the newly created `TransactionEntity`.
+2. **Balance Desync**: It uses a manual `wallet.balance` calculation instead of the repository's atomic `insertTransactionWithBalanceUpdate`, which can lead to race conditions and incorrect balances.
+3. **Sync Logic Mismatch**: `SyncOrchestrator` uses `insertGoal` (which overwrites) instead of `upsertIfNewer` (which respects timestamps).
+4. **Missing Sync Metadata**: `GoalEntity` in Firestore is missing the `updatedAt` field in some paths, which breaks incremental sync.
 
 ## Proposed Changes
 
-The issue is caused by the window panning instead of resizing. In Compose apps using `enableEdgeToEdge`, we should use window insets to handle the IME (keyboard) and ensure the `Scaffold` content resizes correctly.
+### [Core Data Component]
 
-### [core-ui Component]
+#### [GoalRepositoryImpl.kt](file:///home/nazrulislam/AndroidStudioProjects/NexTrack/core-data/src/main/java/com/nazrul/nextrack/core/data/repository/GoalRepositoryImpl.kt)
 
-#### [MainScaffold.kt](file:///home/nazrulislam/AndroidStudioProjects/NexTrack/core-ui/src/main/java/com/nazrul/nextrack/core/ui/components/MainScaffold.kt)
-
-- Update `NexTrackScaffold` to accept an optional `contentWindowInsets` parameter. This allows individual screens to opt-in to IME handling while maintaining the current default (`0` insets) for other screens.
+- Refactor `addGoalContribution` to use `transactionDao.insertTransactionWithBalanceUpdate`. This ensures the wallet balance is updated atomically.
+- Add the missing `syncTrigger.onDataChanged` call for the newly created transaction.
+- Ensure `Goal.toSyncMap()` is used consistently.
 
 ```kotlin
-@Composable
-fun NexTrackScaffold(
-    modifier: Modifier = Modifier,
-    topBar: @Composable () -> Unit = {},
-    bottomBar: @Composable () -> Unit = {},
-    snackbarHost: @Composable () -> Unit = {},
-    floatingActionButton: @Composable () -> Unit = {},
-    contentWindowInsets: WindowInsets = WindowInsets(0, 0, 0, 0), // New parameter
-    content: @Composable (PaddingValues) -> Unit
-) {
-    Scaffold(
-        modifier = modifier,
-        topBar = topBar,
-        bottomBar = bottomBar,
-        snackbarHost = snackbarHost,
-        floatingActionButton = floatingActionButton,
-        containerColor = NexTheme.colors.background,
-        contentWindowInsets = contentWindowInsets,
-        content = content
-    )
+// In addGoalContribution
+database.withTransaction {
+    goalDao.updateGoal(updatedGoal)
+    val transaction = TransactionEntity(...)
+    val txnId = transactionDao.insertTransactionWithBalanceUpdate(transaction)
+    // Trigger sync for the transaction
+    val savedTxn = transactionDao.getTransactionByIdRaw(txnId)
+    savedTxn?.let {
+        syncTrigger.onDataChanged("transactions", it.id.toString(), it.toSyncMap())
+    }
 }
 ```
 
+#### [FirestoreMappers.kt](file:///home/nazrulislam/AndroidStudioProjects/NexTrack/core-sync/src/main/java/com/nazrul/nextrack/core/sync/firestore/FirestoreMappers.kt)
+
+- Update `GoalEntity.toMap()` to include all necessary fields for a full sync.
+- Update `DocumentSnapshot.toGoalEntity()` to ensure `updatedAt` is correctly mapped.
+
 ---
 
-### [Features Component]
+### [Sync Component]
 
-#### [AddWorkScreen.kt](file:///home/nazrulislam/AndroidStudioProjects/NexTrack/app/src/main/java/com/nazrul/nextrack/features/work/AddWorkScreen.kt)
+#### [SyncOrchestrator.kt](file:///home/nazrulislam/AndroidStudioProjects/NexTrack/core-sync/src/main/java/com/nazrul/nextrack/core/sync/orchestrator/SyncOrchestrator.kt)
 
-- Update `NexTrackScaffold` to use `ScaffoldDefaults.contentWindowInsets`. This will include `ime` (keyboard) insets in the `PaddingValues` passed to the content.
-- Add `Modifier.imePadding()` to the `bottomBar`'s `Surface` to ensure the "Create Project" button stays visible above the keyboard.
-- The `Column` in the content already uses `padding(padding)`, so it will automatically resize its scrollable area to account for the keyboard, preventing the system from panning the whole window.
+- Update `DownloadConfig` for `GOALS` to use `upsertIfNewer` instead of `insertGoal`.
+- Update other configs (WALLETS, NETWORK_ENTITIES) to use their respective `upsertIfNewer` methods for safety.
 
 ## Verification Plan
 
 ### Automated Tests
-- I will run a Compose Preview for `AddWorkScreen` to ensure the layout still looks correct in its default state.
-- `gradle_build("app:assembleDebug")` to ensure no compilation errors.
+- `gradle_build("app:assembleDebug")` to verify compilation.
+- I will add a unit test in `GoalRepositoryImplTest` (if it exists or create one) to verify that `addGoalContribution` calls `syncTrigger` for both the goal and the transaction.
 
 ### Manual Verification
-- Deploy the app to a device/emulator.
-- Navigate to "Create Project".
-- Tap on the "Notes" field (bottom of the screen).
-- Verify that:
-    1. The keyboard appears.
-    2. The "Create Project" TopBar stays fixed at the top.
-    3. The "Create Project" button at the bottom moves up above the keyboard.
-    4. The content remains scrollable and the "Notes" field is visible.
+1. Create a Goal.
+2. Add an Income transaction (verify 10% auto-contribution).
+3. Check "Recent Activity" to see the "Goal Contribution" transaction.
+4. Verify the Wallet balance decreased by the contribution amount.
+5. Log out and Log in.
+6. Verify the Goal progress and the Contribution transaction are still present (meaning they synced to Firestore and restored correctly).

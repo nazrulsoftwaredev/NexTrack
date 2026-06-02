@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
             val themeMode = when (settings.themeMode) {
                 "Light" -> NexThemeMode.Light
                 "Dark" -> NexThemeMode.Dark
-                "Amoled" -> NexThemeMode.Amoled
+                "Amoled" -> NexThemeMode.Dark
                 else -> NexThemeMode.System
             }
 

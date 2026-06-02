@@ -7,21 +7,21 @@ import androidx.compose.ui.graphics.Color
 // BRAND
 // ═══════════════════════════════════════════════════════════════════════════════
 
-val BrandPrimary = Color(0xFF1D4ED8)
-val BrandPrimaryDark = Color(0xFF1E40AF)
-val BrandPrimaryLight = Color(0xFF60A5FA)
+val BrandPrimary = Color(0xFF4F46E5) // Indigo 600
+val BrandPrimaryDark = Color(0xFF4338CA) // Indigo 700
+val BrandPrimaryLight = Color(0xFF818CF8) // Indigo 400
 val Primary400 = BrandPrimaryLight
-val Primary500 = BrandPrimary
-val Primary200 = Color(0xFFBFDBFE)
+val Primary500 = Color(0xFF6366F1) // Indigo 500
+val Primary200 = Color(0xFFC7D2FE) // Indigo 200
 
-val BrandAccent = Color(0xFFFF7A59)
+val BrandAccent = Color(0xFFF43F5E) // Rose 500
 val Accent500 = BrandAccent
-val BrandAccentDark = Color(0xFFE85D3F)
-val BrandAccentLight = Color(0xFFFFB199)
+val BrandAccentDark = Color(0xFFE11D48) // Rose 600
+val BrandAccentLight = Color(0xFFFDA4AF) // Rose 300
 
-val BrandSecondary = Color(0xFFFACC15)
-val BrandSecondaryDark = Color(0xFFEAB308)
-val BrandSecondaryLight = Color(0xFFFDE68A)
+val BrandSecondary = Color(0xFF10B981) // Emerald 500
+val BrandSecondaryDark = Color(0xFF059669) // Emerald 600
+val BrandSecondaryLight = Color(0xFF6EE7B7) // Emerald 300
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // NEUTRAL SCALE (TRUE DESIGN SCALE)
@@ -120,30 +120,30 @@ val PriorityCritical = Error700
 // Material 3 + AMOLED hierarchy
 // ═══════════════════════════════════════════════════════════════════════════════
 
-val SurfacePrimary = Neutral900
-val SurfaceSecondary = Neutral850
-val SurfaceTertiary = Neutral800
-val SurfaceElevated = Color(0xFF202B3C)
-val SurfaceCard = Color(0xFF1B2434)
-val SurfaceGlass = Color(0x33FFFFFF)
+val SurfacePrimary = Color(0xFF0F1115)
+val SurfaceSecondary = Color(0xFF141720)
+val SurfaceTertiary = Color(0xFF1A1D27)
+val SurfaceElevated = Color(0xFF1E2230)
+val SurfaceCard = Color(0xFF141720)
+val SurfaceGlass = Color(0x1AFFFFFF)
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // TEXT TOKENS
 // ═══════════════════════════════════════════════════════════════════════════════
 
-val TextPrimary = Neutral50
-val TextSecondary = Neutral300
-val TextMuted = Neutral500
-val TextDisabled = Neutral600
+val TextPrimary = Color(0xFFF9FAFB)
+val TextSecondary = Color(0xFFE5E7EB)
+val TextMuted = Color(0xFF9CA3AF)
+val TextDisabled = Color(0xFF6B7280)
 val TextOnPrimary = Neutral0
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // BORDER TOKENS
 // ═══════════════════════════════════════════════════════════════════════════════
 
-val BorderSubtle = Color(0x1FFFFFFF)
-val BorderDefault = Color(0x14FFFFFF)
-val BorderStrong = Color(0x29FFFFFF)
+val BorderSubtle = Color(0xFF1D2230)
+val BorderDefault = Color(0xFF161922)
+val BorderStrong = Color(0xFF252B3C)
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // OVERLAYS
@@ -182,8 +182,8 @@ object NexGradients {
     )
 
     val PremiumCard = listOf(
-        Color(0xFF1E293B),
-        Color(0xFF0F172A)
+        Color(0xFF1E2230),
+        Color(0xFF0F1115)
     )
 
     val Glass = listOf(

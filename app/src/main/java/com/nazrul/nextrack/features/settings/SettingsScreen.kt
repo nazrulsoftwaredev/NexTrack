@@ -298,15 +298,11 @@ fun DataStorageSettingsScreen(
     val radius = NexTheme.radius
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val showCacheToast by viewModel.showCacheClearedToast.collectAsStateWithLifecycle()
-    val showResetToast by viewModel.showImportResetToast.collectAsStateWithLifecycle()
     val showSeedingToast by viewModel.showSeedingCompleteToast.collectAsStateWithLifecycle()
     val showDataClearedToast by viewModel.showDataClearedToast.collectAsStateWithLifecycle()
     val seedingError by viewModel.seedingError.collectAsStateWithLifecycle()
     val isSeeding by viewModel.isSeeding.collectAsStateWithLifecycle()
     
-    var showClearCacheDialog by remember { mutableStateOf(false) }
-    var showResetDialog by remember { mutableStateOf(false) }
     var showSeedingDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
 
@@ -322,7 +318,7 @@ fun DataStorageSettingsScreen(
             )
         },
         snackbarHost = {
-            if (showCacheToast || showResetToast || showSeedingToast || showDataClearedToast || seedingError != null) {
+            if (showSeedingToast || showDataClearedToast || seedingError != null) {
                 Snackbar(
                     modifier = Modifier.padding(spacing.lg),
                     containerColor = if (seedingError != null) colors.error else colors.success,
@@ -331,8 +327,6 @@ fun DataStorageSettingsScreen(
                 ) {
                     Text(
                         when {
-                            showCacheToast -> "SMS cache cleared"
-                            showResetToast -> "Import state reset"
                             showSeedingToast -> "Dummy data seeded successfully"
                             showDataClearedToast -> "All application data cleared"
                             seedingError != null -> "Seeding failed: $seedingError"
@@ -340,7 +334,7 @@ fun DataStorageSettingsScreen(
                         }
                     )
                 }
-                LaunchedEffect(showCacheToast, showResetToast, showSeedingToast, showDataClearedToast, seedingError) {
+                LaunchedEffect(showSeedingToast, showDataClearedToast, seedingError) {
                     kotlinx.coroutines.delay(if (seedingError != null) 5000 else 2000)
                     viewModel.dismissToast()
                 }
@@ -364,12 +358,6 @@ fun DataStorageSettingsScreen(
             Spacer(Modifier.height(spacing.xxl))
 
             SettingsSection(title = "Danger Zone") {
-                ActionRow(Icons.Default.ClearAll, "Clear SMS Cache", "Remove cached parse results", "Clear") {
-                    showClearCacheDialog = true
-                }
-                ActionRow(Icons.Default.RestartAlt, "Reset Import State", "Re-scan all inbox messages", "Reset") {
-                    showResetDialog = true
-                }
                 ActionRow(
                     Icons.Default.Science, 
                     "Seed Dummy Data", 
@@ -385,12 +373,6 @@ fun DataStorageSettingsScreen(
         }
     }
 
-    if (showClearCacheDialog) {
-        ConfirmDialog("Clear SMS Cache?", "Removes all cached parse results. Messages will be re-parsed.", "Clear", { showClearCacheDialog = false; viewModel.clearSmsCache() }, { showClearCacheDialog = false })
-    }
-    if (showResetDialog) {
-        ConfirmDialog("Reset Import State?", "Clears last-imported date. All SMS will be re-processed.", "Reset", { showResetDialog = false; viewModel.resetImportState() }, { showResetDialog = false })
-    }
     if (showSeedingDialog) {
         ConfirmDialog(
             "Seed Dummy Data?", 
@@ -451,7 +433,7 @@ fun AppearanceSettingsScreen(
                     icon = Icons.Default.DarkMode,
                     title = "Theme Mode",
                     currentValue = settings.themeMode,
-                    options = listOf("System", "Light", "Dark", "Amoled")
+                    options = listOf("System", "Light", "Dark")
                 ) { value ->
                     viewModel.updateSettings { it.copy(themeMode = value) }
                 }
@@ -493,16 +475,40 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
             title.uppercase(),
             style = MaterialTheme.typography.labelSmall,
             color = colors.textMuted,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.sp,
-            modifier = Modifier.padding(bottom = spacing.sm)
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            modifier = Modifier.padding(start = spacing.sm, bottom = spacing.sm)
         )
         Surface(
-            shape = RoundedCornerShape(NexTheme.radius.lg),
+            shape = RoundedCornerShape(radius.lg),
             color = colors.surface,
+            border = BorderStroke(1.dp, colors.border.copy(alpha = 0.8f))
         ) {
             Column(Modifier.fillMaxWidth().padding(vertical = spacing.xs), content = content)
         }
+    }
+}
+
+@Composable
+private fun IconBackdrop(
+    icon: ImageVector,
+    containerColor: Color,
+    iconColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(containerColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
@@ -513,17 +519,18 @@ private fun ToggleRow(
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onToggle).padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = if (enabled) colors.textSecondary else colors.textMuted, modifier = Modifier.size(spacing.xl))
+        val containerColor = if (enabled) colors.primary.copy(alpha = 0.10f) else colors.border.copy(alpha = 0.5f)
+        val iconColor = if (enabled) colors.primary else colors.textMuted
+        IconBackdrop(icon = icon, containerColor = containerColor, iconColor = iconColor)
         Spacer(Modifier.width(spacing.md))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = if (enabled) colors.textPrimary else colors.textMuted)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = if (enabled) colors.textMuted else colors.textMuted)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = if (enabled) colors.textPrimary else colors.textMuted, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
         }
         Spacer(Modifier.width(spacing.sm))
         Switch(
@@ -540,15 +547,14 @@ private fun ToggleRow(
 private fun ValueRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.textSecondary, modifier = Modifier.size(spacing.xl))
+        IconBackdrop(icon = icon, containerColor = colors.primary.copy(alpha = 0.10f), iconColor = colors.primary)
         Spacer(Modifier.width(spacing.md))
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
         Text(value, style = MaterialTheme.typography.bodyMedium, color = colors.primary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.width(spacing.xs))
         Icon(Icons.Default.Edit, null, tint = colors.textMuted, modifier = Modifier.size(spacing.lg))
@@ -559,16 +565,18 @@ private fun ValueRow(icon: ImageVector, title: String, value: String, onClick: (
 private fun NavigationRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.textSecondary, modifier = Modifier.size(spacing.xl))
+        val isLogout = title == "Logout"
+        val containerColor = if (isLogout) colors.error.copy(alpha = 0.10f) else colors.primary.copy(alpha = 0.10f)
+        val iconColor = if (isLogout) colors.error else colors.primary
+        IconBackdrop(icon = icon, containerColor = containerColor, iconColor = iconColor)
         Spacer(Modifier.width(spacing.md))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = if (isLogout) colors.error else colors.textPrimary, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
         }
         Icon(Icons.Default.ChevronRight, null, tint = colors.textMuted, modifier = Modifier.size(spacing.xl))
@@ -585,19 +593,21 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String, button
         Modifier.fillMaxWidth().padding(horizontal = spacing.lg, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.warning, modifier = Modifier.size(spacing.xl))
+        val isWipe = title.contains("Clear") || title.contains("Wipe")
+        val accentColor = if (isWipe) colors.error else colors.warning
+        IconBackdrop(icon = icon, containerColor = accentColor.copy(alpha = 0.10f), iconColor = accentColor)
         Spacer(Modifier.width(spacing.md))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
         }
         Spacer(Modifier.width(spacing.sm))
         OutlinedButton(
             onClick = onClick,
             shape = RoundedCornerShape(radius.sm),
-            border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.4f)),
+            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f)),
             contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.warning)
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = accentColor)
         ) {
             Text(buttonText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
         }
@@ -608,15 +618,14 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String, button
 private fun InfoRow(icon: ImageVector, title: String, value: String) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     Row(
         Modifier.fillMaxWidth().padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.textMuted, modifier = Modifier.size(spacing.xl))
+        IconBackdrop(icon = icon, containerColor = colors.secondary.copy(alpha = 0.10f), iconColor = colors.secondary)
         Spacer(Modifier.width(spacing.md))
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
         Text(value, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
     }
 }
@@ -625,16 +634,15 @@ private fun InfoRow(icon: ImageVector, title: String, value: String) {
 private fun DropdownRow(icon: ImageVector, title: String, currentValue: String, options: List<String>, onSelect: (String) -> Unit) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     var expanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clickable { expanded = true }.padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.textSecondary, modifier = Modifier.size(spacing.xl))
+        IconBackdrop(icon = icon, containerColor = colors.primary.copy(alpha = 0.10f), iconColor = colors.primary)
         Spacer(Modifier.width(spacing.md))
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
         Box {
             Text(currentValue, style = MaterialTheme.typography.bodyMedium, color = colors.primary, fontWeight = FontWeight.Medium)
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
