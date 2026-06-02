@@ -28,7 +28,7 @@ fun NavGraphBuilder.workGraph(
                     Screen.ProjectDetails.createRoute(id)
                 )
             },
-            onNavigateToAllProjects = { status -> navigator.navigateSub(Screen.AllProjects.createRoute(status)) },
+            onNavigateToAllProjects = { status, from, to -> navigator.navigateSub(Screen.AllProjects.createRoute(status, from, to)) },
             userInitials = shellState.userInitials,
             userPhotoUrl = shellState.userPhotoUrl,
             onProfileClick = shellState.onProfileClick
@@ -37,21 +37,39 @@ fun NavGraphBuilder.workGraph(
 
     composable(
         Screen.AllProjects.route,
-        arguments = listOf(navArgument("status") {
-            type = NavType.StringType
-            nullable = true
-            defaultValue = null
-        }),
+        arguments = listOf(
+            navArgument("status") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+            navArgument("fromDate") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+            navArgument("toDate") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        ),
         enterTransition = { NavTransitions.pushEnter },
         exitTransition = { NavTransitions.pushExit },
         popEnterTransition = { NavTransitions.popEnter },
         popExitTransition = { NavTransitions.popExit }
     ) { backStackEntry ->
         val status = backStackEntry.arguments?.getString("status")
+        val fromDateStr = backStackEntry.arguments?.getString("fromDate")
+        val toDateStr = backStackEntry.arguments?.getString("toDate")
+        val fromDate = fromDateStr?.toLongOrNull()
+        val toDate = toDateStr?.toLongOrNull()
         AllWorksScreen(
             onBack = { navigator.back() },
             onNavigateToProjectDetails = { id -> navigator.navigateSub(Screen.ProjectDetails.createRoute(id)) },
-            initialStatus = status
+            initialStatus = status,
+            initialFromDate = fromDate,
+            initialToDate = toDate
         )
     }
 

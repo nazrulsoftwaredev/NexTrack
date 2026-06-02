@@ -78,10 +78,22 @@ class WorkViewModel @Inject constructor(
 
         fun generateRecentMonths(): List<MonthOption> {
             val months = mutableListOf<MonthOption>()
+            // Prepend the "All" projects filter
+            months.add(
+                MonthOption(
+                    label = "All",
+                    monthName = "All Projects",
+                    year = 0,
+                    startMillis = 0L,
+                    endMillis = 0L
+                )
+            )
+
             val calendar = Calendar.getInstance()
             val monthFormat = SimpleDateFormat("MMM yyyy", Locale.getDefault())
             val nameFormat = SimpleDateFormat("MMMM", Locale.getDefault())
             
+            val tempMonths = mutableListOf<MonthOption>()
             for (i in 0 until 6) {
                 val startCal = calendar.clone() as Calendar
                 startCal.set(Calendar.DAY_OF_MONTH, 1)
@@ -103,10 +115,12 @@ class WorkViewModel @Inject constructor(
                 val name = nameFormat.format(calendar.time)
                 val year = calendar.get(Calendar.YEAR)
                 
-                months.add(MonthOption(label, name, year, start, end))
+                tempMonths.add(MonthOption(label, name, year, start, end))
                 
                 calendar.add(Calendar.MONTH, -1)
             }
+            // Reverse to make it go oldest -> newest (left-to-right swipe)
+            months.addAll(tempMonths.reversed())
             return months
         }
     }
@@ -169,21 +183,17 @@ class WorkViewModel @Inject constructor(
 
     val thisMonthProjects: StateFlow<List<WorkLog>> = _selectedMonth
         .flatMapLatest { month ->
-            workLogRepository.getWorkLogsByDateRange(month.startMillis, month.endMillis)
+            if (month.label == "All") {
+                workLogRepository.getAllWorkLogs()
+            } else {
+                workLogRepository.getWorkLogsByDateRange(month.startMillis, month.endMillis)
+            }
         }
         .stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList()
         )
 
-    val sixMonthsProjects: StateFlow<List<WorkLog>> =
-        workLogRepository.getWorkLogsByDateRange(
-            recentMonths.last().startMillis,
-            recentMonths.first().endMillis
-        ).stateIn(
-            viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList()
-        )
-
-    val monthProjectCounts: StateFlow<Map<String, Int>> = sixMonthsProjects
+    val monthProjectCounts: StateFlow<Map<String, Int>> = workLogRepository.getAllWorkLogs()
         .map { list ->
             val counts = mutableMapOf<String, Int>()
             val cal = Calendar.getInstance()
@@ -193,13 +203,15 @@ class WorkViewModel @Inject constructor(
                 counts[month.label] = 0
             }
             
-            list.filterNot { it.isDeleted }.forEach { project ->
+            val nonDeleted = list.filterNot { it.isDeleted }
+            nonDeleted.forEach { project ->
                 cal.timeInMillis = project.date
                 val label = monthFormat.format(cal.time)
                 if (label in counts) {
                     counts[label] = counts.getOrDefault(label, 0) + 1
                 }
             }
+            counts["All"] = nonDeleted.size
             counts
         }
         .stateIn(

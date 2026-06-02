@@ -299,8 +299,8 @@ class ProjectDetailsViewModel @Inject constructor(
                 val allCompletedTimes = steps.value.map { it.completedAt ?: now }
                 workLogRepository.updateWorkLog(
                     updated.copy(
-                        startTime = updated.startTime ?: allCompletedTimes.min(),
-                        endTime = allCompletedTimes.max()
+                        startTime = updated.startTime ?: (allCompletedTimes.minOrNull() ?: now),
+                        endTime = allCompletedTimes.maxOrNull() ?: now
                     )
                 )
             }

@@ -158,8 +158,8 @@ fun AddTransactionContent(
             SearchSuggestionTextField(
                 value = category,
                 onValueChange = { category = it },
-                label = if (type == "Income") "Source / Item" else "Items",
-                placeholder = if (type == "Income") "Search source or items..." else "Enter the items name",
+                label = if (type == "Income") "Source" else "Items",
+                placeholder = if (type == "Income") "source of the income" else "Enter the source",
                 showSuggestions = isCategoryFocused && suggestions.isNotEmpty(),
                 onSuggestionsDismiss = { isCategoryFocused = false },
                 modifier = Modifier

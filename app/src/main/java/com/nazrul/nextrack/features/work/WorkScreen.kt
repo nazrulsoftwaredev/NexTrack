@@ -66,7 +66,7 @@ import java.util.Locale
 fun WorkScreen(
     onNavigateToAddWork: (Long) -> Unit = {},
     onNavigateToProjectDetails: (Long) -> Unit = {},
-    onNavigateToAllProjects: (String?) -> Unit = {},
+    onNavigateToAllProjects: (String?, Long?, Long?) -> Unit = { _, _, _ -> },
     userInitials: String = "U",
     userPhotoUrl: String? = null,
     onProfileClick: () -> Unit = {},
@@ -107,7 +107,11 @@ fun WorkScreen(
             onMonthSelected = viewModel::selectMonth,
             onNavigateToAddWork = onNavigateToAddWork,
             onNavigateToProjectDetails = onNavigateToProjectDetails,
-            onNavigateToAllProjects = onNavigateToAllProjects,
+            onNavigateToAllProjects = { status ->
+                val fromDate = if (selectedMonth.label != "All") selectedMonth.startMillis else null
+                val toDate = if (selectedMonth.label != "All") selectedMonth.endMillis else null
+                onNavigateToAllProjects(status, fromDate, toDate)
+            },
             onUpdateStatus = viewModel::updateStatus,
             onDeleteWorkLog = viewModel::deleteWorkLog
         )
@@ -461,13 +465,13 @@ fun MonthSelector(
                 ) {
                     Column {
                         Text(
-                            text = month.monthName.take(3),
+                            text = if (month.label == "All") "All" else month.monthName.take(3),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = contentColor
                         )
                         Text(
-                            text = month.year.toString(),
+                            text = if (month.label == "All") "Time" else month.year.toString(),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = if (isSelected) contentColor.copy(alpha = 0.8f) else colors.textMuted

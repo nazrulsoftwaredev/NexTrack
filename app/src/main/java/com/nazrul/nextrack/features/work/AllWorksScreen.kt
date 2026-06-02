@@ -27,14 +27,19 @@ fun AllWorksScreen(
     onBack: () -> Unit,
     onNavigateToProjectDetails: (Long) -> Unit,
     initialStatus: String? = null,
+    initialFromDate: Long? = null,
+    initialToDate: Long? = null,
     viewModel: WorkViewModel = hiltViewModel()
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(searchQuery) { viewModel.setSearch(searchQuery) }
 
-    LaunchedEffect(initialStatus) {
+    LaunchedEffect(initialStatus, initialFromDate, initialToDate) {
         if (initialStatus != null) {
             viewModel.setStatusFilter(initialStatus)
+        }
+        if (initialFromDate != null || initialToDate != null) {
+            viewModel.setDateRange(initialFromDate, initialToDate)
         }
     }
 
