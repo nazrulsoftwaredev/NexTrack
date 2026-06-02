@@ -1,6 +1,7 @@
 package com.nazrul.nextrack.features.wallet.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,11 @@ fun WalletCard(
             .height(170.dp)
             .clip(RoundedCornerShape(NexTheme.radius.xl))
             .background(cardBackground)
+            .border(
+                1.dp,
+                colors.borderSubtle.copy(alpha = 0.5f),
+                RoundedCornerShape(NexTheme.radius.xl)
+            )
             .padding(spacing.xl)
     ) {
         Column(

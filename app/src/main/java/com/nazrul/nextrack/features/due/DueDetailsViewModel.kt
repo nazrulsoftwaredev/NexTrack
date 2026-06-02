@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 class DueDetailsViewModel @Inject constructor(
@@ -188,5 +187,12 @@ class DueDetailsViewModel @Inject constructor(
     fun deleteDue() {
         val currentDue = due.value ?: return
         viewModelScope.launch { dueRepository.deleteDue(currentDue) }
+    }
+
+    fun updateDue(due: Due) {
+        viewModelScope.launch {
+            dueRepository.updateDue(due)
+            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Due updated")
+        }
     }
 }

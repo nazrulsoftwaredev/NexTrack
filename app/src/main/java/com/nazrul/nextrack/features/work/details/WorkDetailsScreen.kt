@@ -26,9 +26,14 @@ import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -67,8 +72,13 @@ import com.nazrul.nextrack.core.ui.theme.NexColors
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.features.common.AddProjectExpenseModal
+import com.nazrul.nextrack.features.common.RecordPaymentModal
 import com.nazrul.nextrack.features.dashboard.components.SectionHeader
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import androidx.compose.material.icons.filled.CalendarMonth
 
 private fun statusColor(
     status: String, colors: NexColors
@@ -168,7 +178,7 @@ fun WorkDetailsContent(
             }
         }, actions = {
 
-            IconButton(
+            FilledTonalIconButton(
                 onClick = {
 
                     if (onNavigateToEdit != null) {
@@ -178,12 +188,16 @@ fun WorkDetailsContent(
                     } else {
                         showEditSheet = true
                     }
-                }) {
+                },
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = colors.primary.copy(alpha = 0.12f)
+                )
+            ) {
 
                 Icon(
-                    imageVector = Icons.Default.MoreVert,
+                    imageVector = Icons.Rounded.Edit,
                     contentDescription = null,
-                    tint = colors.textSecondary
+                    tint = colors.primary
                 )
             }
         })
@@ -293,8 +307,8 @@ fun WorkDetailsContent(
                                             )
                                         )
                                     )
-                                    .padding(horizontal = spacing.cardPadding, vertical = spacing.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(spacing.lg)
+                                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp)
                             ) {
 
                                 Row(
@@ -323,6 +337,41 @@ fun WorkDetailsContent(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Color.White.copy(alpha = 0.8f)
                                         )
+
+                                        val projectDateStr = remember(p.date) {
+                                            SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(p.date))
+                                        }
+                                        val timeRangeStr = remember(p.startTime, p.endTime) {
+                                            val start = p.startTime
+                                            val end = p.endTime
+                                            if (start != null && end != null && start > 0 && end > 0) {
+                                                val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
+                                                "${timeFormat.format(Date(start))} - ${timeFormat.format(Date(end))}"
+                                            } else null
+                                        }
+                                        val displayDate = remember(projectDateStr, timeRangeStr) {
+                                            if (timeRangeStr != null) "$projectDateStr • $timeRangeStr" else projectDateStr
+                                        }
+
+                                        Spacer(modifier = Modifier.height(spacing.xxs))
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarMonth,
+                                                contentDescription = null,
+                                                tint = Color.White.copy(alpha = 0.85f),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = displayDate,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.White.copy(alpha = 0.9f)
+                                            )
+                                        }
                                     }
 
                                     Column(

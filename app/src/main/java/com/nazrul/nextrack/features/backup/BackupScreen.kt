@@ -27,32 +27,61 @@ import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.*
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
+    val uiEvent by viewModel.uiEvent.collectAsStateWithLifecycle()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiEvent) {
+        when (uiEvent) {
+            is BackupUiEvent.Success -> {
+                snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Success).message)
+                viewModel.resetEvent()
+            }
+            is BackupUiEvent.Error -> {
+                snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Error).message)
+                viewModel.resetEvent()
+            }
+            else -> {}
+        }
+    }
+
+    BackupScreenContent(
+        syncStatus = syncStatus,
+        onBackupClick = { viewModel.backupToCloud() },
+        onRestoreClick = { viewModel.restoreFromCloud() },
+        onExportClick = { viewModel.onExportClick(it) },
+        onImportClick = { viewModel.importData(it) },
+        snackbarHostState = snackbarHostState,
+    )
+}
+
+@Composable
+private fun BackupScreenContent(
+    syncStatus: SyncStatus,
+    onBackupClick: () -> Unit,
+    onRestoreClick: () -> Unit,
+    onExportClick: ((String) -> Unit) -> Unit,
+    onImportClick: (String) -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
-    val uiEvent by viewModel.uiEvent.collectAsStateWithLifecycle()
-    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     var jsonToImport by remember { mutableStateOf("") }
     var exportedJson by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
-    var showContent by remember { mutableStateOf(false) }
-
-    val snackbarHostState = remember { SnackbarHostState() }
+    var showContent by remember { mutableStateOf(value = false) }
+    if (LocalInspectionMode.current) showContent = true
     val isSyncing = syncStatus is SyncStatus.Uploading || syncStatus is SyncStatus.Downloading
 
     LaunchedEffect(Unit) { showContent = true }
-    LaunchedEffect(uiEvent) {
-        when (uiEvent) {
-            is BackupUiEvent.Success -> { snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Success).message); viewModel.resetEvent() }
-            is BackupUiEvent.Error -> { snackbarHostState.showSnackbar((uiEvent as BackupUiEvent.Error).message); viewModel.resetEvent() }
-            else -> {}
-        }
-    }
 
     NexTrackScaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
         Column(
@@ -99,7 +128,7 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
                         subtitle = "Upload to cloud",
                         color = colors.primary,
                         enabled = !isSyncing,
-                        onClick = { viewModel.backupToCloud() },
+                        onClick = onBackupClick,
                         modifier = Modifier.weight(1f)
                     )
                     ActionCard(
@@ -108,7 +137,7 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
                         subtitle = "Download from cloud",
                         color = colors.warning,
                         enabled = !isSyncing,
-                        onClick = { viewModel.restoreFromCloud() },
+                        onClick = onRestoreClick,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -125,7 +154,7 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
                     title = "Export JSON",
                     subtitle = "Generate a local backup file you can save",
                     color = colors.accent,
-                    onClick = { viewModel.onExportClick { exportedJson = it } },
+                    onClick = { onExportClick { exportedJson = it } },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -181,7 +210,7 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
                         )
                         AppButton(
                             text = "Restore Data",
-                            onClick = { viewModel.importData(jsonToImport) },
+                            onClick = { onImportClick(jsonToImport) },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = jsonToImport.isNotBlank(),
                             containerColor = colors.error, contentColor = Color.White
@@ -202,7 +231,7 @@ private fun SyncStatusCard(syncStatus: SyncStatus, isSyncing: Boolean) {
     val radius = NexTheme.radius
 
     val (icon, label, color) = when (syncStatus) {
-        is SyncStatus.Success -> Triple(Icons.Default.CloudDone, "Last synced: ${formatTimestamp((syncStatus as SyncStatus.Success).timestamp)}", colors.success)
+        is SyncStatus.Success -> Triple(Icons.Default.CloudDone, "Last synced: ${formatTimestamp(syncStatus.timestamp)}", colors.success)
         is SyncStatus.Uploading -> Triple(Icons.Default.Sync, "Uploading...", colors.primary)
         is SyncStatus.Downloading -> Triple(Icons.Default.Sync, "Downloading...", colors.primary)
         is SyncStatus.Retrying -> Triple(Icons.Default.Sync, "Retrying...", colors.primary)
@@ -228,7 +257,7 @@ private fun SyncStatusCard(syncStatus: SyncStatus, isSyncing: Boolean) {
                 Text("Cloud Status", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
                 Text(label, style = MaterialTheme.typography.labelSmall, color = color)
             }
-            if (!isSyncing && syncStatus is SyncStatus.Success) {
+            if (!isSyncing && (syncStatus is SyncStatus.Success)) {
                 Icon(Icons.Default.CheckCircle, null, tint = colors.success, modifier = Modifier.size(spacing.xl))
             }
         }
@@ -276,4 +305,32 @@ private fun ActionCard(
 
 private fun formatTimestamp(timestamp: Long): String {
     return java.text.SimpleDateFormat("MMM dd, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(timestamp))
+}
+
+@Preview(showBackground = true)
+@Composable
+fun BackupScreenPreview() {
+    NexTrackTheme {
+        BackupScreenContent(
+            syncStatus = SyncStatus.Success(System.currentTimeMillis()),
+            onBackupClick = {},
+            onRestoreClick = {},
+            onExportClick = { it("{ \"data\": \"sample\" }") },
+            onImportClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun BackupScreenSyncingPreview() {
+    NexTrackTheme {
+        BackupScreenContent(
+            syncStatus = SyncStatus.Uploading("transactions", 0.5f),
+            onBackupClick = {},
+            onRestoreClick = {},
+            onExportClick = {},
+            onImportClick = {}
+        )
+    }
 }

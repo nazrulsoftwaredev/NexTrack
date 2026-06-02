@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -31,12 +32,15 @@ fun AppSearchBar(
     val keyboard = LocalSoftwareKeyboardController.current
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp),
         shape = RoundedCornerShape(radius.md),
-        color = colors.surfaceSecondary
+        color = colors.surfaceSecondary,
+        border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f))
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.Search, null, tint = colors.textMuted, modifier = Modifier.size(18.dp))

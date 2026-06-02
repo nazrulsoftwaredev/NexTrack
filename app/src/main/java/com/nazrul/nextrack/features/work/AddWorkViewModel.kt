@@ -6,17 +6,22 @@ import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.model.WorkflowTemplate
+import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.repository.WorkflowRepository
 import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntitiesUseCase
 import com.nazrul.nextrack.core.domain.usecase.work.AddWorkLogUseCase
+import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
+import com.nazrul.nextrack.core.domain.usecase.transaction.AddTransactionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
-import kotlinx.coroutines.launch
 
 data class AddWorkUiState(
     val date: Long = System.currentTimeMillis(),
@@ -38,8 +43,12 @@ class AddWorkViewModel @Inject constructor(
     private val workLogRepository: com.nazrul.nextrack.core.domain.repository.WorkLogRepository,
     savedStateHandle: SavedStateHandle,
     private val syncOrchestrator: SyncOrchestrator,
-
+    private val getWalletsUseCase: GetWalletsUseCase,
+    private val addTransactionUseCase: AddTransactionUseCase
 ) : ViewModel() {
+
+    val wallets: StateFlow<List<Wallet>> = getWalletsUseCase()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _uiState = MutableStateFlow(AddWorkUiState())
     val uiState: StateFlow<AddWorkUiState> = _uiState.asStateFlow()
@@ -104,25 +113,28 @@ class AddWorkViewModel @Inject constructor(
         equipmentCost: Double,
         transportCost: Double,
         progress: Int,
-        notes: String
+        notes: String,
+        walletId: Long? = null
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true)
             try {
-                addWorkLogUseCase(
+                val finalStatus = if (advancePaid > 0.0) "Confirmed" else status
+                val projectId = addWorkLogUseCase(
                     WorkLog(
                         networkEntityId = networkEntityId,
                         title = title,
                         category = category,
                         description = description,
                         date = _uiState.value.date,
-                        status = status,
+                        status = finalStatus,
                         location = location,
                         priority = priority,
                         startTime = _uiState.value.startTime,
                         endTime = _uiState.value.endTime,
                         income = income,
                         advancePaid = advancePaid,
+                        paidAmount = advancePaid,
                         workerCost = workerCost,
                         equipmentCost = equipmentCost,
                         transportCost = transportCost,
@@ -130,6 +142,21 @@ class AddWorkViewModel @Inject constructor(
                         notes = notes
                     )
                 )
+
+                if (advancePaid > 0.0 && walletId != null) {
+                    addTransactionUseCase(
+                        Transaction(
+                            walletId = walletId,
+                            amount = advancePaid,
+                            date = System.currentTimeMillis(),
+                            category = "Advance Payment",
+                            note = "Advance payment for project: $title",
+                            type = "Income",
+                            workLogId = projectId
+                        )
+                    )
+                }
+
                 com.nazrul.nextrack.core.ui.components.ToastChannel.work("Work added • $title")
                 _uiState.value = _uiState.value.copy(isSaving = false, savedSuccessfully = true)
             } catch (e: Exception) {

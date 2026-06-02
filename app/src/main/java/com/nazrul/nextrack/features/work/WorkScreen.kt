@@ -1,6 +1,5 @@
 package com.nazrul.nextrack.features.work
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,14 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowOutward
+import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.Assignment
 import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,8 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,13 +50,23 @@ import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.AppHeroCard
+import com.nazrul.nextrack.core.ui.components.AppMiniStatCard
+import com.nazrul.nextrack.core.ui.components.AppSectionHeader
 import com.nazrul.nextrack.features.work.components.CompactProjectRow
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun WorkScreen(
     onNavigateToAddWork: (Long) -> Unit = {},
     onNavigateToProjectDetails: (Long) -> Unit = {},
     onNavigateToAllProjects: () -> Unit = {},
+    userInitials: String = "U",
+    userPhotoUrl: String? = null,
+    onProfileClick: () -> Unit = {},
     viewModel: WorkViewModel = hiltViewModel()
 ) {
 
@@ -69,20 +74,54 @@ fun WorkScreen(
     val clients by viewModel.clients.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
 
-    WorkScreenContent(
-        thisMonthProjects = thisMonthProjects,
-        clients = clients,
-        stats = stats,
-        onNavigateToAddWork = onNavigateToAddWork,
-        onNavigateToProjectDetails = onNavigateToProjectDetails,
-        onNavigateToAllProjects = onNavigateToAllProjects,
-        onUpdateStatus = viewModel::updateStatus,
-        onDeleteWorkLog = viewModel::deleteWorkLog
-    )
+    val currentDate = remember {
+        SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date())
+    }
+
+    NexTrackScaffold(
+        topBar = {
+            AppTopBar(
+                title = "Projects",
+                userInitials = userInitials,
+                userPhotoUrl = userPhotoUrl,
+                onProfileClick = onProfileClick,
+                forceShowProfile = true
+            )
+        },
+        floatingActionButton = {
+            AppFAB(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(bottom = 80.dp),
+                onClick = {
+                    onNavigateToAddWork(
+                        System.currentTimeMillis()
+                    )
+                },
+                icon = Icons.Default.Add,
+                label = "New Project",
+            )
+        }
+    ) { padding ->
+        WorkScreenContent(
+            padding = padding,
+            currentDate = currentDate,
+            thisMonthProjects = thisMonthProjects,
+            clients = clients,
+            stats = stats,
+            onNavigateToAddWork = onNavigateToAddWork,
+            onNavigateToProjectDetails = onNavigateToProjectDetails,
+            onNavigateToAllProjects = onNavigateToAllProjects,
+            onUpdateStatus = viewModel::updateStatus,
+            onDeleteWorkLog = viewModel::deleteWorkLog
+        )
+    }
 }
 
 @Composable
 fun WorkScreenContent(
+    padding: PaddingValues,
+    currentDate: String,
     thisMonthProjects: List<WorkLog>,
     clients: List<NetworkEntity>,
     stats: WorkStats,
@@ -110,376 +149,129 @@ fun WorkScreenContent(
     }
 
     val projects = remember(thisMonthProjects, todayStart, todayEnd) {
-
-        thisMonthProjects.asSequence().filterNot { it.isDeleted }
-            .sortedWith(compareByDescending<WorkLog> { log ->
-                log.date in todayStart until todayEnd && log.status in listOf(
-                    "In Progress", "Pending", "Confirmed"
-                )
-            }.thenByDescending { it.date }).toList()
-    }
-
-    NexTrackScaffold(
-        floatingActionButton = {
-
-            AppFAB(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(bottom = 80.dp),
-                onClick = {
-                    onNavigateToAddWork(
-                        System.currentTimeMillis()
-                    )
-                },
-                icon = Icons.Default.Add,
-                label = "New Project",
+        thisMonthProjects.asSequence()
+            .filterNot { it.isDeleted }
+            .filter { it.status in listOf("In Progress", "Pending", "Confirmed") }
+            .sortedWith(
+                compareByDescending<WorkLog> { it.status == "In Progress" }
+                    .thenByDescending { log -> log.date in todayStart until todayEnd }
+                    .thenByDescending { it.date }
             )
-        }) { padding ->
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = padding.calculateBottomPadding()),
-            contentPadding = PaddingValues(
-                horizontal = spacing.screenPadding, vertical = spacing.sm
-            ),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-
-            /**
-             * HERO SECTION
-             */
-            item {
-
-                HeroOverviewCard(
-                    stats = stats, totalProjects = projects.size
-                )
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(spacing.xs))
-            }
-
-            /**
-             * QUICK STATS
-             */
-            item {
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.md)
-                ) {
-
-                    MiniStatCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Active",
-                        value = stats.activeCount.toString(),
-                        icon = Icons.Rounded.Assignment,
-                        color = colors.primary
-                    )
-
-                    MiniStatCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Pending",
-                        value = stats.pendingCount.toString(),
-                        icon = Icons.Rounded.PendingActions,
-                        color = colors.warning
-                    )
-
-                    MiniStatCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Done",
-                        value = stats.completedCount.toString(),
-                        icon = Icons.Rounded.TaskAlt,
-                        color = colors.success
-                    )
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(spacing.md))
-            }
-
-            /**
-             * SECTION HEADER
-             */
-            item {
-
-                SectionHeader(
-                    title = "Recent Projects", action = "See All", onClick = onNavigateToAllProjects
-                )
-            }
-
-            /**
-             * EMPTY STATE
-             */
-            if (projects.isEmpty()) {
-
-                item {
-
-                    EmptyProjectsCard()
-                }
-            }
-
-            /**
-             * PROJECT LIST
-             */
-            else {
-
-                items(
-                    items = projects, key = { it.id }) { log ->
-
-                    val client = clients.find {
-                        it.id == log.networkEntityId
-                    }
-
-                    CompactProjectRow(log = log, client = client, onClick = {
-                        onNavigateToProjectDetails(log.id)
-                    }, onStatusChange = {
-                        onUpdateStatus(log, it)
-                    }, onDelete = {
-                        onDeleteWorkLog(log)
-                    })
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(120.dp))
-            }
-        }
+            .toList()
     }
-}
 
-@Composable
-private fun HeroOverviewCard(
-    stats: WorkStats,
-    totalProjects: Int
-) {
-    val cardShape = RoundedCornerShape(NexTheme.radius.xl)
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-
-    Surface(
+    LazyColumn(
         modifier = Modifier
-            .fillMaxWidth()
-            // 1. We apply the gradient directly to the Surface shape wrapper
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(colors.primary, colors.primary.copy(alpha = 0.85f))
-                ),
-                shape = cardShape
-            ),
-        shape = cardShape,
-        color = Color.Transparent,
-        shadowElevation = 0.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(spacing.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(spacing.lg)
-        ) {
-            // --- TOP ROW ---
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs)
-                ) {
-                    Text(
-                        text = "Work Dashboard",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-
-                    Text(
-                        text = "Manage projects professionally",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.8f)
-                    )
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.15f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Analytics,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.padding(spacing.md)
-                    )
-                }
-            }
-
-            // --- DIVIDER ---
-            HorizontalDivider(
-                color = Color.White.copy(alpha = 0.15f)
-            )
-
-            // --- BOTTOM ROW ---
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = "Total Profit",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.75f)
-                    )
-
-                    Spacer(modifier = Modifier.height(spacing.xxs))
-
-                    Text(
-                        text = stats.totalProfit.formatToBDT(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(spacing.md))
-
-                // Projects Badge
-                Surface(
-                    shape = RoundedCornerShape(NexTheme.radius.lg),
-                    color = Color.White.copy(alpha = 0.15f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(
-                            horizontal = spacing.lg,
-                            vertical = spacing.md
-                        ),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = totalProjects.toString(),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-
-                        Text(
-                            text = "Projects",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.75f)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniStatCard(
-    modifier: Modifier = Modifier,
-    title: String,
-    value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: Color
-) {
-
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-
-    ElevatedCard(
-        modifier = modifier,
-        shape = RoundedCornerShape(NexTheme.radius.xl),
-        elevation = CardDefaults.elevatedCardElevation(
-            defaultElevation = 0.dp
+            .fillMaxSize()
+            .padding(padding),
+        contentPadding = PaddingValues(
+            horizontal = spacing.screenPadding, vertical = spacing.sm
         ),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colors.surface
-        )
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth() // 1. Make sure the column takes up the full width of the card
-                .padding(spacing.md),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
-            horizontalAlignment = Alignment.CenterHorizontally // 2. Centers the Surface and nested Column horizontally
-        ) {
 
-            Surface(
-                shape = CircleShape,
-                color = color.copy(alpha = 0.12f)
+        /**
+         * HERO SECTION
+         */
+        item {
+            AppHeroCard(
+                title = "Work Dashboard",
+                subtitle = "Manage projects professionally",
+                icon = Icons.Rounded.Analytics,
+                mainLabel = "Total Profit",
+                mainValue = stats.totalProfit.formatToBDT(),
+                badgeValue = projects.size.toString(),
+                badgeLabel = "Projects"
+            )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(spacing.xs))
+        }
+
+        /**
+         * QUICK STATS
+         */
+        item {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.padding(spacing.sm)
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally // 3. Centers the text layers relative to each other
-            ) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary,
-                    textAlign = TextAlign.Center // 4. Ensures the text itself is centered if it wraps
+                AppMiniStatCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Active",
+                    value = stats.activeCount.toString(),
+                    icon = Icons.AutoMirrored.Rounded.Assignment,
+                    color = colors.primary
                 )
 
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textMuted,
-                    textAlign = TextAlign.Center // 5. Ensures the text itself is centered if it wraps
+                AppMiniStatCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Pending",
+                    value = stats.pendingCount.toString(),
+                    icon = Icons.Rounded.PendingActions,
+                    color = colors.warning
+                )
+
+                AppMiniStatCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Done",
+                    value = stats.completedCount.toString(),
+                    icon = Icons.Rounded.TaskAlt,
+                    color = colors.success
                 )
             }
         }
-    }
-}
 
-@Composable
-private fun SectionHeader(
-    title: String, action: String, onClick: () -> Unit
-) {
+        item {
+            Spacer(modifier = Modifier.height(spacing.md))
+        }
 
-    val colors = NexTheme.colors
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = colors.textPrimary
-        )
-
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable(onClick = onClick)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            Text(
-                text = action, style = MaterialTheme.typography.labelLarge, color = colors.primary
+        /**
+         * SECTION HEADER
+         */
+        item {
+            AppSectionHeader(
+                title = "Active Projects",
+                action = "See All",
+                onAction = onNavigateToAllProjects
             )
+        }
 
-            Icon(
-                imageVector = Icons.Default.ArrowOutward,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = Modifier.size(16.dp)
-            )
+        /**
+         * EMPTY STATE
+         */
+        if (projects.isEmpty()) {
+
+            item {
+
+                EmptyProjectsCard()
+            }
+        }
+
+        /**
+         * PROJECT LIST
+         */
+        else {
+
+            items(
+                items = projects, key = { it.id }) { log ->
+
+                val client = clients.find {
+                    it.id == log.networkEntityId
+                }
+
+                CompactProjectRow(log = log, client = client, onClick = {
+                    onNavigateToProjectDetails(log.id)
+                }, onStatusChange = {
+                    onUpdateStatus(log, it)
+                }, onDelete = {
+                    onDeleteWorkLog(log)
+                })
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(120.dp))
         }
     }
 }
@@ -510,7 +302,7 @@ private fun EmptyProjectsCard() {
             ) {
 
                 Icon(
-                    imageVector = Icons.Rounded.Assignment,
+                    imageVector = Icons.AutoMirrored.Rounded.Assignment,
                     contentDescription = null,
                     tint = colors.primary,
                     modifier = Modifier.padding(16.dp)
@@ -575,6 +367,9 @@ private fun WorkScreenPreview() {
             onNavigateToProjectDetails = {},
             onNavigateToAllProjects = {},
             onUpdateStatus = { _, _ -> },
-            onDeleteWorkLog = {})
+            onDeleteWorkLog = {},
+            padding = PaddingValues(),
+            currentDate = "Monday, May 26"
+        )
     }
 }

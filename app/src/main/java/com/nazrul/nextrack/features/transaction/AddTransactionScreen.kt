@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -45,12 +46,33 @@ fun AddTransactionScreen(
     onBack: () -> Unit,
     viewModel: TransactionViewModel = hiltViewModel()
 ) {
+    val wallets by viewModel.wallets.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
+
+    AddTransactionContent(
+        type = type,
+        onBack = onBack,
+        wallets = wallets,
+        items = items,
+        onAddTransaction = { walletId, amount, txnType, category, note ->
+            viewModel.addTransaction(walletId, amount, txnType, category, note)
+            onBack()
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddTransactionContent(
+    type: String,
+    onBack: () -> Unit,
+    wallets: List<Wallet>,
+    items: List<com.nazrul.nextrack.core.domain.model.Item>,
+    onAddTransaction: (Long, Double, String, String, String) -> Unit
+) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
-
-    val wallets by viewModel.wallets.collectAsStateWithLifecycle()
-    val items by viewModel.items.collectAsStateWithLifecycle()
 
     var amount by remember { mutableStateOf("") }
     var selectedWallet by remember { mutableStateOf<Wallet?>(null) }
@@ -122,9 +144,9 @@ fun AddTransactionScreen(
             SearchSuggestionTextField(
                 value = category,
                 onValueChange = { category = it },
-                label = if (type == "Income") "Source" else "Category & Items",
-                placeholder = if (type == "Income") "e.g. Salary, Side project" else "Search items or category...",
-                showSuggestions = isCategoryFocused && filteredItems.isNotEmpty() && type != "Income",
+                label = if (type == "Income") "Source / Item" else "Items",
+                placeholder = if (type == "Income") "Search source or items..." else "Enter the items name",
+                showSuggestions = isCategoryFocused && filteredItems.isNotEmpty(),
                 onSuggestionsDismiss = { isCategoryFocused = false },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -200,15 +222,54 @@ fun AddTransactionScreen(
                 onClick = {
                     val amt = amount.toDoubleOrNull() ?: 0.0
                     selectedWallet?.let {
-                        viewModel.addTransaction(it.id, amt, type, category, note)
-                        onBack()
+                        onAddTransaction(it.id, amt, type, category, note)
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null && (type == "Income" || category.isNotEmpty()),
+                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0 && selectedWallet != null && category.isNotEmpty(),
                 containerColor = if (type == "Income") colors.success else colors.primary,
                 contentColor = Color.White
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AddTransactionScreenExpensePreview() {
+    NexTrackTheme {
+        AddTransactionContent(
+            type = "Expense",
+            onBack = {},
+            wallets = listOf(
+                Wallet(id = 1, name = "Cash", type = "Physical", balance = 5000.0),
+                Wallet(id = 2, name = "bKash", type = "Digital", balance = 12000.0)
+            ),
+            items = listOf(
+                com.nazrul.nextrack.core.domain.model.Item(name = "Rice", price = 65.0, category = "Grocery"),
+                com.nazrul.nextrack.core.domain.model.Item(name = "Egg", price = 12.0, category = "Grocery")
+            ),
+            onAddTransaction = { _, _, _, _, _ -> }
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AddTransactionScreenIncomePreview() {
+    NexTrackTheme {
+        AddTransactionContent(
+            type = "Income",
+            onBack = {},
+            wallets = listOf(
+                Wallet(id = 1, name = "Cash", type = "Physical", balance = 5000.0),
+                Wallet(id = 2, name = "bKash", type = "Digital", balance = 12000.0)
+            ),
+            items = listOf(
+                com.nazrul.nextrack.core.domain.model.Item(name = "Salary", price = 50000.0, category = "Job"),
+                com.nazrul.nextrack.core.domain.model.Item(name = "Freelancing", price = 1500.0, category = "Project")
+            ),
+            onAddTransaction = { _, _, _, _, _ -> }
+        )
     }
 }

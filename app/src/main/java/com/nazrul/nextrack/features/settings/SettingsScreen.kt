@@ -300,8 +300,15 @@ fun DataStorageSettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val showCacheToast by viewModel.showCacheClearedToast.collectAsStateWithLifecycle()
     val showResetToast by viewModel.showImportResetToast.collectAsStateWithLifecycle()
+    val showSeedingToast by viewModel.showSeedingCompleteToast.collectAsStateWithLifecycle()
+    val showDataClearedToast by viewModel.showDataClearedToast.collectAsStateWithLifecycle()
+    val seedingError by viewModel.seedingError.collectAsStateWithLifecycle()
+    val isSeeding by viewModel.isSeeding.collectAsStateWithLifecycle()
+    
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var showSeedingDialog by remember { mutableStateOf(false) }
+    var showClearDataDialog by remember { mutableStateOf(false) }
 
     NexTrackScaffold(
         topBar = {
@@ -315,17 +322,26 @@ fun DataStorageSettingsScreen(
             )
         },
         snackbarHost = {
-            if (showCacheToast || showResetToast) {
+            if (showCacheToast || showResetToast || showSeedingToast || showDataClearedToast || seedingError != null) {
                 Snackbar(
                     modifier = Modifier.padding(spacing.lg),
-                    containerColor = colors.success,
+                    containerColor = if (seedingError != null) colors.error else colors.success,
                     contentColor = Color.White,
                     shape = RoundedCornerShape(radius.md)
                 ) {
-                    Text(if (showCacheToast) "SMS cache cleared" else "Import state reset")
+                    Text(
+                        when {
+                            showCacheToast -> "SMS cache cleared"
+                            showResetToast -> "Import state reset"
+                            showSeedingToast -> "Dummy data seeded successfully"
+                            showDataClearedToast -> "All application data cleared"
+                            seedingError != null -> "Seeding failed: $seedingError"
+                            else -> ""
+                        }
+                    )
                 }
-                LaunchedEffect(showCacheToast, showResetToast) {
-                    kotlinx.coroutines.delay(2000)
+                LaunchedEffect(showCacheToast, showResetToast, showSeedingToast, showDataClearedToast, seedingError) {
+                    kotlinx.coroutines.delay(if (seedingError != null) 5000 else 2000)
                     viewModel.dismissToast()
                 }
             }
@@ -354,6 +370,17 @@ fun DataStorageSettingsScreen(
                 ActionRow(Icons.Default.RestartAlt, "Reset Import State", "Re-scan all inbox messages", "Reset") {
                     showResetDialog = true
                 }
+                ActionRow(
+                    Icons.Default.Science, 
+                    "Seed Dummy Data", 
+                    "Insert tiny amount of test data", 
+                    if (isSeeding) "Seeding..." else "Seed"
+                ) {
+                    if (!isSeeding) showSeedingDialog = true
+                }
+                ActionRow(Icons.Default.DeleteForever, "Clear All Data", "Wipe all local database tables", "Wipe") {
+                    showClearDataDialog = true
+                }
             }
         }
     }
@@ -363,6 +390,30 @@ fun DataStorageSettingsScreen(
     }
     if (showResetDialog) {
         ConfirmDialog("Reset Import State?", "Clears last-imported date. All SMS will be re-processed.", "Reset", { showResetDialog = false; viewModel.resetImportState() }, { showResetDialog = false })
+    }
+    if (showSeedingDialog) {
+        ConfirmDialog(
+            "Seed Dummy Data?", 
+            "This will insert a very small amount of test data to verify system health.", 
+            "Seed Data", 
+            { 
+                showSeedingDialog = false
+                viewModel.seedDummyData() 
+            }, 
+            { showSeedingDialog = false }
+        )
+    }
+    if (showClearDataDialog) {
+        ConfirmDialog(
+            "Wipe All Data?", 
+            "This will permanently delete all local transactions, contacts, and work logs. THIS CANNOT BE UNDONE.", 
+            "Wipe Everything", 
+            { 
+                showClearDataDialog = false
+                viewModel.clearAllData() 
+            }, 
+            { showClearDataDialog = false }
+        )
     }
 }
 

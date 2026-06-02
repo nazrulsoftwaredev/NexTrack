@@ -9,6 +9,7 @@ import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.domain.repository.DueRepository
+import com.nazrul.nextrack.core.domain.repository.ItemRepository
 import com.nazrul.nextrack.core.domain.repository.TimelineRepository
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
@@ -36,6 +37,7 @@ class DashboardViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val workLogRepository: WorkLogRepository,
     private val timelineRepository: TimelineRepository,
+    private val itemRepository: ItemRepository,
     private val syncOrchestrator: SyncOrchestrator
 ) : ViewModel() {
 
@@ -66,6 +68,7 @@ class DashboardViewModel @Inject constructor(
             timeWindow.endOfWeek
         ),
         timelineRepository.getRecentTimelineEntries(MAX_TIMELINE_ENTRIES),
+        itemRepository.getAllItems(),
         initialLoadingState
     ) { values ->
 
@@ -77,7 +80,8 @@ class DashboardViewModel @Inject constructor(
         val summary = values[5] as DashboardSummary
         val workLogs = values[6] as List<WorkLog>
         val timeline = values[7] as List<TimelineEntry>
-        val isInitialLoading = values[8] as Boolean
+        val items = values[8] as List<com.nazrul.nextrack.core.domain.model.Item>
+        val isInitialLoading = values[9] as Boolean
 
         buildDashboardUiState(
             wallets = wallets,
@@ -88,6 +92,7 @@ class DashboardViewModel @Inject constructor(
             summary = summary,
             workLogs = workLogs,
             timeline = timeline,
+            items = items,
             isInitialLoading = isInitialLoading
         )
     }
@@ -128,6 +133,28 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    fun addTransaction(
+        walletId: Long,
+        amount: Double,
+        type: String,
+        category: String,
+        note: String
+    ) {
+        viewModelScope.launch {
+            transactionRepository.insertTransaction(
+                Transaction(
+                    walletId = walletId,
+                    amount = amount,
+                    type = type,
+                    category = category,
+                    note = note,
+                    date = System.currentTimeMillis()
+                )
+            )
+            refresh()
+        }
+    }
+
     private fun syncDashboard() {
 
         viewModelScope.launch {
@@ -159,6 +186,7 @@ class DashboardViewModel @Inject constructor(
         summary: DashboardSummary,
         workLogs: List<WorkLog>,
         timeline: List<TimelineEntry>,
+        items: List<com.nazrul.nextrack.core.domain.model.Item>,
         isInitialLoading: Boolean
     ): DashboardUiState {
 
@@ -207,10 +235,10 @@ class DashboardViewModel @Inject constructor(
             recentTransactions = transactions,
             recentTimeline = timeline,
             upcomingWork = upcomingWork,
-            weeklyWorkLogs = workLogs,
+            weeklyWorkLogs = workLogs.filter { it.status != "Cancelled" },
             wallets = wallets,
             activeGoals = activeGoals,
-            networkEntities = emptyList(),
+            items = items,
             isLoading = isInitialLoading && isEmpty
         )
     }

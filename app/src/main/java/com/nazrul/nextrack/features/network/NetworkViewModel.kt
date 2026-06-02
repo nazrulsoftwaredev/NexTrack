@@ -68,6 +68,59 @@ class NetworkViewModel @Inject constructor(
     private val _dueStatusFilter = MutableStateFlow<String?>(null)
     val dueStatusFilter: StateFlow<String?> = _dueStatusFilter.asStateFlow()
 
+    private val _reliabilityFilter = MutableStateFlow<String?>(null)
+    val reliabilityFilter: StateFlow<String?> = _reliabilityFilter.asStateFlow()
+
+    private val _sortBy = MutableStateFlow("A to Z")
+    val sortBy: StateFlow<String> = _sortBy.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val filteredEntities: StateFlow<List<NetworkEntity>> = combine(
+        networkRepository.getAllEntities(),
+        _searchQuery,
+        _categoryFilter,
+        _reliabilityFilter,
+        _sortBy
+    ) { list, query, category, reliability, sort ->
+        var result = list
+
+        // 1. Search Query
+        if (query.isNotBlank()) {
+            result = result.filter {
+                it.name.contains(query, true) ||
+                        it.phone.contains(query, true) ||
+                        (it.jobTitle?.contains(query, true) ?: false) ||
+                        (it.companyName?.contains(query, true) ?: false)
+            }
+        }
+
+        // 2. Category Filter
+        if (category != null) {
+            result = result.filter { it.relationshipType == category }
+        }
+
+        // 3. Reliability Filter
+        if (reliability != null) {
+            result = result.filter {
+                val rating = when {
+                    it.interactionCount >= 8 || it.trustScore >= 0.8f -> "High"
+                    it.interactionCount >= 4 || it.trustScore >= 0.5f -> "Medium"
+                    else -> "Low"
+                }
+                rating == reliability
+            }
+        }
+
+        // 4. Sorting (A to Z by default)
+        result = when (sort) {
+            "Z to A" -> result.sortedByDescending { it.name.lowercase() }
+            "Newest" -> result.sortedByDescending { it.createdAt }
+            else -> result.sortedBy { it.name.lowercase() }
+        }
+
+        result
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     // Dynamic categories from actual contacts
     val availableCategories: StateFlow<List<String>> = networkRepository.getAllEntities()
         .map { entities -> entities.map { it.relationshipType }.distinct().sorted() }
@@ -175,10 +228,20 @@ class NetworkViewModel @Inject constructor(
         _dueStatusFilter.value = status
     }
 
+    fun setReliabilityFilter(reliability: String?) {
+        _reliabilityFilter.value = reliability
+    }
+
+    fun setSortBy(sort: String) {
+        _sortBy.value = sort
+    }
+
     fun clearFilters() {
         _searchQuery.value = ""
         _categoryFilter.value = null
         _dueStatusFilter.value = null
+        _reliabilityFilter.value = null
+        _sortBy.value = "A to Z"
     }
 
     private fun NetworkMemberUiModel.toCardUiModel() = NetworkCardUiModel(

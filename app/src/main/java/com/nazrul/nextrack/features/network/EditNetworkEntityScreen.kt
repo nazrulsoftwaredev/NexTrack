@@ -1,14 +1,22 @@
 package com.nazrul.nextrack.features.network
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,14 +24,30 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Business
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.TextSnippet
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,12 +55,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.tooling.preview.Preview
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 
 @Composable
 fun EditNetworkEntityScreen(
@@ -110,66 +136,20 @@ private fun EditEntityContent(
     var phone by rememberSaveable { mutableStateOf(initialEntity.phone) }
     var whatsapp by rememberSaveable { mutableStateOf(initialEntity.whatsapp ?: "") }
     var email by rememberSaveable { mutableStateOf(initialEntity.email ?: "") }
+    var relationshipType by rememberSaveable { mutableStateOf(initialEntity.relationshipType) }
+    var companyName by rememberSaveable { mutableStateOf(initialEntity.companyName ?: "") }
+    var jobTitle by rememberSaveable { mutableStateOf(initialEntity.jobTitle ?: "") }
+    var address by rememberSaveable { mutableStateOf(initialEntity.address) }
+    var notes by rememberSaveable { mutableStateOf(initialEntity.notes) }
 
-    var relationshipType by rememberSaveable {
-        mutableStateOf(initialEntity.relationshipType)
-    }
-
-    var selectedTags by rememberSaveable {
-        mutableStateOf(initialEntity.tags.toSet())
-    }
-
-    var companyName by rememberSaveable {
-        mutableStateOf(initialEntity.companyName ?: "")
-    }
-
-    var jobTitle by rememberSaveable {
-        mutableStateOf(initialEntity.jobTitle ?: "")
-    }
-
-    var address by rememberSaveable {
-        mutableStateOf(initialEntity.address)
-    }
-
-    var notes by rememberSaveable {
-        mutableStateOf(initialEntity.notes)
-    }
-
-    var showBusinessDetails by rememberSaveable {
-        mutableStateOf(
-            initialEntity.companyName?.isNotBlank() == true ||
-                    initialEntity.jobTitle?.isNotBlank() == true ||
-                    initialEntity.address.isNotBlank()
-        )
-    }
-
-    var showDeleteConfirmation by rememberSaveable {
-        mutableStateOf(false)
-    }
+    var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
 
     val canSave = remember(name, phone) {
         name.isNotBlank() && phone.isNotBlank()
     }
 
     val relationshipTypes = remember {
-        listOf(
-            "Client",
-            "Vendor",
-            "Friend",
-            "Corporate",
-            "Family",
-            "Event"
-        )
-    }
-
-    val tags = remember {
-        listOf(
-            "VIP",
-            "Frequent",
-            "Trusted",
-            "Corporate",
-            "Priority"
-        )
+        listOf("Client", "Vendor", "Friend", "Corporate", "Family", "Event")
     }
 
     if (showDeleteConfirmation) {
@@ -190,66 +170,89 @@ private fun EditEntityContent(
         topBar = {
             AppTopBar(
                 title = "Edit Contact",
+                subtitle = "Manage relationship details",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            tint = colors.textPrimary
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = {
-                            showDeleteConfirmation = true
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = null,
-                            tint = colors.error
-                        )
+                    IconButton(onClick = { showDeleteConfirmation = true }) {
+                        Icon(Icons.Rounded.DeleteOutline, null, tint = colors.error)
                     }
                 }
             )
+        },
+        bottomBar = {
+            Surface(
+                color = colors.surface,
+                tonalElevation = 10.dp,
+                shadowElevation = 12.dp,
+                modifier = Modifier.imePadding()
+            ) {
+                AppButton(
+                    text = "Save Changes",
+                    enabled = canSave,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.lg, vertical = spacing.md)
+                        .navigationBarsPadding()
+                        .height(56.dp),
+                    onClick = {
+                        onSave(
+                            initialEntity.copy(
+                                name = name.trim(),
+                                phone = phone.trim(),
+                                whatsapp = whatsapp.ifBlank { null },
+                                email = email.ifBlank { null },
+                                relationshipType = relationshipType,
+                                companyName = companyName.ifBlank { null },
+                                jobTitle = jobTitle.ifBlank { null },
+                                address = address.trim(),
+                                notes = notes.trim()
+                            )
+                        )
+                    }
+                )
+            }
         }
     ) { padding ->
-
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.background)
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg)
         ) {
+            Spacer(modifier = Modifier.height(spacing.sm))
 
-            Column(
+            /**
+             * HERO CARD
+             */
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.lg)
-                    .padding(bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(spacing.xl)
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.screenPadding),
+                shape = RoundedCornerShape(radius.xl),
+                color = colors.primary.copy(alpha = 0.08f)
             ) {
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // PROFILE HEADER
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Row(
+                    modifier = Modifier.padding(spacing.lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.lg)
                 ) {
-
                     Box(
-                        modifier = Modifier
-                            .size(92.dp)
+                        Modifier
+                            .size(72.dp)
                             .clip(CircleShape)
                             .background(
-                                colors.primary.copy(alpha = 0.10f)
+                                Brush.linearGradient(
+                                    listOf(colors.primary.copy(alpha = 0.2f), colors.accent.copy(alpha = 0.15f))
+                                )
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-
                         Text(
                             text = name.take(1).uppercase(),
                             style = MaterialTheme.typography.headlineMedium,
@@ -258,357 +261,167 @@ private fun EditEntityContent(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(spacing.md))
-
-                    Text(
-                        text = if (name.isBlank()) "Edit Contact" else name,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    Text(
-                        text = "Update relationship information",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textMuted,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                // BASIC INFO
-                MinimalEditSection(
-                    title = "Basic Information",
-                    icon = Icons.Rounded.Badge
-                ) {
-
-                    AppTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = "Full Name",
-                        placeholder = "Nazrul Islam",
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(modifier = Modifier.height(spacing.lg))
-
-                    AppTextField(
-                        value = phone,
-                        onValueChange = {
-                            phone = it
-                            whatsapp = it
-                        },
-                        label = "Phone Number",
-                        placeholder = "01XXXXXXXXX",
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Phone
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(modifier = Modifier.height(spacing.lg))
-
-                    AppTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = "Email Address",
-                        placeholder = "example@gmail.com",
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Email
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // RELATIONSHIP
-                MinimalEditSection(
-                    title = "Relationship",
-                    icon = Icons.Rounded.Groups
-                ) {
-
-                    Text(
-                        text = "Category",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary
-                    )
-
-                    Spacer(modifier = Modifier.height(spacing.md))
-
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-
-                        items(relationshipTypes) { type ->
-
-                            val selected = relationshipType == type
-
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    relationshipType = type
-                                },
-                                label = {
-                                    Text(type)
-                                },
-                                shape = RoundedCornerShape(100.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = colors.primary,
-                                    selectedLabelColor = Color.White,
-                                    containerColor = colors.surface,
-                                    labelColor = colors.textSecondary
-                                )
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(spacing.xl))
-
-                    Text(
-                        text = "Tags",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary
-                    )
-
-                    Spacer(modifier = Modifier.height(spacing.md))
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-
-                        tags.forEach { tag ->
-
-                            val selected = selectedTags.contains(tag)
-
-                            SuggestionChip(
-                                onClick = {
-                                    selectedTags =
-                                        if (selected) {
-                                            selectedTags - tag
-                                        } else {
-                                            selectedTags + tag
-                                        }
-                                },
-                                label = {
-                                    Text(tag)
-                                },
-                                colors = SuggestionChipDefaults.suggestionChipColors(
-                                    containerColor = if (selected) {
-                                        colors.primary.copy(alpha = 0.12f)
-                                    } else {
-                                        colors.surface
-                                    },
-                                    labelColor = if (selected) {
-                                        colors.primary
-                                    } else {
-                                        colors.textMuted
-                                    }
-                                ),
-                                border = null
-                            )
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (name.isBlank()) "Edit Contact" else name,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = "Updating professional profile details.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textMuted
+                        )
                     }
                 }
-
-                // BUSINESS
-                MinimalEditSection(
-                    title = "Business Details",
-                    icon = Icons.Rounded.Business,
-                    action = {
-                        IconButton(
-                            onClick = {
-                                showBusinessDetails = !showBusinessDetails
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (showBusinessDetails) {
-                                    Icons.Rounded.ExpandLess
-                                } else {
-                                    Icons.Rounded.ExpandMore
-                                },
-                                contentDescription = null,
-                                tint = colors.textMuted
-                            )
-                        }
-                    }
-                ) {
-
-                    AnimatedVisibility(
-                        visible = showBusinessDetails,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-
-                        Column {
-
-                            AppTextField(
-                                value = companyName,
-                                onValueChange = {
-                                    companyName = it
-                                },
-                                label = "Company",
-                                placeholder = "NexTrack Ltd",
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(modifier = Modifier.height(spacing.lg))
-
-                            AppTextField(
-                                value = jobTitle,
-                                onValueChange = {
-                                    jobTitle = it
-                                },
-                                label = "Role",
-                                placeholder = "Manager",
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(modifier = Modifier.height(spacing.lg))
-
-                            AppTextField(
-                                value = address,
-                                onValueChange = {
-                                    address = it
-                                },
-                                label = "Address",
-                                placeholder = "Dhaka, Bangladesh",
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
-                // NOTES
-                MinimalEditSection(
-                    title = "Notes",
-                    icon = Icons.AutoMirrored.Rounded.Notes
-                ) {
-
-                    AppTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        label = "Additional Notes",
-                        placeholder = "Write important details...",
-                        singleLine = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(140.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // BOTTOM ACTION
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
-                color = colors.background.copy(alpha = 0.96f)
-            ) {
+            /**
+             * CONTACT INFORMATION
+             */
+            ModernSection(title = "CONTACT INFORMATION") {
+                AppTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = "Full Name",
+                    placeholder = "Enter name",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                AppTextField(
+                    value = phone,
+                    onValueChange = { phone = it; whatsapp = it },
+                    label = "Phone Number",
+                    placeholder = "01XXXXXXXXX",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                AppTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = "Email Address",
+                    placeholder = "email@example.com",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-                Box(
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(horizontal = spacing.lg)
-                        .padding(top = spacing.md, bottom = spacing.lg)
+            /**
+             * RELATIONSHIP
+             */
+            ModernSection(title = "RELATIONSHIP") {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-
-                    AppButton(
-                        text = "Save Changes",
-                        enabled = canSave,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        onClick = {
-
-                            onSave(
-                                initialEntity.copy(
-                                    name = name.trim(),
-                                    phone = phone.trim(),
-                                    whatsapp = whatsapp.ifBlank { null },
-                                    email = email.ifBlank { null },
-                                    relationshipType = relationshipType,
-                                    companyName = companyName.ifBlank { null },
-                                    jobTitle = jobTitle.ifBlank { null },
-                                    address = address.trim(),
-                                    notes = notes.trim(),
-                                    tags = selectedTags.toList()
-                                )
-                            )
-                        }
-                    )
+                    relationshipTypes.forEach { type ->
+                        val selected = relationshipType == type
+                        FilterChip(
+                            selected = selected,
+                            onClick = { relationshipType = type },
+                            label = { Text(type) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.primary,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.padding(bottom = spacing.xs)
+                        )
+                    }
                 }
+            }
+
+            /**
+             * PROFESSIONAL DETAILS
+             */
+            ModernSection(title = "PROFESSIONAL DETAILS") {
+                AppTextField(
+                    value = companyName,
+                    onValueChange = { companyName = it },
+                    label = "Company Name",
+                    placeholder = "Enter company",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                AppTextField(
+                    value = jobTitle,
+                    onValueChange = { jobTitle = it },
+                    label = "Job Title / Role",
+                    placeholder = "Enter role",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                AppTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = "Business Address",
+                    placeholder = "City, Country",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            /**
+             * ADDITIONAL NOTES
+             */
+            ModernSection(title = "ADDITIONAL NOTES") {
+                AppTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = "Notes",
+                    placeholder = "Write additional details...",
+                    singleLine = false,
+                    modifier = Modifier.fillMaxWidth().height(120.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MinimalEditSection(
+private fun ModernSection(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-
-    val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
     val radius = NexTheme.radius
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = colors.surface,
-        shape = RoundedCornerShape(radius.xl),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+    Column(
+        modifier = Modifier.padding(horizontal = spacing.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.textMuted
+        )
 
-        Column(
-            modifier = Modifier.padding(spacing.lg)
+        Surface(
+            shape = RoundedCornerShape(radius.xl),
+            color = colors.surface,
         ) {
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(
-                            colors.primary.copy(alpha = 0.10f)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                action?.invoke()
-            }
-
-            Spacer(modifier = Modifier.height(spacing.xl))
-
-            content()
+            Column(
+                modifier = Modifier.padding(spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                content = content
+            )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun EditNetworkEntityScreenPreview() {
+    NexTrackTheme {
+        EditEntityContent(
+            initialEntity = NetworkEntity(
+                id = 1L,
+                name = "Nazrul Islam",
+                phone = "01700000000",
+                relationshipType = "Client"
+            ),
+            onBack = {},
+            onSave = {},
+            onDelete = {}
+        )
     }
 }

@@ -41,6 +41,7 @@ fun WorkItem(
     icon: ImageVector = Icons.Rounded.BusinessCenter,
     accentColor: Color = NexTheme.colors.primary,
     status: String? = null,
+    date: String? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
     val colors = NexTheme.colors
@@ -99,9 +100,11 @@ fun WorkItem(
                     color = colors.textPrimary
                 )
                 Text(
-                    text = category,
+                    text = if (date != null) "$category • $date" else category,
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
 

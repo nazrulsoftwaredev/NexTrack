@@ -27,7 +27,7 @@ fun DueEntity.toModel(payments: List<DuePayment> = emptyList(), items: List<DueI
     )
 }
 
-fun Due.toEntity(): DueEntity {
+fun Due.toEntity(updatedAt: Long = System.currentTimeMillis()): DueEntity {
     return DueEntity(
         id = id,
         networkEntityId = networkEntityId,
@@ -37,7 +37,8 @@ fun Due.toEntity(): DueEntity {
         dueDate = dueDate,
         status = status,
         notes = notes,
-        workLogId = workLogId
+        workLogId = workLogId,
+        updatedAt = updatedAt
     )
 }
 

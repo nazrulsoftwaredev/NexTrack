@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +28,8 @@ import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
+import com.nazrul.nextrack.core.ui.components.items.TimelineItem
+import androidx.compose.ui.graphics.Brush
 import com.nazrul.nextrack.features.common.AddDueItemModal
 import com.nazrul.nextrack.features.common.DueItemDetailModal
 import com.nazrul.nextrack.features.common.RecordPaymentModal
@@ -38,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun DueDetailsScreen(
     onBack: () -> Unit,
     onNavigateToAllItems: (Long) -> Unit,
+    onNavigateToEdit: (Long) -> Unit = {},
     viewModel: DueDetailsViewModel = hiltViewModel()
 ) {
     val due by viewModel.due.collectAsStateWithLifecycle()
@@ -63,8 +67,21 @@ fun DueDetailsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(Icons.Default.Delete, null, tint = colors.error)
+                    due?.let { d ->
+                        FilledTonalIconButton(
+                            onClick = {
+                                onNavigateToEdit(d.id)
+                            },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = colors.primary.copy(alpha = 0.12f)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                tint = colors.primary
+                            )
+                        }
                     }
                 }
             )
@@ -122,25 +139,8 @@ fun DueDetailsScreen(
                 // 1. Profile Header
                 item { HeaderSection(person, d, accentColor) }
 
-                // 2. Summary Card
-                item {
-                    Surface(
-                        color = colors.card,
-                        shape = RoundedCornerShape(radius.xl),
-                        border = BorderStroke(1.dp, colors.borderSubtle)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(spacing.lg),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            SummaryColumn("Total", d.totalAmount.formatToBDT())
-                            SummaryColumn("Paid", d.paidAmount.formatToBDT())
-                            SummaryColumn("Remaining", d.remainingAmount.formatToBDT())
-                        }
-                    }
-                }
+                // 2. Financial Overview Card (replaces Summary Card and Progress Section)
+                item { FinancialOverviewCard(d, accentColor) }
 
                 // 3. Analytics Cards
                 item {
@@ -162,9 +162,6 @@ fun DueDetailsScreen(
                         }
                     }
                 }
-
-                // 4. Progress Section
-                item { ProgressSection(d, accentColor) }
 
                 // 5. Items Section (only for Store payables)
                 if (d.canHaveItems) {
@@ -258,16 +255,20 @@ fun DueDetailsScreen(
                     }
                 }
 
-                // 6. Payment History
+                // 6. Payment History (Timeline style, matching dashboard)
                 if (d.paymentHistory.isNotEmpty()) {
                     item {
                         Text("Payment History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     }
-                    itemsIndexed(d.paymentHistory.sortedByDescending { it.paidAt }) { index, payment ->
-                        PaymentHistoryItem(
-                            payment = payment,
-                            wallet = wallets.associateBy { it.id }[payment.walletId],
-                            isLast = index == d.paymentHistory.size - 1
+                    items(d.paymentHistory.sortedByDescending { it.paidAt }, key = { it.id }) { payment ->
+                        val wallet = wallets.associateBy { it.id }[payment.walletId]
+                        TimelineItem(
+                            title = "Payment via ${wallet?.name ?: "Wallet"}",
+                            subtitle = payment.paidAt.toReadableDate(),
+                            icon = Icons.Default.Payments,
+                            accentColor = colors.success,
+                            amount = "+${payment.amount.formatToBDT()}",
+                            onClick = {}
                         )
                     }
                 }
@@ -408,15 +409,6 @@ fun ModernInfoCard(title: String, value: String, icon: ImageVector, modifier: Mo
     }
 }
 
-@Composable
-fun SummaryColumn(label: String, value: String) {
-    val colors = NexTheme.colors
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-    }
-}
-
 // ─── Reused Sections ──────────────────────────────────────────────────────────
 
 @Composable
@@ -425,34 +417,128 @@ fun HeaderSection(person: NetworkEntity?, due: Due, accentColor: Color) {
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(accentColor.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-            Text(person?.name?.take(1)?.uppercase() ?: "?", style = MaterialTheme.typography.headlineLarge, color = accentColor, fontWeight = FontWeight.Bold)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .clip(CircleShape)
+                .background(accentColor.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = person?.name?.take(1)?.uppercase() ?: "?",
+                style = MaterialTheme.typography.headlineLarge,
+                color = accentColor,
+                fontWeight = FontWeight.Bold
+            )
         }
-        Text(person?.name ?: "Unknown", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-        Surface(color = accentColor.copy(alpha = 0.1f), shape = RoundedCornerShape(radius.sm)) {
-            Text(due.type.name.uppercase(), Modifier.padding(horizontal = spacing.md, vertical = 3.dp), style = MaterialTheme.typography.labelMedium, color = accentColor, fontWeight = FontWeight.Bold)
+        Text(
+            text = person?.name ?: "Unknown",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = colors.textPrimary
+        )
+        Surface(
+            color = accentColor.copy(alpha = 0.1f),
+            shape = RoundedCornerShape(radius.pill)
+        ) {
+            Text(
+                text = due.type.name.uppercase(),
+                modifier = Modifier.padding(horizontal = spacing.md, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = accentColor,
+                fontWeight = FontWeight.Bold
+            )
         }
-        Spacer(Modifier.height(spacing.xs))
-        Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if (due.isCompleted) colors.success else colors.textPrimary)
-        Text(if (due.isCompleted) "Fully Settled" else "Remaining", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
     }
 }
 
 @Composable
-fun ProgressSection(due: Due, accentColor: Color) {
+fun FinancialOverviewCard(due: Due, accentColor: Color) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
 
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Progress", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-            Text("${(due.progress * 100).toInt()}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = accentColor)
-        }
-        LinearProgressIndicator(progress = { due.progress }, Modifier.fillMaxWidth().height(spacing.sm).clip(CircleShape), color = accentColor, trackColor = colors.surfaceVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Paid: ${due.paidAmount.formatToBDT()}", style = MaterialTheme.typography.labelMedium, color = colors.success)
-            Text("Total: ${due.totalAmount.formatToBDT()}", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+    Surface(
+        shape = RoundedCornerShape(radius.xl),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.borderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(
+            modifier = Modifier
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = 0.15f), Color.Transparent
+                        ), radius = 800f
+                    )
+                )
+                .padding(spacing.lg)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text(
+                        text = if (due.isCompleted) "Fully Settled" else "Remaining Balance",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        text = due.remainingAmount.formatToBDT(),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (due.isCompleted) colors.success else colors.textPrimary
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Payment Progress",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted
+                        )
+                        Text(
+                            text = "${(due.progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { due.progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape),
+                        color = accentColor,
+                        trackColor = colors.surfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("Paid", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text(due.paidAmount.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.success)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Total Due", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text(due.totalAmount.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -472,41 +558,6 @@ fun NotesSection(notes: String) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(notes, Modifier.padding(spacing.md), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-        }
-    }
-}
-
-@Composable
-fun PaymentHistoryItem(payment: DuePayment, wallet: Wallet?, isLast: Boolean) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
-
-    Row(Modifier.fillMaxWidth()) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(spacing.xl)) {
-            Box(Modifier.size(spacing.sm).clip(CircleShape).background(colors.success))
-            if (!isLast) Box(Modifier.width(2.dp).weight(1f).background(colors.divider))
-        }
-        Spacer(Modifier.width(spacing.md))
-        Surface(
-            shape = RoundedCornerShape(radius.md),
-            color = colors.card,
-            border = BorderStroke(1.dp, colors.borderSubtle),
-            modifier = Modifier.weight(1f).padding(bottom = spacing.md)
-        ) {
-            Row(Modifier.fillMaxWidth().padding(spacing.md), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(spacing.xxxl).clip(CircleShape).background(colors.success.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Payments, null, tint = colors.success, modifier = Modifier.size(spacing.lg))
-                    }
-                    Spacer(Modifier.width(spacing.md))
-                    Column {
-                        Text(payment.amount.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                        Text("${payment.paidAt.toReadableDate()} • ${wallet?.name ?: "Unknown"}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                    }
-                }
-                Text("Paid", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colors.success)
-            }
         }
     }
 }

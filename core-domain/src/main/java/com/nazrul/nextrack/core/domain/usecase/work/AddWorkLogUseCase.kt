@@ -12,7 +12,7 @@ class AddWorkLogUseCase @Inject constructor(
     private val workflowRepository: WorkflowRepository,
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase
 ) {
-    suspend operator fun invoke(workLog: WorkLog) {
+    suspend operator fun invoke(workLog: WorkLog): Long {
         val id = repository.insertWorkLog(workLog)
 
         // Generate workflow steps if template exists
@@ -41,5 +41,6 @@ class AddWorkLogUseCase @Inject constructor(
             type = "WORK",
             linkedId = id
         )
+        return id
     }
 }

@@ -49,18 +49,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nazrul.nextrack.core.domain.model.CategoryAnalytics
 import com.nazrul.nextrack.core.domain.model.ClientInsight
 import com.nazrul.nextrack.core.domain.model.FinancialStats
+import com.nazrul.nextrack.core.domain.model.TrendPoint
+import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppCard
 import com.nazrul.nextrack.core.ui.components.AppStatCard
 import com.nazrul.nextrack.core.ui.components.BalanceHeroCard
 import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
 import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import com.nazrul.nextrack.features.analytics.components.WalletBreakdownSection
 import com.nazrul.nextrack.features.analytics.components.chart.RevenueChart
 import com.nazrul.nextrack.features.analytics.components.loading.AnalyticsSkeleton
@@ -73,22 +77,41 @@ import kotlinx.coroutines.delay
 @Composable
 fun AnalyticsScreen(viewModel: AnalyticsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    AnalyticsScreen(
+        uiState = uiState,
+        onTimeRangeSelected = viewModel::onTimeRangeSelected,
+        onToggleBalanceVisibility = viewModel::toggleBalanceVisibility,
+        onToggleExpenseTrend = viewModel::toggleExpenseTrend,
+        onTrendPointSelected = viewModel::onTrendPointSelected
+    )
+}
+
+@Composable
+private fun AnalyticsScreen(
+    uiState: AnalyticsUiState,
+    onTimeRangeSelected: (TimeRange) -> Unit,
+    onToggleBalanceVisibility: () -> Unit,
+    onToggleExpenseTrend: () -> Unit,
+    onTrendPointSelected: (Int) -> Unit
+) {
     val colors = NexTheme.colors
-    NexTheme.spacing
-    NexTheme.radius
 
     Box(modifier = Modifier
         .fillMaxSize()
         .background(colors.background)) {
         when {
             uiState.isLoading -> AnalyticsSkeleton()
-            uiState.error != null -> ErrorState(uiState.error!!) {
-                viewModel.onTimeRangeSelected(
-                    uiState.selectedRange
-                )
+            uiState.error != null -> ErrorState(uiState.error) {
+                onTimeRangeSelected(uiState.selectedRange)
             }
 
-            else -> AnalyticsContent(uiState, viewModel)
+            else -> AnalyticsContent(
+                uiState = uiState,
+                onTimeRangeSelected = onTimeRangeSelected,
+                onToggleBalanceVisibility = onToggleBalanceVisibility,
+                onToggleExpenseTrend = onToggleExpenseTrend,
+                onTrendPointSelected = onTrendPointSelected
+            )
         }
     }
 }
@@ -112,13 +135,25 @@ private fun ErrorState(error: String, onRetry: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AnalyticsContent(uiState: AnalyticsUiState, viewModel: AnalyticsViewModel) {
+private fun AnalyticsContent(
+    uiState: AnalyticsUiState,
+    onTimeRangeSelected: (TimeRange) -> Unit,
+    onToggleBalanceVisibility: () -> Unit,
+    onToggleExpenseTrend: () -> Unit,
+    onTrendPointSelected: (Int) -> Unit
+) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
-    var showContent by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(50); showContent = true }
+    val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
+    var showContent by rememberSaveable { mutableStateOf(isPreview) }
+    LaunchedEffect(Unit) {
+        if (!isPreview) {
+            delay(50)
+            showContent = true
+        }
+    }
 
     LazyColumn(
         state = rememberLazyListState(),
@@ -152,7 +187,7 @@ private fun AnalyticsContent(uiState: AnalyticsUiState, viewModel: AnalyticsView
                             trend = if (uiState.financialStats.growthRate != 0f) "${uiState.financialStats.growthRate}% from last range" else "Financial Summary",
                             greeting = "Net Profit",
                             isVisible = uiState.isBalanceVisible,
-                            onToggleVisibility = viewModel::toggleBalanceVisibility,
+                            onToggleVisibility = onToggleBalanceVisibility,
                             contentPadding = PaddingValues(spacing.xxl)
                         )
                     }
@@ -165,7 +200,7 @@ private fun AnalyticsContent(uiState: AnalyticsUiState, viewModel: AnalyticsView
         stickyHeader(key = "time_filter") {
             StaggeredEntrance(visible = showContent, index = 1) {
                 Surface(color = colors.background) {
-                    TimeFilterRow(uiState.selectedRange, viewModel::onTimeRangeSelected)
+                    TimeFilterRow(uiState.selectedRange, onTimeRangeSelected)
                 }
             }
         }
@@ -193,8 +228,8 @@ private fun AnalyticsContent(uiState: AnalyticsUiState, viewModel: AnalyticsView
                             timeRange = uiState.selectedRange,
                             showExpense = uiState.showExpenseTrend,
                             selectedIndex = uiState.selectedTrendIndex,
-                            onToggleExpense = viewModel::toggleExpenseTrend,
-                            onPointSelected = viewModel::onTrendPointSelected
+                            onToggleExpense = onToggleExpenseTrend,
+                            onPointSelected = onTrendPointSelected
                         )
                     }
                 }
@@ -582,6 +617,64 @@ fun EmptyAnalyticsState() {
             "Start logging to generate insights",
             style = MaterialTheme.typography.bodySmall,
             color = colors.textMuted
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AnalyticsScreenPreview() {
+    val sampleFinancialStats = FinancialStats(
+        totalIncome = 50000.0,
+        totalExpense = 20000.0,
+        netProfit = 30000.0,
+        savingsRate = 0.6f,
+        growthRate = 12.5f
+    )
+
+    val sampleTrendData = listOf(
+        TrendPoint("Jan", 4000.0, 2000.0, System.currentTimeMillis()),
+        TrendPoint("Feb", 5000.0, 2500.0, System.currentTimeMillis()),
+        TrendPoint("Mar", 4500.0, 2200.0, System.currentTimeMillis()),
+        TrendPoint("Apr", 6000.0, 2800.0, System.currentTimeMillis()),
+        TrendPoint("May", 5500.0, 2600.0, System.currentTimeMillis()),
+        TrendPoint("Jun", 7000.0, 3000.0, System.currentTimeMillis())
+    )
+
+    val sampleCategoryDistribution = listOf(
+        CategoryAnalytics("Development", 15, 30000.0, 0.6f),
+        CategoryAnalytics("Design", 8, 15000.0, 0.3f),
+        CategoryAnalytics("Consulting", 4, 5000.0, 0.1f)
+    )
+
+    val sampleTopClients = listOf(
+        ClientInsight("Client A", 10, 25000.0),
+        ClientInsight("Client B", 5, 15000.0),
+        ClientInsight("Client C", 3, 10000.0)
+    )
+
+    val sampleWallets = listOf(
+        Wallet(name = "Main Wallet", type = "Cash", balance = 25000.0),
+        Wallet(name = "Bank Account", type = "Bank", balance = 150000.0)
+    )
+
+    val sampleUiState = AnalyticsUiState(
+        financialStats = sampleFinancialStats,
+        trendData = sampleTrendData,
+        categoryDistribution = sampleCategoryDistribution,
+        topClients = sampleTopClients,
+        wallets = sampleWallets,
+        totalReceivable = 5000.0,
+        totalPayable = 2000.0
+    )
+
+    NexTrackTheme {
+        AnalyticsScreen(
+            uiState = sampleUiState,
+            onTimeRangeSelected = {},
+            onToggleBalanceVisibility = {},
+            onToggleExpenseTrend = {},
+            onTrendPointSelected = {}
         )
     }
 }

@@ -4,11 +4,14 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import com.nazrul.nextrack.core.database.AppDatabase
 import com.nazrul.nextrack.core.domain.model.AppSettings
 import com.nazrul.nextrack.core.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,7 +19,8 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 
 @Singleton
 class SettingsRepositoryImpl @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val db: AppDatabase
 ) : SettingsRepository {
 
     private object Keys {
@@ -96,5 +100,27 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun resetImportState() {
         context.getSharedPreferences("sms_import_state", Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    override suspend fun clearAllData() = withContext(Dispatchers.IO) {
+        try {
+            db.clearAllTables()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        
+        // Aggressively free up space where possible, but handle SQLITE_FULL
+        try {
+            val sdb = db.openHelper.writableDatabase
+            sdb.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
+            // VACUUM is risky if disk is extremely low as it needs 2x space.
+            // But if we've already cleared tables, it's the only way to shrink the file.
+            // We'll try it but it's often the cause of SQLITE_FULL.
+            // sdb.execSQL("PRAGMA journal_mode=DELETE") 
+            // sdb.execSQL("VACUUM")
+            // sdb.execSQL("PRAGMA journal_mode=WAL")
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 }

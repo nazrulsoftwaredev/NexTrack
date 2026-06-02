@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,10 @@ import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.WalletSmallCard
 import com.nazrul.nextrack.features.dashboard.formatToBDT
+import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
+import androidx.compose.ui.tooling.preview.Preview
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,15 +43,39 @@ fun FinishProjectScreen(
 ) {
     val wallets by viewModel.wallets.collectAsStateWithLifecycle()
     val project by viewModel.project.collectAsStateWithLifecycle()
+
+    FinishProjectContent(
+        project = project,
+        wallets = wallets,
+        onBack = onBack,
+        onFinish = { finalCost, walletId, markAsDue, otherCost ->
+            viewModel.finishProject(finalCost, walletId, markAsDue, otherCost)
+            onBack()
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FinishProjectContent(
+    project: WorkLog?,
+    wallets: List<Wallet>,
+    onBack: () -> Unit,
+    onFinish: (Double, Long, Boolean, Double) -> Unit
+) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
     var finalCost by remember { mutableStateOf("") }
+    var otherCost by remember { mutableStateOf("") }
     var selectedWallet by remember(wallets) { mutableStateOf(wallets.firstOrNull()) }
     var markAsDue by remember { mutableStateOf(false) }
     var showAmountError by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val hasValidAmount by remember { derivedStateOf { (finalCost.toDoubleOrNull() ?: 0.0) > 0 } }
+
+    val parsedOtherCost by remember(otherCost) { derivedStateOf { otherCost.toDoubleOrNull() ?: 0.0 } }
+    val parsedFinalCost by remember(finalCost) { derivedStateOf { finalCost.toDoubleOrNull() ?: 0.0 } }
 
     LaunchedEffect(Unit) { delay(300); focusRequester.requestFocus() }
 
@@ -61,109 +90,258 @@ fun FinishProjectScreen(
                 }
             )
         }
-    ) { padding ->
+    ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = spacing.lg)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(spacing.lg)
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screenPadding, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.xl)
         ) {
-            Spacer(Modifier.height(spacing.md))
-
-            // Project name
             project?.let { p ->
-                Text(
-                    p.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary
-                )
-            }
-
-            Text(
-                if (markAsDue) "Enter the amount the customer still owes you."
-                else "Enter the amount the customer paid you for this project.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-
-            // Amount field
-            Column {
-                AppTextField(
-                    value = finalCost,
-                    onValueChange = {
-                        if (it.all { ch -> ch.isDigit() || ch == '.' }) finalCost = it
-                        if (it.isNotBlank()) showAmountError = false
-                    },
-                    label = if (markAsDue) "Due Amount (৳) *" else "Payment Received (৳) *",
-                    placeholder = "0.00",
-                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
-                if (showAmountError) {
+                // Section 1: Project Details Info
+                ModernSection(title = "PROJECT DETAILS") {
                     Text(
-                        "Amount is required to finish the project",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.error,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                        text = p.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Total Budget", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text(p.income.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Already Paid", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text(p.paidAmount.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.success)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Current Cost", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text(p.expense.formatToBDT(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.error)
+                        }
+                    }
+                }
+
+                // Section 2: Final Payment
+                ModernSection(title = "FINAL PAYMENT") {
+                    Text(
+                        text = if (markAsDue) "Specify the outstanding balance the client owes you."
+                        else "Specify the final payout received from the client.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    AppTextField(
+                        value = finalCost,
+                        onValueChange = {
+                            if (it.all { ch -> ch.isDigit() || ch == '.' }) finalCost = it
+                            if (it.isNotBlank()) showAmountError = false
+                        },
+                        label = if (markAsDue) "Due Amount (৳) *" else "Payment Received (৳) *",
+                        placeholder = "0.00",
+                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    if (showAmountError) {
+                        Text(
+                            text = "Amount is required to finish the project",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.xs))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = markAsDue,
+                            onCheckedChange = { markAsDue = it },
+                            colors = CheckboxDefaults.colors(checkedColor = colors.primary)
+                        )
+                        Spacer(Modifier.width(spacing.xs))
+                        Text(
+                            text = "Mark remaining amount as Due (Receivable)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
+
+                // Section 3: Other Cost (Project Expenses)
+                ModernSection(title = "OTHER COSTS / EXTRA EXPENSES") {
+                    Text(
+                        text = "Enter any miscellaneous overhead costs, materials, or bonuses incurred upon completing this project.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    AppTextField(
+                        value = otherCost,
+                        onValueChange = {
+                            if (it.all { ch -> ch.isDigit() || ch == '.' }) otherCost = it
+                        },
+                        label = "Overhead / Other Cost (৳)",
+                        placeholder = "0.00",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
                 }
-            }
 
-            // Wallet selection
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Receive Into", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(wallets) { wallet ->
-                        WalletSmallCard(
-                            wallet = wallet,
-                            isSelected = selectedWallet?.id == wallet.id,
-                            onClick = { selectedWallet = wallet }
-                        )
+                // Section 4: Wallet
+                ModernSection(title = "RECEIVE INTO / ACCOUNT WALLET") {
+                    Text(
+                        text = "Choose which wallet will credit the final payment and debit any completing overhead expenses.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(wallets) { wallet ->
+                            WalletSmallCard(
+                                wallet = wallet,
+                                isSelected = selectedWallet?.id == wallet.id,
+                                onClick = { selectedWallet = wallet }
+                            )
+                        }
+                    }
+                }
+
+                // Section 5: Dynamic Summary & Profit Matrix
+                val estimatedTotalPaid = p.paidAmount + (if (markAsDue) 0.0 else parsedFinalCost)
+                val estimatedTotalExpense = p.expense + parsedOtherCost
+                val estimatedProfit = estimatedTotalPaid - estimatedTotalExpense
+                val isProfitPositive = estimatedProfit >= 0.0
+
+                ModernSection(title = "COMPLETION SUMMARY") {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Total Project Revenue", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                            Text(estimatedTotalPaid.formatToBDT(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Total Project Expenses", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                            Text(estimatedTotalExpense.formatToBDT(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.error)
+                        }
+                        HorizontalDivider(color = colors.divider.copy(alpha = 0.5f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = spacing.xs),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Estimated Net Profit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                            Text(
+                                text = estimatedProfit.formatToBDT(),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Black,
+                                color = if (isProfitPositive) colors.success else colors.error
+                            )
+                        }
                     }
                 }
             }
 
-            // Summary
-            val total = finalCost.toDoubleOrNull() ?: 0.0
-            Surface(
-                color = (if (markAsDue) colors.warning else colors.success).copy(alpha = 0.1f),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, (if (markAsDue) colors.warning else colors.success).copy(alpha = 0.2f))
-            ) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (markAsDue) "Due Amount" else "Payment Amount", color = colors.textPrimary)
-                    Text(total.formatToBDT(), color = if (markAsDue) colors.warning else colors.success, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            // Mark as due checkbox
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = markAsDue, onCheckedChange = { markAsDue = it })
-                Spacer(Modifier.width(8.dp))
-                Text("Mark remaining as Due", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-            }
-
             // Finish button
             AppButton(
-                text = "Finish Project",
+                text = "Complete Project & Sync Logs",
                 onClick = {
                     if (!hasValidAmount) {
                         showAmountError = true
                     } else {
                         selectedWallet?.let {
-                            viewModel.finishProject(total, it.id, markAsDue)
-                            onBack()
+                            onFinish(parsedFinalCost, it.id, markAsDue, parsedOtherCost)
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = selectedWallet != null
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                enabled = selectedWallet != null,
+                containerColor = colors.primary,
+                contentColor = Color.White
             )
 
-            Spacer(Modifier.height(spacing.xxl))
+            Spacer(Modifier.height(spacing.massive))
         }
+    }
+}
+
+@Composable
+private fun ModernSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    val radius = NexTheme.radius
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.textMuted,
+            modifier = Modifier.padding(horizontal = spacing.xs)
+        )
+
+        Surface(
+            shape = RoundedCornerShape(radius.xl),
+            color = colors.surface,
+            border = BorderStroke(1.dp, colors.borderSubtle.copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                content = content
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun FinishProjectScreenPreview() {
+    val sampleProject = WorkLog(
+        id = 1,
+        networkEntityId = 1,
+        title = "E-commerce Website",
+        category = "Web Development",
+        date = System.currentTimeMillis(),
+        income = 50000.0,
+        paidAmount = 20000.0,
+        expense = 5000.0,
+        status = "In Progress"
+    )
+
+    val sampleWallets = listOf(
+        Wallet(id = 1, name = "Cash", type = "Physical", balance = 10000.0),
+        Wallet(id = 2, name = "Bank", type = "Digital", balance = 50000.0)
+    )
+
+    NexTrackTheme {
+        FinishProjectContent(
+            project = sampleProject,
+            wallets = sampleWallets,
+            onBack = {},
+            onFinish = { _, _, _, _ -> }
+        )
     }
 }

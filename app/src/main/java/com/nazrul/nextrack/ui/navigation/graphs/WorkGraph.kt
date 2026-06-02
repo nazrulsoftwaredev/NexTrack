@@ -21,19 +21,18 @@ fun NavGraphBuilder.workGraph(
     navigator: NexNavigator, shellState: AppShellState
 ) {
     composable(Screen.Work.route) {
-        ScreenContainer(
-            title = "Projects", subtitle = "Track operations", shellState = shellState, 
-            showSearch = true) {
-            WorkScreen(
-                onNavigateToAddWork = { date -> navigator.navigateSub(Screen.AddWork.createRoute(date)) },
-                onNavigateToProjectDetails = { id ->
-                    navigator.navigateSub(
-                        Screen.ProjectDetails.createRoute(id)
-                    )
-                },
-                onNavigateToAllProjects = { navigator.navigateSub(Screen.AllProjects.route) },
-            )
-        }
+        WorkScreen(
+            onNavigateToAddWork = { date -> navigator.navigateSub(Screen.AddWork.createRoute(date)) },
+            onNavigateToProjectDetails = { id ->
+                navigator.navigateSub(
+                    Screen.ProjectDetails.createRoute(id)
+                )
+            },
+            onNavigateToAllProjects = { navigator.navigateSub(Screen.AllProjects.route) },
+            userInitials = shellState.userInitials,
+            userPhotoUrl = shellState.userPhotoUrl,
+            onProfileClick = shellState.onProfileClick
+        )
     }
 
     composable(

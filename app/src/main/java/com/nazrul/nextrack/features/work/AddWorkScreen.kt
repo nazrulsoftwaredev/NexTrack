@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,6 +70,10 @@ import com.nazrul.nextrack.ui.shell.AppShellState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.features.common.WalletSmallCard
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 
 private val WORK_CATEGORIES = listOf(
     "Event", "CCTV", "Repair", "Lighting", "Installation", "Other"
@@ -82,6 +88,7 @@ fun AddWorkScreen(
     shellState: AppShellState? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val wallets by viewModel.wallets.collectAsStateWithLifecycle()
     val currentOnBack by rememberUpdatedState(onBack)
 
     LaunchedEffect(uiState.savedSuccessfully) {
@@ -91,9 +98,28 @@ fun AddWorkScreen(
     AddWorkScreenContent(
         date = date,
         uiState = uiState,
+        wallets = wallets,
         onBack = onBack,
         onSetDate = viewModel::setDate,
-        onSaveWork = viewModel::saveWork,
+        onSaveWork = { networkEntityId, title, category, description, status, location, priority, income, advancePaid, workerCost, equipmentCost, transportCost, progress, notes, walletId ->
+            viewModel.saveWork(
+                networkEntityId = networkEntityId,
+                title = title,
+                category = category,
+                description = description,
+                status = status,
+                location = location,
+                priority = priority,
+                income = income,
+                advancePaid = advancePaid,
+                workerCost = workerCost,
+                equipmentCost = equipmentCost,
+                transportCost = transportCost,
+                progress = progress,
+                notes = notes,
+                walletId = walletId
+            )
+        },
         shellState = shellState
     )
 }
@@ -103,10 +129,11 @@ fun AddWorkScreen(
 private fun AddWorkScreenContent(
     date: Long = System.currentTimeMillis(),
     uiState: AddWorkUiState,
+    wallets: List<Wallet>,
     onBack: () -> Unit,
     onSetDate: (Long) -> Unit,
     onSaveWork: (
-        networkEntityId: Long, title: String, category: String, description: String, status: String, location: String, priority: String, income: Double, advancePaid: Double, workerCost: Double, equipmentCost: Double, transportCost: Double, progress: Int, notes: String
+        networkEntityId: Long, title: String, category: String, description: String, status: String, location: String, priority: String, income: Double, advancePaid: Double, workerCost: Double, equipmentCost: Double, transportCost: Double, progress: Int, notes: String, walletId: Long?
     ) -> Unit,
     shellState: AppShellState? = null
 ) {
@@ -118,6 +145,8 @@ private fun AddWorkScreenContent(
     var title by rememberSaveable { mutableStateOf("") }
     var location by rememberSaveable { mutableStateOf("") }
     var advancePaid by rememberSaveable { mutableStateOf("") }
+    var budget by rememberSaveable { mutableStateOf("") }
+    var selectedWallet by remember { mutableStateOf<Wallet?>(null) }
     var notes by rememberSaveable { mutableStateOf("") }
 
     var selectedClient by remember { mutableStateOf<NetworkEntity?>(null) }
@@ -150,11 +179,12 @@ private fun AddWorkScreenContent(
         clientQuery, uiState.networkEntities
     ) {
         derivedStateOf {
-            if (clientQuery.isBlank()) {
+            val query = clientQuery.trim().lowercase(Locale.getDefault())
+            if (query.isBlank()) {
                 uiState.networkEntities.take(6)
             } else {
                 uiState.networkEntities.filter {
-                    it.name.contains(clientQuery, true)
+                    it.name.lowercase(Locale.getDefault()).contains(query)
                 }.take(8)
             }
         }
@@ -162,11 +192,12 @@ private fun AddWorkScreenContent(
 
     val filteredCategories by remember(categoryQuery) {
         derivedStateOf {
-            if (categoryQuery.isBlank()) {
+            val query = categoryQuery.trim().lowercase(Locale.getDefault())
+            if (query.isBlank()) {
                 categories.take(6)
             } else {
                 categories.filter {
-                    it.contains(categoryQuery, true)
+                    it.lowercase(Locale.getDefault()).startsWith(query)
                 }
             }
         }
@@ -174,8 +205,14 @@ private fun AddWorkScreenContent(
 
     val filteredLocations by remember(location, uiState.pastLocations) {
         derivedStateOf {
-            if (location.isBlank()) uiState.pastLocations.take(6)
-            else uiState.pastLocations.filter { it.contains(location, true) }.take(8)
+            val query = location.trim().lowercase(Locale.getDefault())
+            if (query.isBlank()) {
+                uiState.pastLocations.take(6)
+            } else {
+                uiState.pastLocations.filter {
+                    it.lowercase(Locale.getDefault()).startsWith(query)
+                }.take(8)
+            }
         }
     }
 
@@ -211,7 +248,6 @@ private fun AddWorkScreenContent(
     }
 
     NexTrackScaffold(
-
         topBar = {
 
             AppTopBar(
@@ -235,37 +271,43 @@ private fun AddWorkScreenContent(
         bottomBar = {
 
             Surface(
-                color = colors.surface, tonalElevation = 10.dp, shadowElevation = 12.dp
+                color = colors.surface,
+                tonalElevation = 10.dp,
+                shadowElevation = 12.dp,
+                modifier = Modifier.imePadding()
             ) {
 
                 AppButton(
                     text = if (uiState.isSaving) "Creating..."
                     else "Create Project",
                     onClick = {
-
-                        selectedClient?.let { client ->
-
-                            onSaveWork(
-                                client.id,
-                                title,
-                                selectedCategory.ifBlank {
-                                    categoryQuery.ifBlank { "Other" }
-                                },
-                                "",
-                                "Pending",
-                                location,
-                                priority,
-                                0.0,
-                                advancePaid.toDoubleOrNull() ?: 0.0,
-                                0.0,
-                                0.0,
-                                0.0,
-                                0,
-                                notes
-                            )
+                        val categoryValue = selectedCategory.ifBlank { categoryQuery }.trim()
+                        if (categoryValue.isBlank()) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Project category is required")
+                        } else {
+                            selectedClient?.let { client ->
+                                onSaveWork(
+                                    client.id,
+                                    title,
+                                    categoryValue,
+                                    "",
+                                    "Pending",
+                                    location,
+                                    priority,
+                                    budget.toDoubleOrNull() ?: 0.0,
+                                    advancePaid.toDoubleOrNull() ?: 0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0,
+                                    notes,
+                                    selectedWallet?.id
+                                )
+                            }
                         }
                     },
-                    enabled = title.isNotBlank() && selectedClient != null && !uiState.isSaving,
+                    enabled = title.isNotBlank() && selectedClient != null && !uiState.isSaving &&
+                            (advancePaid.toDoubleOrNull() ?: 0.0 == 0.0 || selectedWallet != null),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
@@ -423,7 +465,7 @@ private fun AddWorkScreenContent(
                                 suggestion = SuggestionItemData(
                                     id = loc,
                                     title = loc,
-                                    subtitle = "Past location",
+                                    subtitle = "",
                                     color = colors.primary
                                 ), onClick = {
                                     location = loc
@@ -441,12 +483,35 @@ private fun AddWorkScreenContent(
             ) {
 
                 AppTextField(
+                    value = budget,
+                    onValueChange = {
+                        if (it.all { char ->
+                                char.isDigit() || char == '.'
+                            }) {
+                            budget = it
+                        }
+                    },
+                    label = "Total Budget",
+                    placeholder = "0.00",
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    ),
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Payments, null, tint = colors.success
+                        )
+                    })
+
+                AppTextField(
                     value = advancePaid,
                     onValueChange = {
                         if (it.all { char ->
                                 char.isDigit() || char == '.'
                             }) {
                             advancePaid = it
+                            if ((it.toDoubleOrNull() ?: 0.0) == 0.0) {
+                                selectedWallet = null
+                            }
                         }
                     },
                     label = "Advance Payment",
@@ -459,6 +524,31 @@ private fun AddWorkScreenContent(
                             Icons.Default.Payments, null, tint = colors.success
                         )
                     })
+
+                val advanceAmount = advancePaid.toDoubleOrNull() ?: 0.0
+                if (advanceAmount > 0.0 && wallets.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    Text(
+                        text = "Receive Advance in Wallet *",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(wallets) { wallet ->
+                            WalletSmallCard(
+                                wallet = wallet,
+                                isSelected = selectedWallet?.id == wallet.id,
+                                onClick = {
+                                    selectedWallet = if (selectedWallet?.id == wallet.id) null else wallet
+                                }
+                            )
+                        }
+                    }
+                }
             }
 
             /**
@@ -562,19 +652,20 @@ private fun AddWorkScreenPreview() {
     NexTrackTheme {
         AddWorkScreenContent(
             uiState = AddWorkUiState(
-            networkEntities = listOf(
-                NetworkEntity(
-                    id = 1, name = "John Doe", phone = "123456789", relationshipType = "Client"
-                ), NetworkEntity(
-                    id = 2,
-                    name = "Jane Smith",
-                    phone = "987654321",
-                    relationshipType = "Client"
-                )
-            ), workflowCategories = listOf("Event", "CCTV", "Repair")
-        ),
+                networkEntities = listOf(
+                    NetworkEntity(
+                        id = 1, name = "John Doe", phone = "123456789", relationshipType = "Client"
+                    ), NetworkEntity(
+                        id = 2,
+                        name = "Jane Smith",
+                        phone = "987654321",
+                        relationshipType = "Client"
+                    )
+                ), workflowCategories = listOf("Event", "CCTV", "Repair")
+            ),
+            wallets = emptyList(),
             onBack = {},
             onSetDate = {},
-            onSaveWork = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> })
+            onSaveWork = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> })
     }
 }

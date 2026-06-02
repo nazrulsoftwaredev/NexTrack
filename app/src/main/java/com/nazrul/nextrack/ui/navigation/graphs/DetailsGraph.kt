@@ -11,10 +11,14 @@ import androidx.navigation.navArgument
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.features.calendar.CalendarScreen
 import com.nazrul.nextrack.features.debug.SmsDebugScreen
+import com.nazrul.nextrack.features.due.AddPayableScreen
+import com.nazrul.nextrack.features.due.AddReceivableScreen
 import com.nazrul.nextrack.features.due.DueDetailsScreen
 import com.nazrul.nextrack.features.due.DueItemsHistoryScreen
 import com.nazrul.nextrack.features.due.DueScreen
+import com.nazrul.nextrack.features.due.EditDueScreen
 import com.nazrul.nextrack.features.due.PersonDuesScreen
+import com.nazrul.nextrack.features.goals.AllGoalsScreen
 import com.nazrul.nextrack.features.goals.GoalDetailsScreen
 import com.nazrul.nextrack.features.goals.GoalsScreen
 import com.nazrul.nextrack.features.timeline.TimelineScreen
@@ -58,8 +62,24 @@ fun NavGraphBuilder.detailsGraph(
             shellState = shellState,
             showSearch = true
         ) {
-            GoalsScreen()
+            GoalsScreen(
+                onGoalClick = { id -> navigator.navigateSub(Screen.GoalDetails.createRoute(id)) },
+                onNavigateToAllGoals = { navigator.navigateSub(Screen.AllGoals.route) }
+            )
         }
+    }
+
+    composable(
+        Screen.AllGoals.route,
+        enterTransition = { NavTransitions.pushEnter },
+        exitTransition = { NavTransitions.pushExit },
+        popEnterTransition = { NavTransitions.popEnter },
+        popExitTransition = { NavTransitions.popExit }
+    ) {
+        AllGoalsScreen(
+            onBack = { navigator.back() },
+            onGoalClick = { id -> navigator.navigateSub(Screen.GoalDetails.createRoute(id)) }
+        )
     }
 
     composable(Screen.Dues.route) {
@@ -72,6 +92,9 @@ fun NavGraphBuilder.detailsGraph(
             DueScreen(
                 onNavigateToDetails = { id -> navigator.navigateSub(Screen.DueDetails.createRoute(id)) },
                 onNavigateToPersonDues = { personId, dueType -> navigator.navigateSub(Screen.PersonDues.createRoute(personId, dueType)) },
+                onNavigateToEdit = { id -> navigator.navigateSub(Screen.EditDue.createRoute(id)) },
+                onNavigateToAddReceivable = { navigator.navigateSub(Screen.AddReceivable.route) },
+                onNavigateToAddPayable = { navigator.navigateSub(Screen.AddPayable.route) }
             )
         }
     }
@@ -86,7 +109,8 @@ fun NavGraphBuilder.detailsGraph(
     ) {
         DueDetailsScreen(
             onBack = { navigator.back() },
-            onNavigateToAllItems = { id -> navigator.navigateSub(Screen.DueItemsHistory.createRoute(id)) }
+            onNavigateToAllItems = { id -> navigator.navigateSub(Screen.DueItemsHistory.createRoute(id)) },
+            onNavigateToEdit = { id -> navigator.navigateSub(Screen.EditDue.createRoute(id)) }
         )
     }
 
@@ -116,6 +140,17 @@ fun NavGraphBuilder.detailsGraph(
         popExitTransition = { NavTransitions.popExit }
     ) {
         DueItemsHistoryScreen(onBack = { navigator.back() })
+    }
+
+    composable(
+        Screen.EditDue.route,
+        arguments = listOf(navArgument("dueId") { type = NavType.LongType }),
+        enterTransition = { NavTransitions.pushEnter },
+        exitTransition = { NavTransitions.pushExit },
+        popEnterTransition = { NavTransitions.popEnter },
+        popExitTransition = { NavTransitions.popExit }
+    ) {
+        EditDueScreen(onBack = { navigator.back() })
     }
 
     composable(
@@ -159,8 +194,30 @@ fun NavGraphBuilder.detailsGraph(
             DueScreen(
                 onNavigateToDetails = { id -> navigator.navigateSub(Screen.DueDetails.createRoute(id)) },
                 onNavigateToPersonDues = { personId, dueType -> navigator.navigateSub(Screen.PersonDues.createRoute(personId, dueType)) },
-                initiallyShowAddDialog = true
+                onNavigateToEdit = { id -> navigator.navigateSub(Screen.EditDue.createRoute(id)) },
+                onNavigateToAddReceivable = { navigator.navigateSub(Screen.AddReceivable.route) },
+                onNavigateToAddPayable = { navigator.navigateSub(Screen.AddPayable.route) },
             )
         }
+    }
+
+    composable(
+        Screen.AddReceivable.route,
+        enterTransition = { NavTransitions.modalEnter },
+        exitTransition = { NavTransitions.modalExit },
+        popEnterTransition = { NavTransitions.fadeEnter },
+        popExitTransition = { NavTransitions.modalExit }
+    ) {
+        AddReceivableScreen(onBack = { navigator.back() })
+    }
+
+    composable(
+        Screen.AddPayable.route,
+        enterTransition = { NavTransitions.modalEnter },
+        exitTransition = { NavTransitions.modalExit },
+        popEnterTransition = { NavTransitions.fadeEnter },
+        popExitTransition = { NavTransitions.modalExit }
+    ) {
+        AddPayableScreen(onBack = { navigator.back() })
     }
 }

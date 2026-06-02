@@ -12,6 +12,9 @@ abstract class NetworkDao {
     @Query("SELECT * FROM network_entities WHERE isDeleted = 0")
     abstract fun getAllEntities(): Flow<List<NetworkEntity>>
 
+    @Query("SELECT id FROM network_entities WHERE isDeleted = 0")
+    abstract suspend fun getAllEntityIds(): List<Long>
+
     @Query("""
         SELECT 
             n.id as entityId,

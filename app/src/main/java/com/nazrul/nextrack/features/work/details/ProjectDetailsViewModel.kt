@@ -38,6 +38,16 @@ class ProjectDetailsViewModel @Inject constructor(
     }
 
 
+    val allClients: StateFlow<List<NetworkEntity>> = networkRepository.getAllEntities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val pastLocations: StateFlow<List<String>> = workLogRepository.getDistinctLocations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val workflowCategories: StateFlow<List<String>> = workflowRepository.getAllTemplates()
+        .map { templates -> templates.map { it.category }.distinct() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val projectId: Long = checkNotNull(savedStateHandle["projectId"])
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -222,7 +232,7 @@ class ProjectDetailsViewModel @Inject constructor(
         }
     }
 
-    fun finishProject(finalCost: Double, walletId: Long, markAsDue: Boolean = false) {
+    fun finishProject(finalCost: Double, walletId: Long, markAsDue: Boolean = false, otherCost: Double = 0.0) {
         viewModelScope.launch {
             project.value?.let { current ->
                 if (markAsDue && finalCost > 0) {
@@ -256,9 +266,24 @@ class ProjectDetailsViewModel @Inject constructor(
                     addTransactionUseCase(transaction)
                 }
 
+                if (otherCost > 0.0) {
+                    // Other project cost is treated as cash outflow (Expense) from the wallet
+                    val transaction = Transaction(
+                        walletId = walletId,
+                        amount = otherCost,
+                        date = System.currentTimeMillis(),
+                        category = "Project Expense",
+                        note = "Other project cost for: ${current.title}",
+                        type = "Expense",
+                        workLogId = projectId
+                    )
+                    addTransactionUseCase(transaction)
+                }
+
                 val paidIncrease = if (markAsDue) 0.0 else finalCost
                 val updated = current.copy(
                     paidAmount = current.paidAmount + paidIncrease,
+                    expense = current.expense + otherCost,
                     status = "Completed",
                     progress = 100
                 )

@@ -2,6 +2,7 @@ package com.nazrul.nextrack.features.dashboard
 
 import androidx.compose.runtime.Immutable
 import com.nazrul.nextrack.core.domain.model.Goal
+import com.nazrul.nextrack.core.domain.model.Item
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.TimelineEntry
 import com.nazrul.nextrack.core.domain.model.Transaction
@@ -22,6 +23,7 @@ data class DashboardUiState(
     val weeklyWorkLogs: List<WorkLog> = emptyList(),
     val wallets: List<Wallet> = emptyList(),
     val activeGoals: List<Goal> = emptyList(),
+    val items: List<Item> = emptyList(),
     val networkEntities: List<NetworkEntity> = emptyList(),
     val isLoading: Boolean = true,
     val netMonthly: Double = 0.0,

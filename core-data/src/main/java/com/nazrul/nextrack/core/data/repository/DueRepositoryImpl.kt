@@ -4,6 +4,7 @@ import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.DueDao
 import com.nazrul.nextrack.core.database.dao.WalletDao
+import com.nazrul.nextrack.core.database.entity.DueEntity
 import com.nazrul.nextrack.core.domain.model.Due
 import com.nazrul.nextrack.core.domain.model.DueItem
 import com.nazrul.nextrack.core.domain.model.DuePayment
@@ -50,27 +51,22 @@ class DueRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertDue(due: Due): Long {
-        val id = dao.insertDue(due.toEntity())
-        syncTrigger.onDataChanged("dues", id.toString(), mapOf(
-            "id" to id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
-            "subType" to due.subType?.name, "totalAmount" to due.totalAmount, "dueDate" to due.dueDate,
-            "status" to due.status, "notes" to due.notes, "workLogId" to due.workLogId
-        ))
+        val entity = due.toEntity().copy(updatedAt = System.currentTimeMillis())
+        val id = dao.insertDue(entity)
+        syncTrigger.onDataChanged("dues", id.toString(), entity.copy(id = id).toSyncMap())
         return id
     }
 
     override suspend fun updateDue(due: Due) {
-        dao.updateDue(due.toEntity())
-        syncTrigger.onDataChanged("dues", due.id.toString(), mapOf(
-            "id" to due.id, "networkEntityId" to due.networkEntityId, "type" to due.type.name,
-            "subType" to due.subType?.name, "totalAmount" to due.totalAmount, "dueDate" to due.dueDate,
-            "status" to due.status, "notes" to due.notes, "workLogId" to due.workLogId
-        ))
+        val entity = due.toEntity().copy(updatedAt = System.currentTimeMillis())
+        dao.updateDue(entity)
+        syncTrigger.onDataChanged("dues", entity.id.toString(), entity.toSyncMap())
     }
 
     override suspend fun deleteDue(due: Due) {
-        dao.deleteDue(due.toEntity())
-        syncTrigger.onDataDeleted("dues", due.id.toString())
+        val entity = due.toEntity().copy(isDeleted = true, updatedAt = System.currentTimeMillis())
+        dao.updateDue(entity)
+        syncTrigger.onDataChanged("dues", entity.id.toString(), entity.toSyncMap())
     }
 
     override suspend fun recordPayment(payment: DuePayment) {
@@ -121,4 +117,11 @@ class DueRepositoryImpl @Inject constructor(
 
     override fun getPendingReceivableTotal(): Flow<Double> = dao.getPendingReceivableTotal().map { Money.toAmount(it) }
     override fun getPendingPayableTotal(): Flow<Double> = dao.getPendingPayableTotal().map { Money.toAmount(it) }
+
+    private fun DueEntity.toSyncMap(): Map<String, Any?> = mapOf(
+        "id" to id, "networkEntityId" to networkEntityId, "type" to type,
+        "subType" to subType, "totalAmount" to totalAmount, "dueDate" to dueDate,
+        "status" to status, "notes" to notes, "workLogId" to workLogId,
+        "updatedAt" to updatedAt, "isDeleted" to isDeleted
+    )
 }

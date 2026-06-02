@@ -1,140 +1,212 @@
 package com.nazrul.nextrack.features.network
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.LoadState
-import androidx.paging.compose.LazyPagingItems
-import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemContentType
-import androidx.paging.compose.itemKey
-import com.nazrul.nextrack.core.domain.model.NetworkCardUiModel
-import com.nazrul.nextrack.core.ui.components.*
-import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.core.domain.model.NetworkEntity
+import com.nazrul.nextrack.core.ui.components.AppButton
+import com.nazrul.nextrack.core.ui.components.AppCard
+import com.nazrul.nextrack.core.ui.components.AppFAB
+import com.nazrul.nextrack.core.ui.components.AppSearchBar
+import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
+import com.nazrul.nextrack.core.ui.components.AppFilterSheet
+import com.nazrul.nextrack.core.ui.components.FilterChipGroup
+import com.nazrul.nextrack.core.ui.components.FilterSection
+import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NetworkScreen(
     onNavigateToAddNetworkEntity: () -> Unit = {},
     onNavigateToMemberDetails: (Long) -> Unit = {},
     viewModel: NetworkViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val categoryFilter by viewModel.categoryFilter.collectAsStateWithLifecycle()
-    val membersPaged = viewModel.membersPaged.collectAsLazyPagingItems()
-
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(searchQuery) {
-        kotlinx.coroutines.delay(300)
-        viewModel.onSearchQueryChange(searchQuery)
-    }
-
-    val pagerState = rememberPagerState(pageCount = { 4 })
-    val scope = rememberCoroutineScope()
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
-    var showContent by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(uiState) {
-        if (uiState is NetworkUiState.Success && !showContent) { delay(50); showContent = true }
+    val entities by viewModel.filteredEntities.collectAsStateWithLifecycle()
+    val availableCategories by viewModel.availableCategories.collectAsStateWithLifecycle()
+    val activeCategory by viewModel.categoryFilter.collectAsStateWithLifecycle()
+    val activeReliability by viewModel.reliabilityFilter.collectAsStateWithLifecycle()
+    val sortBy by viewModel.sortBy.collectAsStateWithLifecycle()
+    val searchQueryState by viewModel.searchQuery.collectAsStateWithLifecycle()
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(searchQuery) {
+        delay(300)
+        viewModel.onSearchQueryChange(searchQuery)
     }
+
+    // Keep state search input in sync if cleared externally
+    LaunchedEffect(searchQueryState) {
+        if (searchQueryState.isEmpty() && searchQuery.isNotEmpty()) {
+            searchQuery = ""
+        }
+    }
+
+    var showFilters by rememberSaveable { mutableStateOf(false) }
 
     NexTrackScaffold(
         floatingActionButton = {
             Box(modifier = Modifier.padding(bottom = 80.dp)) {
-                AppFAB(onClick = onNavigateToAddNetworkEntity, icon = Icons.Rounded.PersonAdd, label = "Add Contact")
+                AppFAB(
+                    onClick = onNavigateToAddNetworkEntity,
+                    icon = Icons.Default.PersonAdd,
+                    label = "Add Contact"
+                )
             }
         }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            when (val state = uiState) {
-                is NetworkUiState.Loading -> LoadingState()
-                is NetworkUiState.Error -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Error: ${state.message}", color = colors.error)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = padding.calculateBottomPadding())
+        ) {
+            // Search and Filters Trigger Row in one single row!
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.screenPadding, vertical = spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search network...",
+                    modifier = Modifier.weight(1f)
+                )
+
+                FilledTonalIconButton(
+                    onClick = { showFilters = true },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = if (activeCategory != null || activeReliability != null || sortBy != "A to Z") colors.primary else colors.surfaceSecondary,
+                        contentColor = if (activeCategory != null || activeReliability != null || sortBy != "A to Z") colors.background else colors.primary
+                    ),
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = "Filters",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // Advanced Filters Bottom Modal Sheet
+            if (showFilters) {
+                var tempCategory by remember { mutableStateOf(activeCategory) }
+                var tempReliability by remember { mutableStateOf(activeReliability) }
+                var tempSortBy by remember { mutableStateOf(sortBy) }
+
+                AppFilterSheet(
+                    onDismiss = { showFilters = false },
+                    onClear = {
+                        viewModel.clearFilters()
+                        showFilters = false
+                    },
+                    onApply = {
+                        viewModel.setCategoryFilter(tempCategory)
+                        viewModel.setReliabilityFilter(tempReliability)
+                        viewModel.setSortBy(tempSortBy)
+                        showFilters = false
+                    },
+                    title = "Filter Network"
+                ) {
+                    FilterSection("Relationship Type") {
+                        FilterChipGroup(
+                            items = availableCategories,
+                            selected = tempCategory,
+                            onSelect = { tempCategory = it },
+                            labelOf = { it }
+                        )
+                    }
+
+                    FilterSection("Reliability Level") {
+                        FilterChipGroup(
+                            items = listOf("High", "Medium", "Low"),
+                            selected = tempReliability,
+                            onSelect = { tempReliability = it },
+                            labelOf = { "$it Trust" }
+                        )
+                    }
+
+                    FilterSection("Sort By") {
+                        FilterChipGroup(
+                            items = listOf("A to Z", "Z to A", "Newest"),
+                            selected = tempSortBy,
+                            onSelect = { tempSortBy = it ?: "A to Z" },
+                            labelOf = { it }
+                        )
                     }
                 }
-                is NetworkUiState.Success -> {
-                    Column(Modifier.fillMaxSize()) {
-                        StaggeredEntrance(visible = showContent, index = 0) {
-                            AppSearchBar(
-                                query = searchQuery,
-                                onQueryChange = {
-                                    searchQuery = it
-                                    if (it.isNotBlank() && pagerState.currentPage != 3) {
-                                        scope.launch { pagerState.animateScrollToPage(3) }
-                                    }
-                                },
-                                placeholder = "Search network...",
-                                modifier = Modifier.padding(horizontal = spacing.screenPadding, vertical = spacing.sm)
-                            )
-                        }
+            }
 
-                        StaggeredEntrance(visible = showContent, index = 1) {
-                            NetworkTabs(pagerState = pagerState, onTabSelected = { scope.launch { pagerState.animateScrollToPage(it) } })
-                        }
-
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.Top,
-                            beyondViewportPageCount = 1
-                        ) { page ->
-                            when (page) {
-                                0 -> {
-                                    val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
-                                    val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
-                                    val topCards by viewModel.topMembers.collectAsStateWithLifecycle()
-                                    NetworkSummaryTab(recentCards, activeCards, topCards,
-                                        onViewAllRecent = { scope.launch { pagerState.animateScrollToPage(2) } },
-                                        onViewAllActive = { scope.launch { pagerState.animateScrollToPage(1) } },
-                                        onOpenMember = onNavigateToMemberDetails)
-                                }
-                                1 -> {
-                                    val activeCards by viewModel.activeMembers.collectAsStateWithLifecycle()
-                                    NetworkListTab("Active Partnerships", activeCards, onNavigateToMemberDetails)
-                                }
-                                2 -> {
-                                    val recentCards by viewModel.recentMembers.collectAsStateWithLifecycle()
-                                    NetworkListTab("Recent Interactions", recentCards, onNavigateToMemberDetails)
-                                }
-                                3 -> {
-                                    val dueStatus by viewModel.dueStatusFilter.collectAsStateWithLifecycle()
-                                    val categories by viewModel.availableCategories.collectAsStateWithLifecycle()
-                                    NetworkDirectoryTab(membersPaged, searchQuery, categoryFilter, dueStatus, categories,
-                                        onQueryChange = { searchQuery = it },
-                                        onCategoryChange = viewModel::setCategoryFilter,
-                                        onApplyFilter = { cat, due -> viewModel.applyFilter(cat, searchQuery, due) },
-                                        onClearFilters = { viewModel.clearFilters(); searchQuery = "" },
-                                        onOpenMember = onNavigateToMemberDetails)
-                                }
-                            }
-                        }
+            // Main List (A to Z by default)
+            if (entities.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "No contacts found",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textMuted
+                        )
+                        Text(
+                            text = "Try refining search or clear active filters",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textMuted
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f),
+                    contentPadding = PaddingValues(
+                        horizontal = spacing.screenPadding,
+                        vertical = spacing.md
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    items(entities, key = { it.id }) { contact ->
+                        CleanNetworkItem(
+                            entity = contact,
+                            onClick = { onNavigateToMemberDetails(contact.id) }
+                        )
                     }
                 }
             }
@@ -142,263 +214,131 @@ fun NetworkScreen(
     }
 }
 
-// ─── Tabs ────────────────────────────────────────────────────────────────────────
-
 @Composable
-private fun NetworkTabs(pagerState: PagerState, onTabSelected: (Int) -> Unit) {
-    val tabs = listOf("Summary", "Active", "Recent", "Directory")
+private fun CleanNetworkItem(
+    entity: NetworkEntity,
+    onClick: () -> Unit
+) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
+    val avatarChar = entity.name.take(1).uppercase()
+    val subtext = entity.jobTitle ?: entity.companyName ?: entity.relationshipType
+
+    // Compute Reliability (Trust)
+    val trustScore = entity.trustScore
+    val interactionCount = entity.interactionCount
+    val reliability = when {
+        interactionCount >= 8 || trustScore >= 0.8f -> "High"
+        interactionCount >= 4 || trustScore >= 0.5f -> "Medium"
+        else -> "New"
+    }
+    val badgeBg = when (reliability) {
+        "High" -> colors.success.copy(alpha = 0.12f)
+        "Medium" -> colors.warning.copy(alpha = 0.12f)
+        else -> colors.textMuted.copy(alpha = 0.1f)
+    }
+    val badgeText = when (reliability) {
+        "High" -> colors.success
+        "Medium" -> colors.warning
+        else -> colors.textMuted
+    }
+    val badgeLabel = when (reliability) {
+        "High" -> "High Trust"
+        "Medium" -> "Medium Trust"
+        else -> "New Contact"
+    }
+
     Surface(
-        modifier = Modifier.padding(horizontal = spacing.screenPadding, vertical = spacing.sm).fillMaxWidth().height(44.dp),
-        color = colors.surfaceSecondary,
-        shape = RoundedCornerShape(radius.md)
+        shape = RoundedCornerShape(radius.lg),
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.borderSubtle),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shadowElevation = 0.dp
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(spacing.xs)) {
-            val tabWidth = maxWidth / 4
+        Row(
+            modifier = Modifier
+                .padding(horizontal = spacing.md, vertical = spacing.md)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            // Sizing of left icon box matches WorkItem (40.dp, RoundedCornerShape(10.dp))
             Box(
                 modifier = Modifier
-                    .offset(x = tabWidth * (pagerState.currentPage + pagerState.currentPageOffsetFraction))
-                    .width(tabWidth).fillMaxHeight()
-                    .clip(RoundedCornerShape(radius.sm))
-                    .background(colors.primary)
-            )
-            Row(Modifier.fillMaxSize()) {
-                tabs.forEachIndexed { index, title ->
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(radius.sm)).clickable { onTabSelected(index) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(title, style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (pagerState.currentPage == index) FontWeight.Bold else FontWeight.Medium,
-                            color = if (pagerState.currentPage == index) colors.textOnPrimary else colors.textSecondary)
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ─── Summary Tab ─────────────────────────────────────────────────────────────────
-
-@Composable
-private fun NetworkSummaryTab(
-    recentCards: List<NetworkCardUiModel>,
-    activeCards: List<NetworkCardUiModel>,
-    topCards: List<NetworkCardUiModel>,
-    onViewAllRecent: () -> Unit,
-    onViewAllActive: () -> Unit,
-    onOpenMember: (Long) -> Unit
-) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = spacing.screenPadding, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm)
-    ) {
-        if (recentCards.isNotEmpty()) {
-            item {
-                SectionWithViewAll("Recent", onViewAllRecent)
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = spacing.sm),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                    modifier = Modifier.padding(top = spacing.xs)
-                ) {
-                    items(recentCards.take(5), key = { it.id }) { member ->
-                        CompactMemberChip(member) { onOpenMember(member.id) }
-                    }
-                }
-            }
-        }
-
-        if (topCards.isNotEmpty()) {
-            item {
-                Text("Top Partners", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary)
-            }
-            items(topCards.take(5), key = { "top_${it.id}" }) { member ->
-                Box { NetworkMemberRow(member) { onOpenMember(member.id) } }
-            }
-        }
-
-        if (activeCards.isNotEmpty()) {
-            item { SectionWithViewAll("Active Dues", onViewAllActive) }
-            items(activeCards.take(3), key = { "active_${it.id}" }) { member ->
-                Box { NetworkMemberRow(member) { onOpenMember(member.id) } }
-            }
-        }
-
-        item { Spacer(Modifier.height(80.dp)) }
-    }
-}
-
-// ─── List Tab ────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun NetworkListTab(title: String, members: List<NetworkCardUiModel>, onOpenMember: (Long) -> Unit) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = spacing.screenPadding, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm)
-    ) {
-        item {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                color = colors.textPrimary, modifier = Modifier.padding(bottom = spacing.sm))
-        }
-        items(members, key = { it.id }) { member ->
-            Box { NetworkMemberRow(member) { onOpenMember(member.id) } }
-        }
-        item { Spacer(Modifier.height(80.dp)) }
-    }
-}
-
-// ─── Directory Tab ───────────────────────────────────────────────────────────────
-
-@Composable
-fun NetworkDirectoryTab(
-    membersPaged: LazyPagingItems<NetworkCardUiModel>,
-    searchQuery: String,
-    categoryFilter: String?,
-    dueStatusFilter: String?,
-    availableCategories: List<String>,
-    onQueryChange: (String) -> Unit,
-    onCategoryChange: (String?) -> Unit,
-    onApplyFilter: (String?, String?) -> Unit,
-    onClearFilters: () -> Unit,
-    onOpenMember: (Long) -> Unit
-) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    var showFilterSheet by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = spacing.screenPadding, vertical = spacing.xs),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (categoryFilter != null || searchQuery.isNotBlank() || dueStatusFilter != null) {
-                AppFilterPills(
-                    pills = buildList {
-                        if (categoryFilter != null) add(FilterPill("Type: $categoryFilter") { onCategoryChange(null) })
-                        if (dueStatusFilter != null) add(FilterPill(dueStatusFilter) { onApplyFilter(categoryFilter, null) })
-                        if (searchQuery.isNotBlank()) add(FilterPill("\"$searchQuery\"") { onQueryChange("") })
-                    },
-                    onClearAll = onClearFilters,
-                    modifier = Modifier.weight(1f)
+                    .size(40.dp)
+                    .background(colors.primary.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = avatarChar,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primary
                 )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            AppFilterButton(onClick = { showFilterSheet = true }, isActive = categoryFilter != null || searchQuery.isNotBlank() || dueStatusFilter != null)
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = listState,
-            contentPadding = PaddingValues(horizontal = spacing.screenPadding, vertical = spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            items(count = membersPaged.itemCount, key = membersPaged.itemKey { it.id }, contentType = membersPaged.itemContentType { "member" }) { index ->
-                membersPaged[index]?.let { member -> Box { NetworkMemberRow(member) { onOpenMember(member.id) } } }
             }
 
-            when (membersPaged.loadState.append) {
-                is LoadState.Loading -> item {
-                    Box(Modifier.fillMaxWidth().padding(spacing.lg), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(20.dp), color = colors.primary, strokeWidth = 2.dp)
-                    }
-                }
-                else -> {}
+            // Info Column
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = entity.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = subtext,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textMuted
+                )
+                Text(
+                    text = entity.phone,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
             }
 
-            if (membersPaged.itemCount == 0 && membersPaged.loadState.refresh is LoadState.NotLoading) {
-                item { EmptyNetworkState() }
+            // Reliability Badge
+            Surface(
+                color = badgeBg,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = badgeLabel,
+                    color = badgeText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
             }
-
-            item { Spacer(Modifier.height(80.dp)) }
-        }
-    }
-
-    if (showFilterSheet) {
-        NetworkFilterSheet(
-            currentCategory = categoryFilter,
-            currentDueStatus = dueStatusFilter,
-            categories = availableCategories,
-            onApply = { cat, due -> onApplyFilter(cat, due) },
-            onDismiss = { showFilterSheet = false }
-        )
-    }
-}
-
-// ─── Shared Components ───────────────────────────────────────────────────────────
-
-@Composable
-private fun SectionWithViewAll(title: String, onViewAll: () -> Unit) {
-    val colors = NexTheme.colors
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-        TextButton(onClick = onViewAll) { Text("View All", style = MaterialTheme.typography.labelMedium, color = colors.primary) }
-    }
-}
-
-@Composable
-private fun CompactMemberChip(member: NetworkCardUiModel, onClick: () -> Unit) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-
-    Surface(onClick = onClick, shape = RoundedCornerShape(NexTheme.radius.md), color = colors.surface, modifier = Modifier.width(90.dp)) {
-        Column(Modifier.padding(spacing.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-                Text(member.avatarChar, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.primary)
-            }
-            Text(member.name, style = MaterialTheme.typography.labelSmall, color = colors.textPrimary, maxLines = 1, textAlign = TextAlign.Center)
         }
     }
 }
 
+@Preview(showBackground = true)
 @Composable
-private fun NetworkMemberRow(member: NetworkCardUiModel, onClick: () -> Unit) {
-    val colors = NexTheme.colors
-    val balanceColor = if (member.balance > 0) colors.success else if (member.balance < 0) colors.error else colors.textMuted
-
-    NetworkMemberItem(
-        name = member.name, avatarChar = member.avatarChar, subtext = member.subtext,
-        relationshipType = member.relationshipType, statusColor = colors.primary,
-        balance = if (member.balance != 0.0) member.formattedBalance else null,
-        balanceColor = balanceColor,
-        isDue = member.isDue,
-        transactionCount = member.transactionCount,
-        lastActivity = member.lastActivity,
-        onClick = onClick
-    )
-}
-
-@Composable
-private fun EmptyNetworkState() {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    Column(Modifier.fillMaxWidth().padding(top = spacing.huge), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        Box(Modifier.size(80.dp).clip(CircleShape).background(colors.surface), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.PersonAdd, null, Modifier.size(32.dp), tint = colors.primary.copy(alpha = 0.4f))
+private fun CleanNetworkItemPreview() {
+    NexTrackTheme {
+        Column(modifier = Modifier.padding(16.dp)) {
+            CleanNetworkItem(
+                entity = NetworkEntity(
+                    id = 1,
+                    name = "Nazrul Islam",
+                    relationshipType = "Client",
+                    jobTitle = "Lead Android Developer",
+                    companyName = "NexTrack Corp",
+                    phone = "+8801700000000",
+                    interactionCount = 10,
+                    trustScore = 0.95f
+                ),
+                onClick = {}
+            )
         }
-        Text("Your network is empty", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-        Text("Add contacts to track financial relationships", style = MaterialTheme.typography.bodySmall, color = colors.textMuted, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-private fun LoadingState() {
-    val spacing = NexTheme.spacing
-    Column(Modifier.fillMaxSize().padding(spacing.screenPadding), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        repeat(6) { SkeletonLoader(modifier = Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(NexTheme.radius.md))) }
     }
 }

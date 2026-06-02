@@ -1,11 +1,9 @@
 package com.nazrul.nextrack.features.goals
 
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,37 +12,64 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.nazrul.nextrack.core.ui.components.AppHeroCard
+import com.nazrul.nextrack.core.ui.components.AppMiniStatCard
+import com.nazrul.nextrack.core.ui.components.AppSectionHeader
 import com.nazrul.nextrack.core.domain.model.Goal
-import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.GoalItem as CoreGoalItem
 import com.nazrul.nextrack.core.ui.components.*
-import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.dashboard.formatToBDT
-import com.nazrul.nextrack.features.dashboard.components.SectionHeader
 import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
+import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.TaskAlt
+
+@Composable
+fun GoalsScreen(
+    onGoalClick: (Long) -> Unit,
+    onNavigateToAllGoals: () -> Unit,
+    viewModel: GoalsViewModel = hiltViewModel(),
+) {
+    val activeGoals by viewModel.activeGoals.collectAsStateWithLifecycle()
+    val stats by viewModel.stats.collectAsStateWithLifecycle()
+    
+    GoalsScreenContent(
+        activeGoals = activeGoals,
+        stats = stats,
+        onAddGoal = viewModel::addGoal,
+        onGoalClick = onGoalClick,
+        onNavigateToAllGoals = onNavigateToAllGoals
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GoalsScreen(
-    viewModel: GoalsViewModel = hiltViewModel()
+fun GoalsScreenContent(
+    activeGoals: List<Goal>,
+    stats: GoalStats,
+    onAddGoal: (String, Double) -> Unit,
+    onGoalClick: (Long) -> Unit,
+    onNavigateToAllGoals: () -> Unit
 ) {
-    val goals by viewModel.goals.collectAsStateWithLifecycle()
-    val wallets by viewModel.wallets.collectAsStateWithLifecycle()
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
     
-    var showAddGoal by remember { mutableStateOf(false) }
+    var showAddGoal by remember { mutableStateOf(value = false) }
 
     // Staggered entrance animation state
-    var showContent by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(goals) {
+    val isPreview = LocalInspectionMode.current
+    var showContent by rememberSaveable { mutableStateOf(isPreview) }
+    LaunchedEffect(activeGoals) {
         if (!showContent) {
             delay(50)
             showContent = true
@@ -60,56 +85,100 @@ fun GoalsScreen(
                 top = spacing.none,
                 bottom = 120.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(spacing.none)
+            verticalArrangement = Arrangement.spacedBy(spacing.none),
         ) {
             item { Spacer(Modifier.height(spacing.lg)) }
 
-            item(key = "goals_overview") {
+            item(key = "goals_hero") {
                 StaggeredEntrance(visible = showContent, index = 0) {
-                    GoalsOverviewRow(goals = goals)
-                }
-            }
-
-            item { Spacer(Modifier.height(spacing.sectionGap)) }
-
-            item(key = "goals_header") {
-                StaggeredEntrance(visible = showContent, index = 1) {
-                    SectionHeader(
+                    AppHeroCard(
                         title = "Savings Goals",
-                        modifier = Modifier.padding(horizontal = spacing.xs),
-                        action = "Add New",
-                        onAction = { showAddGoal = true }
+                        subtitle = "Plan your future",
+                        icon = Icons.Rounded.Analytics,
+                        mainLabel = "Total Saved",
+                        mainValue = stats.totalSaved.formatToBDT(),
+                        badgeValue = stats.totalGoals.toString(),
+                        badgeLabel = "Goals",
+                        modifier = Modifier.padding(horizontal = spacing.screenPadding)
                     )
                 }
             }
 
             item { Spacer(Modifier.height(spacing.md)) }
 
-            if (goals.isEmpty()) {
+            /**
+             * QUICK STATS
+             */
+            item(key = "goals_quick_stats") {
+                StaggeredEntrance(visible = showContent, index = 1) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = spacing.screenPadding),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md)
+                    ) {
+                        AppMiniStatCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Active",
+                            value = stats.activeCount.toString(),
+                            icon = Icons.AutoMirrored.Rounded.Assignment,
+                            color = colors.primary
+                        )
+
+                        AppMiniStatCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Saved",
+                            value = stats.totalSaved.formatToBDT(),
+                            icon = Icons.Rounded.Savings,
+                            color = colors.success
+                        )
+
+                        AppMiniStatCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Done",
+                            value = stats.completedCount.toString(),
+                            icon = Icons.Rounded.TaskAlt,
+                            color = colors.accent
+                        )
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(spacing.sectionGap)) }
+
+            item(key = "goals_header") {
+                StaggeredEntrance(visible = showContent, index = 2) {
+                    AppSectionHeader(
+                        title = "Active Goals",
+                        modifier = Modifier.padding(horizontal = spacing.screenPadding),
+                        action = "View All",
+                        onAction = onNavigateToAllGoals
+                    )
+                }
+            }
+
+            item { Spacer(Modifier.height(spacing.md)) }
+
+            if (activeGoals.isEmpty()) {
                 item {
-                    StaggeredEntrance(visible = showContent, index = 2) {
-                        EmptyGoalsState(onAddClick = { showAddGoal = true })
+                    StaggeredEntrance(visible = showContent, index = 3) {
+                        EmptyGoalsState { showAddGoal = true }
                     }
                 }
             } else {
-                items(goals, key = { it.id }) { goal ->
-                    StaggeredEntrance(visible = showContent, index = 2) {
-        GoalItem(
-            goal = goal,
-            onContribute = { amount, walletId ->
-                viewModel.contributeToGoal(goal.id, amount, walletId)
-            },
-            wallets = wallets
-        )
-    }
-    Spacer(Modifier.height(spacing.md))
-}
+                items(activeGoals, key = { it.id }) { goal ->
+                    StaggeredEntrance(visible = showContent, index = 3) {
+                        GoalItem(
+                            goal = goal,
+                            onClick = { onGoalClick(goal.id) }
+                        )
+                    }
+                    Spacer(Modifier.height(spacing.md))
+                }
             }
         }
 
         // FAB
         Box(modifier = Modifier.align(Alignment.BottomEnd).padding(end = spacing.lg, bottom = 96.dp)) {
-            com.nazrul.nextrack.core.ui.components.AppFAB(
+            AppFAB(
                 onClick = { showAddGoal = true },
                 icon = Icons.Default.Add,
                 label = "Add Goal"
@@ -123,7 +192,7 @@ fun GoalsScreen(
                 AddGoalSheetContent(
                     onDismiss = { showAddGoal = false },
                     onConfirm = { title, amount ->
-                        viewModel.addGoal(title, amount)
+                        onAddGoal(title, amount)
                         showAddGoal = false
                     }
                 )
@@ -133,51 +202,10 @@ fun GoalsScreen(
 }
 
 @Composable
-fun GoalsOverviewRow(goals: List<Goal>) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    val totalSaved = goals.sumOf { it.currentAmount }
-    val completedCount = goals.count { it.isCompleted }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = spacing.screenPadding),
-        horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)
-    ) {
-        AppStatCard(
-            label = "Goals",
-            value = goals.size.toString(),
-            icon = Icons.Default.Flag,
-            modifier = Modifier.weight(1f)
-        )
-        AppStatCard(
-            label = "Saved",
-            value = totalSaved.formatToBDT(),
-            icon = Icons.Default.Savings,
-            valueColor = colors.success,
-            modifier = Modifier.weight(1f)
-        )
-        AppStatCard(
-            label = "Done",
-            value = completedCount.toString(),
-            icon = Icons.Default.CheckCircle,
-            valueColor = colors.accent,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
 fun GoalItem(
     goal: Goal,
-    onContribute: (Double, Long) -> Unit,
-    wallets: List<Wallet>
+    onClick: () -> Unit
 ) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    var showContribute by remember { mutableStateOf(false) }
-
     CoreGoalItem(
         title = goal.title,
         targetAmount = goal.targetAmount.formatToBDT(),
@@ -185,126 +213,9 @@ fun GoalItem(
         remainingAmount = goal.remainingAmount.formatToBDT(),
         progress = goal.progress,
         isCompleted = goal.isCompleted,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = spacing.screenPadding),
-        bottomContent = {
-            if (!goal.isCompleted) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Quick contribute chips
-                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                            listOf(500, 1000, 5000).forEach { amount ->
-                                SuggestionChip(
-                                    onClick = {
-                                        wallets.firstOrNull()?.id?.let { walletId ->
-                                            onContribute(amount.toDouble(), walletId)
-                                        }
-                                    },
-                                    label = { Text(amount.toDouble().formatToBDT(), style = MaterialTheme.typography.labelSmall) },
-                                    colors = SuggestionChipDefaults.suggestionChipColors(
-                                        containerColor = colors.surfaceVariant.copy(alpha = 0.4f),
-                                        labelColor = colors.primary
-                                    ),
-                                    border = SuggestionChipDefaults.suggestionChipBorder(
-                                        enabled = true,
-                                        borderColor = colors.primary.copy(alpha = 0.3f)
-                                    )
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = { showContribute = !showContribute },
-                            modifier = Modifier.background(colors.primary.copy(alpha = 0.1f), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = if (showContribute) Icons.Default.Close else Icons.Default.Add,
-                                contentDescription = "Contribute",
-                                tint = colors.primary,
-                                modifier = Modifier.size(spacing.xl)
-                            )
-                        }
-                    }
-
-                    if (showContribute) {
-                        ContributeSection(
-                            wallets = wallets,
-                            onContribute = { amount, walletId ->
-                                onContribute(amount, walletId)
-                                showContribute = false
-                            }
-                        )
-                    }
-                }
-            }
-        }
+        modifier = Modifier.fillMaxWidth().padding(horizontal = NexTheme.spacing.screenPadding),
+        onClick = onClick
     )
-}
-
-@Composable
-fun ContributeSection(
-    wallets: List<Wallet>,
-    onContribute: (Double, Long) -> Unit
-) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
-    var amount by remember { mutableStateOf("") }
-    var selectedWalletId by remember { mutableStateOf<Long?>(wallets.firstOrNull()?.id) }
-    val haptic = LocalHapticFeedback.current
-
-    Column(modifier = Modifier.padding(top = spacing.lg)) {
-        AppTextField(
-            value = amount,
-            onValueChange = { amount = it },
-            label = "Custom Amount",
-            modifier = Modifier.fillMaxWidth()
-        )
-        
-        Spacer(modifier = Modifier.height(spacing.md))
-        
-        Text(
-            "Select Wallet", 
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(bottom = spacing.sm)
-        )
-        
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            wallets.forEach { wallet ->
-                AppChip(
-                    label = wallet.name,
-                    selected = selectedWalletId == wallet.id,
-                    onClick = { selectedWalletId = wallet.id }
-                )
-            }
-        }
-
-        AppButton(
-            onClick = {
-                val amt = amount.toDoubleOrNull() ?: 0.0
-                if (amt > 0 && selectedWalletId != null) {
-                    onContribute(amt, selectedWalletId!!)
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = spacing.lg),
-            enabled = amount.isNotEmpty() && selectedWalletId != null,
-            containerColor = colors.success,
-            contentColor = Color.White
-        ) {
-            Text("Confirm Contribution", style = MaterialTheme.typography.titleSmall)
-        }
-    }
 }
 
 @Composable
@@ -314,7 +225,6 @@ fun AddGoalSheetContent(
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
 
@@ -354,7 +264,7 @@ fun AddGoalSheetContent(
         AppButton(
             onClick = {
                 val amt = amount.toDoubleOrNull() ?: 0.0
-                if (title.isNotEmpty() && amt > 0) {
+                if (title.isNotEmpty() && (amt > 0)) {
                     onConfirm(title, amt)
                 }
             },
@@ -413,5 +323,41 @@ fun EmptyGoalsState(onAddClick: () -> Unit) {
         ) {
             Text("Add Your First Goal")
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun GoalsScreenPreview() {
+    NexTrackTheme {
+        GoalsScreenContent(
+            activeGoals = listOf(
+                Goal(id = 1, title = "MacBook Pro", targetAmount = 250000.0, currentAmount = 50000.0),
+                Goal(id = 2, title = "Japan Trip", targetAmount = 300000.0, currentAmount = 150000.0)
+            ),
+            stats = GoalStats(
+                activeCount = 2,
+                completedCount = 1,
+                totalSaved = 300000.0,
+                totalGoals = 3
+            ),
+            onAddGoal = { _, _ -> },
+            onGoalClick = { },
+            onNavigateToAllGoals = { }
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun EmptyGoalsScreenPreview() {
+    NexTrackTheme {
+        GoalsScreenContent(
+            activeGoals = emptyList(),
+            stats = GoalStats(),
+            onAddGoal = { _, _ -> },
+            onGoalClick = { },
+            onNavigateToAllGoals = { }
+        )
     }
 }

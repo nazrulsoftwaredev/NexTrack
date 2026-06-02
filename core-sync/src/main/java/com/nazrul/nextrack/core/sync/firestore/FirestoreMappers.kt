@@ -60,7 +60,7 @@ fun TransactionEntity.toMap(): Map<String, Any?> = mapOf(
 fun DueEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "networkEntityId" to networkEntityId, "type" to type, "subType" to subType,
     "totalAmount" to totalAmount, "dueDate" to dueDate, "status" to status, "notes" to notes,
-    "workLogId" to workLogId
+    "workLogId" to workLogId, "updatedAt" to updatedAt, "isDeleted" to isDeleted, "syncState" to syncState
 )
 
 fun DueItemEntity.toMap(): Map<String, Any?> = mapOf(
@@ -83,7 +83,7 @@ fun GoalEntity.toMap(): Map<String, Any?> = mapOf(
     "id" to id, "title" to title, "targetAmount" to targetAmount,
     "currentAmount" to currentAmount, "deadline" to deadline,
     "createdAt" to createdAt, "isCompleted" to isCompleted, "color" to color,
-    "updatedAt" to updatedAt, "isDeleted" to isDeleted
+    "updatedAt" to updatedAt, "isDeleted" to isDeleted, "syncState" to syncState
 )
 
 fun ItemEntity.toMap(): Map<String, Any?> = mapOf(
@@ -207,8 +207,9 @@ fun DocumentSnapshot.toDueEntity() = DueEntity(
     status = getString("status") ?: "",
     notes = getString("notes") ?: "",
     workLogId = getLong("workLogId") ?: get("workLogId")?.toString()?.toDoubleOrNull()?.toLong(),
-    updatedAt = getLong("updatedAt") ?: get("updatedAt")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
-    isDeleted = getBoolean("isDeleted") ?: false
+    updatedAt = getLong("updatedAt") ?: get("updatedAt")?.toString()?.toDoubleOrNull()?.toLong() ?: System.currentTimeMillis(),
+    isDeleted = getBoolean("isDeleted") ?: false,
+    syncState = getString("syncState") ?: "SYNCED"
 )
 
 fun DocumentSnapshot.toDueItemEntity() = DueItemEntity(
@@ -249,8 +250,9 @@ fun DocumentSnapshot.toGoalEntity() = GoalEntity(
     createdAt = getLong("createdAt") ?: System.currentTimeMillis(),
     isCompleted = getBoolean("isCompleted") ?: false,
     color = getLong("color")?.toInt() ?: 0xFF00E676.toInt(),
-    updatedAt = getLong("updatedAt") ?: get("updatedAt")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
-    isDeleted = getBoolean("isDeleted") ?: false
+    updatedAt = getLong("updatedAt") ?: get("updatedAt")?.toString()?.toDoubleOrNull()?.toLong() ?: System.currentTimeMillis(),
+    isDeleted = getBoolean("isDeleted") ?: false,
+    syncState = getString("syncState") ?: "SYNCED"
 )
 
 fun DocumentSnapshot.toItemEntity() = ItemEntity(

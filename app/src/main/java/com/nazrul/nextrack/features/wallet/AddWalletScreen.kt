@@ -114,45 +114,37 @@ fun AddWalletScreen(
                 .padding(horizontal = spacing.screenPadding, vertical = spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.xl)
         ) {
-            // Compact Preview and Info
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.lg),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                WalletCard(
-                    name = name,
-                    type = currentType,
-                    balance = balance.toDoubleOrNull()?.formatToBDT() ?: "৳0",
-                    brandColor = brandColor,
-                    accountNumber = if (currentType == "Physical") null else accountNumber,
-                    modifier = Modifier.weight(0.6f).scale(0.9f),
-                    isLarge = false
-                )
-
-                Column(
-                    modifier = Modifier.weight(0.4f),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+            // Section 1: Preview
+            ModernSection(title = "WALLET PREVIEW") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = spacing.xs),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Auto Detected", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                    Surface(
-                        shape = RoundedCornerShape(radius.full),
-                        color = brandColor.copy(alpha = 0.1f),
-                        border = BorderStroke(1.dp, brandColor.copy(alpha = 0.2f))
-                    ) {
-                        Text(
-                            currentType,
-                            modifier = Modifier.padding(horizontal = spacing.md, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = brandColor,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    WalletCard(
+                        name = name,
+                        type = currentType,
+                        balance = balance.toDoubleOrNull()?.formatToBDT() ?: "৳0",
+                        brandColor = brandColor,
+                        accountNumber = if (currentType == "Physical") null else accountNumber,
+                        isLarge = true
+                    )
                 }
             }
 
-            // Search Input with Smart Suggestions
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            // Section 2: Wallet Type Selection
+            ModernSection(title = "WALLET TYPE") {
+                FilterChipGroup(
+                    items = listOf("Physical", "Bank", "Mobile Banking", "Business", "Goal"),
+                    selected = currentType,
+                    onSelect = { manualType = it },
+                    labelOf = { it }
+                )
+            }
+
+            // Section 3: Identity
+            ModernSection(title = "WALLET IDENTITY") {
                 AppTextField(
                     value = name,
                     onValueChange = {
@@ -164,7 +156,6 @@ fun AddWalletScreen(
                     brandColor = brandColor
                 )
 
-                // YouTube Style Suggestion Dropdown
                 AnimatedVisibility(
                     visible = (filteredSuggestions.isNotEmpty() && name.isNotBlank() && detectedBrand == null),
                     enter = fadeIn() + expandVertically(),
@@ -172,7 +163,9 @@ fun AddWalletScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(radius.xl),
-                        color = colors.surface.copy(alpha = 0.6f),
+                        color = colors.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, colors.borderSubtle.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column {
                             filteredSuggestions.forEach { brand ->
@@ -194,17 +187,20 @@ fun AddWalletScreen(
                 }
             }
 
-            // Other Inputs
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+            // Section 4: Financials
+            ModernSection(title = "FINANCIAL DETAILS") {
                 AnimatedVisibility(visible = currentType != "Physical") {
-                    AppTextField(
-                        value = accountNumber,
-                        onValueChange = { accountNumber = it },
-                        label = "Account Number",
-                        placeholder = "e.g. 017xxxxxxxx",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        brandColor = brandColor
-                    )
+                    Column {
+                        AppTextField(
+                            value = accountNumber,
+                            onValueChange = { accountNumber = it },
+                            label = "Account Number",
+                            placeholder = "e.g. 017xxxxxxxx",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            brandColor = brandColor
+                        )
+                        Spacer(modifier = Modifier.height(spacing.md))
+                    }
                 }
 
                 AppTextField(
@@ -221,6 +217,45 @@ fun AddWalletScreen(
             }
 
             Spacer(Modifier.height(100.dp)) // Padding for sticky button
+        }
+    }
+}
+
+@Composable
+private fun ModernSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val spacing = NexTheme.spacing
+    val colors = NexTheme.colors
+    val radius = NexTheme.radius
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.textMuted,
+            modifier = Modifier.padding(horizontal = spacing.xs)
+        )
+
+        Surface(
+            shape = RoundedCornerShape(radius.xl),
+            color = colors.surface,
+            border = BorderStroke(1.dp, colors.borderSubtle.copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                content = content
+            )
         }
     }
 }

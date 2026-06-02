@@ -13,8 +13,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
 
     // Other Screens / Hub Items
     object Timeline : Screen("timeline", "Timeline", Icons.Default.History)
-    object Wallets : Screen("wallets", "Money", Icons.Default.AccountBalanceWallet)
-    object Work : Screen("work", "Projects", Icons.Default.BusinessCenter)
+    object Wallets : Screen("wallets", "Wallets", Icons.Default.AccountBalanceWallet)
+    object Work : Screen("work", "Works", Icons.Default.BusinessCenter)
     object Goals : Screen("goals", "Goals", Icons.Default.Star)
     object Dues : Screen("dues", "Dues", Icons.Default.Flag)
     object Backup : Screen("backup", "Backup", Icons.Default.Backup)
@@ -40,6 +40,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
         fun createRoute(dueId: Long) = "due_items_history/$dueId"
     }
 
+    object EditDue : Screen("edit_due/{dueId}", "Edit Due", Icons.Default.Edit) {
+        fun createRoute(dueId: Long) = "edit_due/$dueId"
+    }
+
     object GoalDetails : Screen("goal_details/{goalId}", "Goal Details", Icons.Default.Star) {
         fun createRoute(goalId: Long) = "goal_details/$goalId"
     }
@@ -58,6 +62,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
 
     object AddWallet : Screen("add_wallet", "Add Wallet", Icons.Default.Add)
     object AddDue : Screen("add_due", "Add Due", Icons.Default.Add)
+    object AddReceivable : Screen("add_receivable", "New Receivable", Icons.Default.Add)
+    object AddPayable : Screen("add_payable", "New Payable", Icons.Default.Add)
     object AddNetworkEntity : Screen("add_network_entity", "Add Contact", Icons.Default.Add)
     object EditNetworkEntity : Screen("edit_network_entity/{memberId}", "Edit Contact", Icons.Default.Edit) {
         fun createRoute(memberId: Long) = "edit_network_entity/$memberId"
@@ -82,6 +88,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
 
     object Items : Screen("items", "Items", Icons.Default.Inventory2)
     object AllProjects : Screen("all_projects", "All Projects", Icons.Default.BusinessCenter)
+    object AllGoals : Screen("all_goals", "All Goals", Icons.Default.Star)
     object WorkflowSettings : Screen("workflow_settings", "Workflows", Icons.Default.Route)
     object Profile : Screen("profile", "Profile", Icons.Default.Person)
     object Settings : Screen("settings", "Setting", Icons.Default.Settings)

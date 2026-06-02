@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-sealed interface MemberDetailsUiState {
-    object Loading : MemberDetailsUiState
+sealed interface NetworkDetailsUiState {
+    object Loading : NetworkDetailsUiState
     data class Success(
         val entity: NetworkEntity,
         val analytics: MemberAnalytics,
@@ -23,12 +23,12 @@ sealed interface MemberDetailsUiState {
         val recentTransactions: List<Transaction>,
         val totalReceivable: Double,
         val totalPayable: Double
-    ) : MemberDetailsUiState
-    data class Error(val message: String) : MemberDetailsUiState
+    ) : NetworkDetailsUiState
+    data class Error(val message: String) : NetworkDetailsUiState
 }
 
 @HiltViewModel
-class MemberDetailsViewModel @Inject constructor(
+class NetworkDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase,
     private val dueRepository: DueRepository,
@@ -39,8 +39,8 @@ class MemberDetailsViewModel @Inject constructor(
 
     private val memberId: Long = checkNotNull(savedStateHandle["memberId"])
 
-    private val _uiState = MutableStateFlow<MemberDetailsUiState>(MemberDetailsUiState.Loading)
-    val uiState: StateFlow<MemberDetailsUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow<NetworkDetailsUiState>(NetworkDetailsUiState.Loading)
+    val uiState: StateFlow<NetworkDetailsUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch { syncOrchestrator.syncNetwork() }
@@ -56,13 +56,13 @@ class MemberDetailsViewModel @Inject constructor(
                 workLogRepository.getWorkLogsByClient(memberId)
             ) { entity, dues, transactions, workLogs ->
                 if (entity == null) {
-                    MemberDetailsUiState.Error("Member not found")
+                    NetworkDetailsUiState.Error("Member not found")
                 } else {
                     val analytics = computeAnalytics(entity, transactions, workLogs, dues)
                     val totalReceivable = dues.filter { it.type == DueType.Receivable }.sumOf { it.remainingAmount }
                     val totalPayable = dues.filter { it.type == DueType.Payable }.sumOf { it.remainingAmount }
 
-                    MemberDetailsUiState.Success(
+                    NetworkDetailsUiState.Success(
                         entity = entity,
                         analytics = analytics,
                         dues = dues,
@@ -72,7 +72,7 @@ class MemberDetailsViewModel @Inject constructor(
                     )
                 }
             }.catch { e ->
-                _uiState.value = MemberDetailsUiState.Error(e.message ?: "Unknown error")
+                _uiState.value = NetworkDetailsUiState.Error(e.message ?: "Unknown error")
             }.collect {
                 _uiState.value = it
             }

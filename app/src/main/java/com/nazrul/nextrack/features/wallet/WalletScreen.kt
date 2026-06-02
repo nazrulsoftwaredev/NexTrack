@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +50,7 @@ import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppFAB
+import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog
 import com.nazrul.nextrack.core.ui.components.LongPressAction
 import com.nazrul.nextrack.core.ui.components.LongPressActionSheet
@@ -122,13 +125,8 @@ fun WalletScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = spacing.massive),
-                    verticalArrangement = Arrangement.spacedBy(spacing.none)
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg)
                 ) {
-                    item { Spacer(Modifier.height(spacing.lg)) }
-
-
-                    item { Spacer(Modifier.height(spacing.lg)) }
-
                     item(key = "wallets_section") {
                         StaggeredEntrance(visible = showContent, index = 1) {
                             Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -254,6 +252,7 @@ fun AddWalletCard(modifier: Modifier = Modifier) {
         modifier = modifier,
         shape = RoundedCornerShape(radius.xl),
         color = colors.surface.copy(alpha = 0.2f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderSubtle.copy(alpha = 0.5f))
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),

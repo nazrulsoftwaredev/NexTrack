@@ -32,6 +32,8 @@ import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
+import com.nazrul.nextrack.features.common.AddExpenseModal
+import com.nazrul.nextrack.features.common.AddIncomeModal
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.components.DashboardSkeleton
 import com.nazrul.nextrack.features.dashboard.components.DueWarningChip
@@ -70,6 +72,7 @@ fun DashboardScreen(
         uiState = uiState,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
+        onAddTransaction = viewModel::addTransaction,
         onNavigateToWork = onNavigateToWork,
         onNavigateToAddWork = onNavigateToAddWork,
         onNavigateToWorkDetails = onNavigateToWorkDetails,
@@ -92,6 +95,7 @@ fun DashboardContent(
     uiState: DashboardUiState,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
+    onAddTransaction: (Long, Double, String, String, String) -> Unit = { _, _, _, _, _ -> },
     onNavigateToWork: () -> Unit = {},
     onNavigateToAddWork: (Long) -> Unit = {},
     onNavigateToWorkDetails: (Long) -> Unit = {},
@@ -115,6 +119,9 @@ fun DashboardContent(
     var selectedTransaction by remember {
         mutableStateOf<Transaction?>(null)
     }
+
+    var showAddIncome by remember { mutableStateOf(false) }
+    var showAddExpense by remember { mutableStateOf(false) }
 
     val spacing = NexTheme.spacing
     val colors = NexTheme.colors
@@ -175,10 +182,10 @@ fun DashboardContent(
 
             quickActionsSection(
                 onIncome = {
-                onNavigateToAddTransaction("Income")
-            },
+                    showAddIncome = true
+                },
                 onExpense = {
-                    onNavigateToAddTransaction("Expense")
+                    showAddExpense = true
                 },
                 onWork = {
                     onNavigateToAddWork(System.currentTimeMillis())
@@ -239,6 +246,30 @@ fun DashboardContent(
             transaction = transaction, onDismiss = {
                 selectedTransaction = null
             })
+    }
+
+    if (showAddIncome) {
+        AddIncomeModal(
+            wallets = uiState.wallets,
+            items = uiState.items,
+            onDismiss = { showAddIncome = false },
+            onConfirm = { walletId, amount, category, note ->
+                onAddTransaction(walletId, amount, "Income", category, note)
+                showAddIncome = false
+            }
+        )
+    }
+
+    if (showAddExpense) {
+        AddExpenseModal(
+            wallets = uiState.wallets,
+            items = uiState.items,
+            onDismiss = { showAddExpense = false },
+            onConfirm = { walletId, amount, category, note ->
+                onAddTransaction(walletId, amount, "Expense", category, note)
+                showAddExpense = false
+            }
+        )
     }
 }
 

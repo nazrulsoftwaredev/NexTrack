@@ -81,9 +81,7 @@ fun AppTransactionItem(
     }
 
     val title = remember(category, note) {
-        note?.takeIf { it.isNotBlank() }
-            ?.let { "$category • $it" }
-            ?: category
+        getMinimalTitle(category, note)
     }
 
     val formattedDate = remember(timestamp) {
@@ -179,6 +177,65 @@ fun AppTransactionItem(
             }
         }
     }
+}
+
+private fun cleanPunctuation(text: String): String {
+    return text.replace(Regex("[\\.:;\\-_]"), "").replace(Regex("\\s+"), " ").trim()
+}
+
+private fun String.capitalizeWords(): String {
+    return this.split(" ").filter { it.isNotBlank() }.joinToString(" ") { word ->
+        word.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+    }
+}
+
+private fun getMinimalTitle(category: String, note: String?): String {
+    val cleanCategory = cleanPunctuation(category)
+    if (note.isNullOrBlank()) return cleanCategory
+
+    val cleanNote = cleanPunctuation(note)
+    if (cleanNote.isBlank()) return cleanCategory
+
+    val categoryLower = cleanCategory.lowercase(Locale.getDefault())
+    val noteLower = cleanNote.lowercase(Locale.getDefault())
+
+    // 1. Goal-related generic note check
+    if (categoryLower.contains("goal")) {
+        val genericGoalPhrases = listOf("contribution to goal", "contribute goals", "contribution", "contributed")
+        if (genericGoalPhrases.any { noteLower == it || noteLower.startsWith(it + " ") }) {
+            return cleanCategory
+        }
+    }
+
+    // 2. Due-related generic note check
+    if (categoryLower.contains("due")) {
+        val genericDuePhrases = listOf("payments for due", "payment for due", "due payment", "due collection")
+        if (genericDuePhrases.any { noteLower == it || noteLower.startsWith(it + " ") }) {
+            return cleanCategory
+        }
+    }
+
+    // 3. General duplication check (note shares exact match or contains category)
+    if (categoryLower == noteLower) {
+        return cleanCategory
+    }
+
+    if (noteLower.contains(categoryLower)) {
+        return cleanNote.capitalizeWords()
+    }
+
+    if (categoryLower.contains(noteLower)) {
+        return cleanCategory
+    }
+
+    // 4. Check if they share a common starting word
+    val catWords = categoryLower.split(" ")
+    val noteWords = noteLower.split(" ")
+    if (noteWords.isNotEmpty() && catWords.contains(noteWords[0])) {
+        return cleanNote.capitalizeWords()
+    }
+
+    return "$cleanCategory • ${cleanNote.capitalizeWords()}"
 }
 
 private fun formatDateTime(timestamp: Long): String {

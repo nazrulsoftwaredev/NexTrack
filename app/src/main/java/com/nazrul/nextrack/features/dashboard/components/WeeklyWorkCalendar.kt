@@ -102,7 +102,7 @@ fun WeeklyWorkCalendar(
                 DayItem(
                     date = day,
                     isSelected = isSameDay(day.timeInMillis, selectedDateMillis),
-                    hasWork = workLogs.any { isSameDay(it.date, day.timeInMillis) },
+                    hasWork = workLogs.any { isSameDay(it.date, day.timeInMillis) && it.status != "Cancelled" },
                     enabled = !isPast,
                     onClick = { selectedDateMillis = day.timeInMillis })
             }
