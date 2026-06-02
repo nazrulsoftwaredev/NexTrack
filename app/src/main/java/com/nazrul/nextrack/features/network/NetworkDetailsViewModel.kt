@@ -20,7 +20,7 @@ sealed interface NetworkDetailsUiState {
         val entity: NetworkEntity,
         val analytics: MemberAnalytics,
         val dues: List<Due>,
-        val recentTransactions: List<Transaction>,
+        val transactions: List<Transaction>,
         val totalReceivable: Double,
         val totalPayable: Double
     ) : NetworkDetailsUiState
@@ -66,7 +66,7 @@ class NetworkDetailsViewModel @Inject constructor(
                         entity = entity,
                         analytics = analytics,
                         dues = dues,
-                        recentTransactions = transactions.take(5),
+                        transactions = transactions,
                         totalReceivable = totalReceivable,
                         totalPayable = totalPayable
                     )

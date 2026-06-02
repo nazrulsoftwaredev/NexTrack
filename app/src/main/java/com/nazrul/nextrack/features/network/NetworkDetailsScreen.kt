@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,9 +52,11 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,6 +84,7 @@ import com.nazrul.nextrack.core.domain.model.Due
 import com.nazrul.nextrack.core.domain.model.DueType
 import com.nazrul.nextrack.core.domain.model.MemberAnalytics
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
+import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.ui.components.AppChip
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
@@ -174,7 +178,10 @@ private fun SuccessContent(
     padding: PaddingValues,
     onNavigateToDueDetails: (Long) -> Unit
 ) {
+    val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+    
+    var selectedSectionTab by remember { mutableStateOf(0) } // 0 = Activities, 1 = Transactions
 
     LazyColumn(
         modifier = Modifier
@@ -190,8 +197,65 @@ private fun SuccessContent(
             )
         }
 
+        // Tags Row
+        if (state.entity.tags.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.xl),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Tags",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textMuted,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items(state.entity.tags) { tag ->
+                            AppChip(
+                                label = tag,
+                                selected = false,
+                                onClick = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             QuickActionsSection(state.entity)
+        }
+
+        // Relationship Intelligence & Health Section
+        item {
+            RelationshipIntelligenceCard(
+                entity = state.entity,
+                modifier = Modifier.padding(horizontal = spacing.xl)
+            )
+        }
+
+        // Project Status Card
+        item {
+            ProjectIntelligenceCard(
+                entity = state.entity,
+                modifier = Modifier.padding(horizontal = spacing.xl)
+            )
+        }
+
+        // Financial Terms & Settings Card
+        item {
+            FinancialTermsCard(
+                entity = state.entity,
+                modifier = Modifier.padding(horizontal = spacing.xl)
+            )
         }
 
         item {
@@ -217,22 +281,101 @@ private fun SuccessContent(
             }
         }
 
-        if (state.dues.isNotEmpty()) {
-
-            item {
-                SectionTitle(
-                    title = "Recent Activities",
-                    icon = Icons.Rounded.Timeline,
-                    modifier = Modifier.padding(horizontal = spacing.xxl, vertical = spacing.sm)
-                )
+        // Dynamic Tab Selector for Activities vs Transactions
+        item {
+            Row(
+                modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+                val tabBg0 = if (selectedSectionTab == 0) colors.primary else colors.surface
+                val tabText0 = if (selectedSectionTab == 0) colors.textOnPrimary else colors.textPrimary
+                val border0 = if (selectedSectionTab == 0) Color.Transparent else colors.borderSubtle
+                
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedSectionTab = 0 },
+                    shape = RoundedCornerShape(12.dp),
+                    color = tabBg0,
+                    border = BorderStroke(1.dp, border0),
+                    tonalElevation = if (selectedSectionTab == 0) 4.dp else 1.dp
+                ) {
+                    Text(
+                        text = "Activities (${state.dues.size})",
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = tabText0
+                    )
+                }
+                
+                val tabBg1 = if (selectedSectionTab == 1) colors.primary else colors.surface
+                val tabText1 = if (selectedSectionTab == 1) colors.textOnPrimary else colors.textPrimary
+                val border1 = if (selectedSectionTab == 1) Color.Transparent else colors.borderSubtle
+                
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedSectionTab = 1 },
+                    shape = RoundedCornerShape(12.dp),
+                    color = tabBg1,
+                    border = BorderStroke(1.dp, border1),
+                    tonalElevation = if (selectedSectionTab == 1) 4.dp else 1.dp
+                ) {
+                    Text(
+                        text = "Transactions (${state.transactions.size})",
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = tabText1
+                    )
+                }
             }
+        }
 
-            items(state.dues) { due ->
-                ActivityTimelineItem(
-                    due = due,
-                    onNavigateToDueDetails = onNavigateToDueDetails,
-                    modifier = Modifier.padding(horizontal = spacing.xl)
-                )
+        // Display list content depending on active tab selection
+        if (selectedSectionTab == 0) {
+            if (state.dues.isEmpty()) {
+                item {
+                    Text(
+                        text = "No activities or dues found.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp, horizontal = spacing.xl)
+                    )
+                }
+            } else {
+                items(state.dues) { due ->
+                    ActivityTimelineItem(
+                        due = due,
+                        onNavigateToDueDetails = onNavigateToDueDetails,
+                        modifier = Modifier.padding(horizontal = spacing.xl)
+                    )
+                }
+            }
+        } else {
+            if (state.transactions.isEmpty()) {
+                item {
+                    Text(
+                        text = "No transactions recorded for this contact.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp, horizontal = spacing.xl)
+                    )
+                }
+            } else {
+                items(state.transactions) { transaction ->
+                    TransactionTimelineItem(
+                        transaction = transaction,
+                        modifier = Modifier.padding(horizontal = spacing.xl)
+                    )
+                }
             }
         }
 
@@ -562,22 +705,24 @@ private fun ProfileHeroSection(
 
 @Composable
 private fun QuickActionsSection(entity: NetworkEntity) {
-
+ 
     val context = LocalContext.current
     val spacing = NexTheme.spacing
     val colors = NexTheme.colors
+ 
+    val showSocials = !entity.facebookPage.isNullOrBlank() || !entity.website.isNullOrBlank()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(spacing.md)
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-
+ 
             if (entity.phone.isNotBlank()) {
                 ActionCard(
                     icon = Icons.Rounded.Call,
@@ -592,9 +737,9 @@ private fun QuickActionsSection(entity: NetworkEntity) {
                     )
                 }
             }
-
+ 
             val whatsapp = entity.whatsapp ?: entity.phone
-
+ 
             if (whatsapp.isNotBlank()) {
                 ActionCard(
                     icon = Icons.AutoMirrored.Rounded.Message,
@@ -609,7 +754,7 @@ private fun QuickActionsSection(entity: NetworkEntity) {
                     )
                 }
             }
-
+ 
             if (!entity.email.isNullOrBlank()) {
                 ActionCard(
                     icon = Icons.Rounded.Email,
@@ -622,6 +767,42 @@ private fun QuickActionsSection(entity: NetworkEntity) {
                             Intent.ACTION_SENDTO, Uri.parse("mailto:${entity.email}")
                         )
                     )
+                }
+            }
+        }
+
+        if (showSocials) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                if (!entity.facebookPage.isNullOrBlank()) {
+                    ActionCard(
+                        icon = Icons.Rounded.Person,
+                        title = "Facebook",
+                        color = colors.primary,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        val fbUrl = entity.facebookPage.orEmpty()
+                        val intentUrl = if (fbUrl.startsWith("http")) fbUrl else "https://facebook.com/$fbUrl"
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(intentUrl)))
+                    }
+                }
+                if (!entity.website.isNullOrBlank()) {
+                    ActionCard(
+                        icon = Icons.Rounded.Business,
+                        title = "Website",
+                        color = colors.accent,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        val webUrl = entity.website.orEmpty()
+                        val intentUrl = if (webUrl.startsWith("http")) webUrl else "https://$webUrl"
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(intentUrl)))
+                    }
+                }
+                val singleSocial = entity.facebookPage.isNullOrBlank() || entity.website.isNullOrBlank()
+                if (singleSocial) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -1030,6 +1211,333 @@ private fun ActivityTimelineItem(
 }
 
 @Composable
+private fun TransactionTimelineItem(
+    transaction: Transaction,
+    modifier: Modifier = Modifier
+) {
+    val colors = NexTheme.colors
+    val isIncome = transaction.type == "Income"
+    val accent = if (isIncome) colors.success else colors.error
+
+    val dateFormat = remember {
+        SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    }
+
+    val displayTitle = transaction.note.ifBlank { transaction.category }
+
+    SharedTimelineItem(
+        title = displayTitle,
+        subtitle = dateFormat.format(Date(transaction.date)),
+        icon = if (isIncome) Icons.Rounded.SouthWest else Icons.Rounded.NorthEast,
+        accentColor = accent,
+        amount = "${if (isIncome) "+" else "-"}৳%,.0f".format(transaction.amount),
+        onClick = {},
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun RelationshipIntelligenceCard(
+    entity: NetworkEntity,
+    modifier: Modifier = Modifier
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val dateFormat = remember {
+        SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(radius.lg),
+        color = colors.surface,
+        tonalElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            SectionTitle(
+                title = "Relationship Intelligence",
+                icon = Icons.Rounded.Verified,
+                modifier = Modifier.padding(horizontal = spacing.none)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    RelationshipMetric(
+                        label = "Trust Score",
+                        value = "${(entity.trustScore * 100).toInt()}%",
+                        progress = entity.trustScore
+                    )
+                    Spacer(modifier = Modifier.height(spacing.sm))
+                    RelationshipMetric(
+                        label = "Response Rate",
+                        value = "${(entity.responseRate * 100).toInt()}%",
+                        progress = entity.responseRate
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    RelationshipMetric(
+                        label = "Payment Speed",
+                        value = "${(entity.paymentSpeedScore * 100).toInt()}%",
+                        progress = entity.paymentSpeedScore
+                    )
+                    Spacer(modifier = Modifier.height(spacing.sm))
+                    RelationshipMetric(
+                        label = "Strength",
+                        value = "${(entity.relationshipStrength * 100).toInt()}%",
+                        progress = entity.relationshipStrength
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                color = colors.divider.copy(alpha = 0.5f),
+                thickness = 1.dp
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Timeline,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Total Interactions:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted
+                    )
+                }
+                Text(
+                    text = "${entity.interactionCount}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+            }
+
+            entity.lastContactDate?.let { lastContact ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Event,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Last Contacted:",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textMuted
+                        )
+                    }
+                    Text(
+                        text = dateFormat.format(Date(lastContact)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RelationshipMetric(
+    label: String,
+    value: String,
+    progress: Float,
+    modifier: Modifier = Modifier
+) {
+    val colors = NexTheme.colors
+
+    val safeProgress = progress.coerceIn(0f, 1f)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.primary
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { safeProgress },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(CircleShape),
+            color = colors.primary,
+            trackColor = colors.borderSubtle
+        )
+    }
+}
+
+@Composable
+private fun ProjectIntelligenceCard(
+    entity: NetworkEntity,
+    modifier: Modifier = Modifier
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val dateFormat = remember {
+        SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    }
+
+    val showCard = entity.currentProject != null || 
+                   entity.projectType != null || 
+                   entity.serviceNeeded != null || 
+                   entity.equipmentInstalled != null || 
+                   entity.eventDate != null
+
+    if (!showCard) return
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(radius.lg),
+        color = colors.surface,
+        tonalElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            SectionTitle(
+                title = "Project & Service Status",
+                icon = Icons.Rounded.Work,
+                modifier = Modifier.padding(horizontal = spacing.none)
+            )
+
+            entity.currentProject?.let {
+                ProjectInfoRow(label = "Current Project", value = it)
+            }
+            entity.projectType?.let {
+                ProjectInfoRow(label = "Project Type", value = it)
+            }
+            entity.serviceNeeded?.let {
+                ProjectInfoRow(label = "Service Needed", value = it)
+            }
+            entity.equipmentInstalled?.let {
+                ProjectInfoRow(label = "Equipment Installed", value = it)
+            }
+            entity.eventDate?.let {
+                ProjectInfoRow(label = "Important Date", value = dateFormat.format(Date(it)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectInfoRow(
+    label: String,
+    value: String
+) {
+    val colors = NexTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textMuted
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.textPrimary,
+            textAlign = TextAlign.End
+        )
+    }
+}
+
+@Composable
+private fun FinancialTermsCard(
+    entity: NetworkEntity,
+    modifier: Modifier = Modifier
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val showCard = entity.creditLimit != null || 
+                   entity.defaultPaymentMethod != null || 
+                   entity.budget != null || 
+                   entity.paymentStatus != null
+
+    if (!showCard) return
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(radius.lg),
+        color = colors.surface,
+        tonalElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            SectionTitle(
+                title = "Financial Terms & Settings",
+                icon = Icons.Rounded.AccountBalanceWallet,
+                modifier = Modifier.padding(horizontal = spacing.none)
+            )
+
+            entity.creditLimit?.let {
+                ProjectInfoRow(label = "Credit Limit", value = "৳%,.0f".format(it))
+            }
+            entity.budget?.let {
+                ProjectInfoRow(label = "Allocated Budget", value = "৳%,.0f".format(it))
+            }
+            entity.defaultPaymentMethod?.let {
+                ProjectInfoRow(label = "Preferred Payment", value = it)
+            }
+            entity.paymentStatus?.let {
+                ProjectInfoRow(label = "Payment Status", value = it)
+            }
+        }
+    }
+}
+
+@Composable
 private fun SectionTitle(
     title: String,
     icon: ImageVector,
@@ -1177,7 +1685,7 @@ private fun NetworkDetailsScreenPreview() {
         dues = sampleDues,
         totalReceivable = 12000.0,
         totalPayable = 8000.0,
-        recentTransactions = emptyList()
+        transactions = emptyList()
     )
 
     MaterialTheme {
