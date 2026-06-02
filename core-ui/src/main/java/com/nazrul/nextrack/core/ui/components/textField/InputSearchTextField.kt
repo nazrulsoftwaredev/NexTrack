@@ -103,17 +103,14 @@ fun InputSearchTextField(
             keyboardOptions = keyboardOptions,
             shape = RoundedCornerShape(radius.md),
             colors = OutlinedTextFieldDefaults.colors(
-                // Text color mapping
                 focusedTextColor = colors.textPrimary,
                 unfocusedTextColor = colors.textPrimary,
 
-                // Native state managed background fill
                 focusedContainerColor = colors.surfaceSecondary,
-                unfocusedContainerColor = colors.surface.copy(alpha = 0.8f),
+                unfocusedContainerColor = colors.surfaceSecondary,
 
-                // Elegant premium border accents handling natively
-                focusedBorderColor = brandColor.copy(alpha = 0.6f),
-                unfocusedBorderColor = colors.border.copy(alpha = 0.5f),
+                focusedBorderColor = brandColor,
+                unfocusedBorderColor = colors.border,
 
                 cursorColor = brandColor,
                 focusedPlaceholderColor = colors.textMuted,

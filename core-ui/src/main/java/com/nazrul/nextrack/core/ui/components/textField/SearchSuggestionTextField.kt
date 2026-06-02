@@ -1,10 +1,12 @@
 package com.nazrul.nextrack.core.ui.components.textField
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.MenuAnchorType
@@ -53,12 +55,15 @@ fun SearchSuggestionTextField(
         )
 
         if (showSuggestions) {
+            val colors = NexTheme.colors
+            val radius = NexTheme.radius
             ExposedDropdownMenu(
                 expanded = isFocused && showSuggestions,
                 onDismissRequest = onSuggestionsDismiss,
                 modifier = Modifier
                     .heightIn(max = 280.dp)
-                    .background(NexTheme.colors.surfaceElevated)
+                    .background(colors.surfaceSecondary)
+                    .border(1.dp, colors.border, RoundedCornerShape(radius.md))
             ) {
                 Column(modifier = Modifier.padding(vertical = spacing.xs)) {
                     suggestions()
