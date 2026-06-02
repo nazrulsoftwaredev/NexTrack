@@ -23,15 +23,15 @@ fun NavGraphBuilder.settingsGraph(
     composable(Screen.Settings.route) {
         SettingsScreen(
             onBack = { navigator.back() },
-            onNavigateToBackup = { navigator.navigate(Screen.Backup.route) },
-            onNavigateToItems = { navigator.navigateWithoutPopUp(Screen.Items.route) },
-            onNavigateToProfile = { navigator.navigate(Screen.Profile.route) },
-            onNavigateToWorkflow = { navigator.navigate(Screen.WorkflowSettings.route) },
-            onNavigateToNotifications = { navigator.navigateWithoutPopUp(Screen.NotificationSettings.route) },
-            onNavigateToSmsAutomation = { navigator.navigateWithoutPopUp(Screen.SmsSettings.route) },
-            onNavigateToDataStorage = { navigator.navigateWithoutPopUp(Screen.DataSettings.route) },
-            onNavigateToAppearance = { navigator.navigateWithoutPopUp(Screen.AppearanceSettings.route) },
-            onNavigateToAbout = { navigator.navigateWithoutPopUp(Screen.AboutSettings.route) },
+            onNavigateToBackup = { navigator.navigateSub(Screen.Backup.route) },
+            onNavigateToItems = { navigator.navigateSub(Screen.Items.route) },
+            onNavigateToProfile = { navigator.navigateSub(Screen.Profile.route) },
+            onNavigateToWorkflow = { navigator.navigateSub(Screen.WorkflowSettings.route) },
+            onNavigateToNotifications = { navigator.navigateSub(Screen.NotificationSettings.route) },
+            onNavigateToSmsAutomation = { navigator.navigateSub(Screen.SmsSettings.route) },
+            onNavigateToDataStorage = { navigator.navigateSub(Screen.DataSettings.route) },
+            onNavigateToAppearance = { navigator.navigateSub(Screen.AppearanceSettings.route) },
+            onNavigateToAbout = { navigator.navigateSub(Screen.AboutSettings.route) },
             onLogout = onLogout
         )
     }
@@ -58,7 +58,12 @@ fun NavGraphBuilder.settingsGraph(
         ScreenContainer(
             title = "Backup",
             subtitle = "Data management",
-            shellState = shellState
+            shellState = shellState,
+            navigationIcon = {
+                IconButton(onClick = { navigator.back() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                }
+            }
         ) {
             BackupScreen()
         }
@@ -68,7 +73,12 @@ fun NavGraphBuilder.settingsGraph(
         ScreenContainer(
             title = "Items",
             subtitle = "Quick-add presets",
-            shellState = shellState
+            shellState = shellState,
+            navigationIcon = {
+                IconButton(onClick = { navigator.back() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                }
+            }
         ) {
             com.nazrul.nextrack.features.items.ItemsScreen()
         }

@@ -22,12 +22,6 @@ class NexNavigator(
         }
     }
 
-    fun navigateWithoutPopUp(route: String) {
-        navController.navigate(route) {
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
 
     /**
      * Navigates to a sub-screen without popping the backstack.
