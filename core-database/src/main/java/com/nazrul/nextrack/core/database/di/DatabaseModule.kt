@@ -28,7 +28,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "nextrack_db"
         )
-            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .setJournalMode(RoomDatabase.JournalMode.AUTOMATIC)
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
