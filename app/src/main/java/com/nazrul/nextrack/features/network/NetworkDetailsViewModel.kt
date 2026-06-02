@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.domain.repository.DueRepository
+import com.nazrul.nextrack.core.domain.repository.NetworkRepository
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
-import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntityByIdUseCase
 import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -30,7 +30,7 @@ sealed interface NetworkDetailsUiState {
 @HiltViewModel
 class NetworkDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase,
+    private val networkRepository: NetworkRepository,
     private val dueRepository: DueRepository,
     private val transactionRepository: TransactionRepository,
     private val workLogRepository: WorkLogRepository,
@@ -50,7 +50,7 @@ class NetworkDetailsViewModel @Inject constructor(
     private fun loadMemberDetails() {
         viewModelScope.launch {
             combine(
-                flow { emit(getNetworkEntityByIdUseCase(memberId)) },
+                networkRepository.getEntityFlow(memberId),
                 dueRepository.getDuesByClient(memberId),
                 transactionRepository.getTransactionsByNetworkEntity(memberId),
                 workLogRepository.getWorkLogsByClient(memberId)
