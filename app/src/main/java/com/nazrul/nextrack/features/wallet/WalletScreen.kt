@@ -97,16 +97,7 @@ fun WalletScreen(
         }
     }
 
-    NexTrackScaffold(
-        floatingActionButton = {
-            Box(modifier = Modifier.padding(bottom = 80.dp)) {
-                AppFAB(
-                    onClick = { onNavigateToAddWallet() },
-                    icon = Icons.Rounded.Add,
-                    label = "Add Wallet"
-                )
-            }
-        }) { paddingValues ->
+    NexTrackScaffold { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()

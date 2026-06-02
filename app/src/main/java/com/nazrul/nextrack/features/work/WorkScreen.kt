@@ -93,20 +93,6 @@ fun WorkScreen(
                 onProfileClick = onProfileClick,
                 forceShowProfile = true
             )
-        },
-        floatingActionButton = {
-            AppFAB(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(bottom = 80.dp),
-                onClick = {
-                    onNavigateToAddWork(
-                        System.currentTimeMillis()
-                    )
-                },
-                icon = Icons.Default.Add,
-                label = "New Project",
-            )
         }
     ) { padding ->
         WorkScreenContent(
