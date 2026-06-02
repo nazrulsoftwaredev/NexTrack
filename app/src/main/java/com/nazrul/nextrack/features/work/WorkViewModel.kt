@@ -174,7 +174,7 @@ class WorkViewModel @Inject constructor(
 
     val recentMonths: List<MonthOption> = generateRecentMonths()
 
-    private val _selectedMonth = MutableStateFlow(recentMonths.first())
+    private val _selectedMonth = MutableStateFlow(recentMonths.last())
     val selectedMonth: StateFlow<MonthOption> = _selectedMonth.asStateFlow()
 
     fun selectMonth(month: MonthOption) {

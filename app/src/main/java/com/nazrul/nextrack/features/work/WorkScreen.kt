@@ -194,8 +194,8 @@ fun WorkScreenContent(
          */
         item {
             AppHeroCard(
-                title = "${selectedMonth.monthName} Dashboard",
-                subtitle = "Manage projects professionally",
+                title = "",
+                subtitle = "",
                 icon = Icons.Rounded.Analytics,
                 mainLabel = "Total Profit",
                 mainValue = stats.totalProfit.formatToBDT(),
