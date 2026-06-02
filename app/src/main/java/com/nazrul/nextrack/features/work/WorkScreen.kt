@@ -373,3 +373,11 @@ private fun WorkScreenPreview() {
         )
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+private fun EmptyProjectsCardPreview() {
+    NexTrackTheme {
+        EmptyProjectsCard()
+    }
+}

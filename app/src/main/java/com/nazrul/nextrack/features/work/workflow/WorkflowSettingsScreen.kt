@@ -386,10 +386,10 @@ private fun WorkflowCard(
                 onLongPress()
             }),
         shape = RoundedCornerShape(radius.lg),
-        color = colors.surfaceVariant.copy(alpha = 0.75f),
+        color = colors.card,
         tonalElevation = 0.dp,
         border = BorderStroke(
-            1.dp, colors.border.copy(alpha = 0.4f)
+            1.dp, colors.border
         )) {
 
         Column(
@@ -401,14 +401,15 @@ private fun WorkflowCard(
             ) {
 
                 Box(
-                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(radius.md))
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
                         .background(colors.primary.copy(alpha = 0.10f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.AccountTree,
                         contentDescription = null,
-                        tint = colors.primary
+                        tint = colors.primary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
@@ -499,12 +500,18 @@ private fun WorkflowStepsBadge(
     val radius = NexTheme.radius
 
     Surface(
-        shape = RoundedCornerShape(radius.sm), color = colors.border.copy(alpha = 0.5f)
+        shape = RoundedCornerShape(radius.sm),
+        color = colors.primary.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.15f))
     ) {
         Text(
-            text = "$count steps", modifier = Modifier.padding(
+            text = "$count steps",
+            modifier = Modifier.padding(
                 horizontal = spacing.md, vertical = spacing.xs
-            ), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.primary,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }

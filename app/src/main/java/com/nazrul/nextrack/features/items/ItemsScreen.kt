@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -119,9 +120,9 @@ fun ItemsScreen(viewModel: ItemsViewModel = hiltViewModel()) {
                     Modifier.fillMaxWidth().padding(horizontal = spacing.xl, vertical = spacing.md),
                     horizontalArrangement = Arrangement.spacedBy(spacing.md)
                 ) {
-                    MiniStat(label = "Items", value = "${items.size}", color = colors.primary, modifier = Modifier.weight(1f))
-                    MiniStat(label = "Value", value = "৳${String.format("%,.0f", totalValue)}", color = colors.success, modifier = Modifier.weight(1f))
-                    MiniStat(label = "Categories", value = "$categoryCount", color = colors.accent, modifier = Modifier.weight(1f))
+                    MiniStat(label = "Items", value = "${items.size}", icon = Icons.Default.Inventory2, color = colors.primary, modifier = Modifier.weight(1f))
+                    MiniStat(label = "Value", value = "৳${String.format("%,.0f", totalValue)}", icon = Icons.Default.Sell, color = colors.success, modifier = Modifier.weight(1f))
+                    MiniStat(label = "Categories", value = "$categoryCount", icon = Icons.Default.Category, color = colors.accent, modifier = Modifier.weight(1f))
                 }
             }
 
@@ -148,15 +149,16 @@ fun ItemsScreen(viewModel: ItemsViewModel = hiltViewModel()) {
                                 onClick = { sortMode = mode },
                                 label = { Text(mode.label, fontSize = 12.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = colors.primary.copy(alpha = 0.15f),
-                                    selectedLabelColor = colors.primary,
                                     containerColor = colors.surface,
-                                    labelColor = colors.textSecondary
+                                    selectedContainerColor = colors.primary.copy(alpha = 0.12f),
+                                    labelColor = colors.textSecondary,
+                                    selectedLabelColor = colors.primary
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
-                                    borderColor = Color.Transparent,
-                                    selectedBorderColor = colors.primary.copy(alpha = 0.3f),
-                                    enabled = true, selected = sortMode == mode
+                                    enabled = true,
+                                    selected = sortMode == mode,
+                                    borderColor = colors.border,
+                                    selectedBorderColor = colors.primary
                                 )
                             )
                         }
@@ -316,20 +318,58 @@ object ItemsScreenState {
 }
 
 @Composable
-private fun MiniStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+private fun MiniStat(
+    label: String,
+    value: String,
+    icon: ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
     Surface(
-        shape = RoundedCornerShape(radius.md),
-        color = color.copy(alpha = 0.06f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.12f)),
+        shape = RoundedCornerShape(radius.lg),
+        color = color.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.15f)),
         modifier = modifier
     ) {
-        Column(Modifier.padding(spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(label, color = colors.textMuted, fontSize = 11.sp)
+        Column(
+            modifier = Modifier.padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textSecondary
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = color,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
         }
     }
 }
@@ -356,8 +396,8 @@ private fun ItemCard(item: Item, isSelected: Boolean, isSelectionMode: Boolean, 
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
-    val borderColor = if (isSelected) colors.primary.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.06f)
-    val bgColor = if (isSelected) colors.primary.copy(alpha = 0.06f) else colors.surfaceVariant.copy(alpha = 0.6f)
+    val borderColor = if (isSelected) colors.primary.copy(alpha = 0.5f) else colors.border
+    val bgColor = if (isSelected) colors.primary.copy(alpha = 0.06f) else colors.card
 
     Surface(
         shape = RoundedCornerShape(radius.lg),
@@ -377,7 +417,7 @@ private fun ItemCard(item: Item, isSelected: Boolean, isSelectionMode: Boolean, 
 
             Box(
                 modifier = Modifier.size(42.dp).clip(RoundedCornerShape(radius.md))
-                    .background(colors.primary.copy(alpha = 0.08f)),
+                    .background(colors.primary.copy(alpha = 0.10f)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(item.name.firstOrNull()?.uppercase() ?: "?", color = colors.primary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
