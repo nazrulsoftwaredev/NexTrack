@@ -62,7 +62,7 @@ abstract class WorkLogDao {
         AND (:toDate IS NULL OR date <= :toDate)
         AND (:minIncome IS NULL OR income >= :minIncome)
         AND (:maxIncome IS NULL OR income <= :maxIncome)
-        AND (:search IS NULL OR title LIKE '%' || :search || '%' OR category LIKE '%' || :search || '%')
+        AND (:search IS NULL OR title LIKE '%' || :search || '%' OR category LIKE '%' || :search || '%' OR CAST(id AS TEXT) LIKE :searchCleaned || '%')
         ORDER BY
             CASE WHEN :sortBy = 'DATE_DESC' THEN date END DESC,
             CASE WHEN :sortBy = 'DATE_ASC' THEN date END ASC,
@@ -80,18 +80,21 @@ abstract class WorkLogDao {
         minIncome: Long? = null,
         maxIncome: Long? = null,
         search: String? = null,
+        searchCleaned: String? = null,
         sortBy: String = "DATE_DESC"
     ): PagingSource<Int, WorkLogEntity>
 
     @Query(
         """
         SELECT work_logs.* FROM work_logs
-        JOIN work_logs_fts ON work_logs.rowid = work_logs_fts.rowid
-        WHERE work_logs_fts MATCH :query AND work_logs.isDeleted = 0
+        WHERE work_logs.isDeleted = 0 AND (
+            work_logs.rowid IN (SELECT rowid FROM work_logs_fts WHERE work_logs_fts MATCH :query)
+            OR CAST(work_logs.id AS TEXT) LIKE :rawQuery || '%'
+        )
         ORDER BY work_logs.date DESC
     """
     )
-    abstract fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLogEntity>
+    abstract fun searchWorkLogsFts(query: String, rawQuery: String): PagingSource<Int, WorkLogEntity>
 
     @Query("SELECT status, COUNT(*) as count FROM work_logs WHERE isDeleted = 0 GROUP BY status")
     abstract fun getStatusCounts(): Flow<List<StatusCountResult>>

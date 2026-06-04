@@ -171,7 +171,7 @@ fun WorkDetailsContent(
 
     NexTrackScaffold(topBar = {
 
-        AppTopBar(title = project?.title ?: "", navigationIcon = {
+        AppTopBar(title = project?.let { "#${it.id} - ${it.title}" } ?: "", navigationIcon = {
 
             IconButton(
                 onClick = onBack

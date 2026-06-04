@@ -63,6 +63,7 @@ class WorkLogRepositoryImpl @Inject constructor(
         search: String?,
         sortBy: String
     ): Flow<PagingData<WorkLog>> {
+        val searchCleaned = search?.trim()?.removePrefix("#")
         return Pager(
             config = PagingConfig(pageSize = 50, prefetchDistance = 10)
         ) {
@@ -75,6 +76,7 @@ class WorkLogRepositoryImpl @Inject constructor(
                 minIncome = minIncome?.let { Money.toCents(it) },
                 maxIncome = maxIncome?.let { Money.toCents(it) },
                 search = search,
+                searchCleaned = searchCleaned,
                 sortBy = sortBy
             )
         }.flow.map { pagingData ->
@@ -83,10 +85,11 @@ class WorkLogRepositoryImpl @Inject constructor(
     }
 
     override fun searchWorkLogsFts(query: String): Flow<PagingData<WorkLog>> {
+        val rawQueryCleaned = query.trim().removePrefix("#")
         return Pager(
             config = PagingConfig(pageSize = 50, prefetchDistance = 10)
         ) {
-            dao.searchWorkLogsFts(query)
+            dao.searchWorkLogsFts(query, rawQueryCleaned)
         }.flow.map { pagingData ->
             pagingData.map { it.toModel() }
         }
