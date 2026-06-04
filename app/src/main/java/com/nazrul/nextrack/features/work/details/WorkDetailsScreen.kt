@@ -205,17 +205,57 @@ fun WorkDetailsContent(
             }
         })
     }, bottomBar = {
-
         project?.let { p ->
-
-            if (p.status == "Confirmed" || p.status == "In Progress") {
-
+            if (p.progress >= 100 && p.status != "Completed") {
                 Surface(
                     color = colors.surface,
                     shadowElevation = 8.dp,
                     shape = RoundedCornerShape(topStart = NexTheme.radius.xl, topEnd = NexTheme.radius.xl)
                 ) {
-
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.screenPadding, vertical = spacing.md)
+                            .navigationBarsPadding(),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        Text(
+                            text = "All milestones completed successfully!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md)
+                        ) {
+                            AppButton(
+                                text = "Finish Project",
+                                onClick = { onNavigateToFinish?.invoke(p.id) },
+                                modifier = Modifier.weight(1.2f),
+                                containerColor = colors.primary
+                            )
+                            if (!p.isFullyPaid) {
+                                AppOutlinedButton(
+                                    text = "Payment",
+                                    onClick = { showPaymentModal = true },
+                                    modifier = Modifier.weight(0.8f)
+                                )
+                            }
+                            AppOutlinedButton(
+                                text = "Expense",
+                                onClick = { showExpenseModal = true },
+                                modifier = Modifier.weight(0.8f)
+                            )
+                        }
+                    }
+                }
+            } else if (p.status == "Confirmed" || p.status == "In Progress") {
+                Surface(
+                    color = colors.surface,
+                    shadowElevation = 8.dp,
+                    shape = RoundedCornerShape(topStart = NexTheme.radius.xl, topEnd = NexTheme.radius.xl)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -223,9 +263,7 @@ fun WorkDetailsContent(
                             .navigationBarsPadding(),
                         horizontalArrangement = Arrangement.spacedBy(spacing.md)
                     ) {
-
                         if (!p.isFullyPaid) {
-
                             AppButton(
                                 text = "Payment",
                                 onClick = { showPaymentModal = true },
@@ -233,22 +271,11 @@ fun WorkDetailsContent(
                                 containerColor = colors.primary
                             )
                         }
-
                         AppOutlinedButton(
                             text = "Expense",
                             onClick = { showExpenseModal = true },
                             modifier = Modifier.weight(1f)
                         )
-
-                        if (p.progress >= 100 && p.status != "Completed") {
-
-                            AppButton(
-                                text = "Finish",
-                                onClick = { onNavigateToFinish?.invoke(p.id) },
-                                modifier = Modifier.weight(1.2f),
-                                containerColor = colors.primary
-                            )
-                        }
                     }
                 }
             }

@@ -72,7 +72,7 @@ fun FinishProjectContent(
     var markAsDue by remember { mutableStateOf(false) }
     var showAmountError by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-    val hasValidAmount by remember { derivedStateOf { (finalCost.toDoubleOrNull() ?: 0.0) > 0 } }
+    val hasValidAmount by remember { derivedStateOf { finalCost.isBlank() || (finalCost.toDoubleOrNull() ?: 0.0) >= 0.0 } }
 
     val parsedOtherCost by remember(otherCost) { derivedStateOf { otherCost.toDoubleOrNull() ?: 0.0 } }
     val parsedFinalCost by remember(finalCost) { derivedStateOf { finalCost.toDoubleOrNull() ?: 0.0 } }
@@ -132,7 +132,7 @@ fun FinishProjectContent(
                 ModernSection(title = "FINAL PAYMENT") {
                     Text(
                         text = if (markAsDue) "Specify the outstanding balance the client owes you."
-                        else "Specify the final payout received from the client.",
+                        else "Specify the final payout received from the client. Leave blank/0 if payment will be received later.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -143,19 +143,11 @@ fun FinishProjectContent(
                             if (it.all { ch -> ch.isDigit() || ch == '.' }) finalCost = it
                             if (it.isNotBlank()) showAmountError = false
                         },
-                        label = if (markAsDue) "Due Amount (৳) *" else "Payment Received (৳) *",
+                        label = if (markAsDue) "Due Amount (৳)" else "Payment Received (৳) (Optional)",
                         placeholder = "0.00",
                         modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
-                    if (showAmountError) {
-                        Text(
-                            text = "Amount is required to finish the project",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.error,
-                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
-                        )
-                    }
 
                     Spacer(modifier = Modifier.height(spacing.xs))
 
@@ -256,7 +248,7 @@ fun FinishProjectContent(
 
             // Finish button
             AppButton(
-                text = "Complete Project & Sync Logs",
+                text = if (project?.status == "Completed") "Project Already Finished" else "Complete Project & Sync Logs",
                 onClick = {
                     if (!hasValidAmount) {
                         showAmountError = true
@@ -267,7 +259,7 @@ fun FinishProjectContent(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(54.dp),
-                enabled = selectedWallet != null,
+                enabled = selectedWallet != null && project?.status != "Completed",
                 containerColor = colors.primary,
                 contentColor = Color.White
             )

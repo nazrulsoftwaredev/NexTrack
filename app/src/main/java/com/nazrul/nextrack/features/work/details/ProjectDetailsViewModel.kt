@@ -30,7 +30,7 @@ class ProjectDetailsViewModel @Inject constructor(
     private val getWalletsUseCase: GetWalletsUseCase,
     private val dueRepository: com.nazrul.nextrack.core.domain.repository.DueRepository,
     private val syncOrchestrator: SyncOrchestrator,
-
+    private val notificationHelper: com.nazrul.nextrack.core.notification.NotificationHelper
 ) : ViewModel() {
 
     init {
@@ -101,8 +101,7 @@ class ProjectDetailsViewModel @Inject constructor(
                        else (completedCount.toFloat() / currentSteps.size * 100).toInt()
 
         val newStatus = when {
-            progress == 100 -> "Completed"
-            progress > 0 && (current.status == "Confirmed" || current.status == "Scheduled") -> "In Progress"
+            progress > 0 && (current.status == "Confirmed" || current.status == "Scheduled" || current.status == "Pending") -> "In Progress"
             else -> current.status
         }
 
@@ -119,7 +118,7 @@ class ProjectDetailsViewModel @Inject constructor(
             )
         )
 
-        if (progress == 100) _showFinishModal.emit(Unit)
+        if (progress == 100 && current.status != "Completed") _showFinishModal.emit(Unit)
     }
 
     private suspend fun updateProjectProgress(currentSteps: List<WorkLogStep>) {
@@ -185,6 +184,10 @@ class ProjectDetailsViewModel @Inject constructor(
                 
                 project.value?.let { current ->
                     workLogRepository.updateWorkLog(current.copy(expense = current.expense + amount))
+                    notificationHelper.showNotification(
+                        title = "Project Expense Added",
+                        content = "৳$amount added to project: ${current.title}"
+                    )
                 }
             } catch (e: Exception) {
                 ToastChannel.error("Failed to add expense: ${e.message}")
@@ -210,6 +213,10 @@ class ProjectDetailsViewModel @Inject constructor(
                 
                 val updated = current.copy(paidAmount = current.paidAmount + amount)
                 workLogRepository.updateWorkLog(updated)
+                notificationHelper.showNotification(
+                    title = "Project Payment Received",
+                    content = "৳$amount received for project: ${current.title}"
+                )
 
                 projectDues.value.filter { !it.isCompleted }.forEach { due ->
                     val dueRemaining = due.remainingAmount
@@ -239,6 +246,7 @@ class ProjectDetailsViewModel @Inject constructor(
     fun finishProject(finalCost: Double, walletId: Long, markAsDue: Boolean = false, otherCost: Double = 0.0) {
         viewModelScope.launch {
             project.value?.let { current ->
+                if (current.status == "Completed") return@launch
                 if (markAsDue && finalCost > 0) {
                     // Amount goes to due (receivable), not income
                     val due = Due(
@@ -306,6 +314,17 @@ class ProjectDetailsViewModel @Inject constructor(
                         startTime = updated.startTime ?: (allCompletedTimes.minOrNull() ?: now),
                         endTime = allCompletedTimes.maxOrNull() ?: now
                     )
+                )
+
+                val contentText = if (finalCost > 0) {
+                    if (markAsDue) "Project completed with ৳$finalCost marked as due."
+                    else "Project completed with final payment of ৳$finalCost."
+                } else {
+                    "Project completed with no final payment (paid later)."
+                }
+                notificationHelper.showNotification(
+                    title = "Project Finished",
+                    content = "Project \"${current.title}\" is completed. $contentText"
                 )
             }
             
