@@ -221,7 +221,7 @@ fun WorkDetailsContent(
                             .fillMaxWidth()
                             .padding(horizontal = spacing.screenPadding, vertical = spacing.md)
                             .navigationBarsPadding(),
-                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                        verticalArrangement = Arrangement.spacedBy(spacing.md)
                     ) {
                         Text(
                             text = "All milestones completed successfully!",
@@ -233,25 +233,25 @@ fun WorkDetailsContent(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(spacing.md)
                         ) {
-                            AppButton(
-                                text = "Finish Project",
-                                onClick = { onNavigateToFinish?.invoke(p.id) },
-                                modifier = Modifier.weight(1.2f),
-                                containerColor = colors.primary
-                            )
                             if (!p.isFullyPaid) {
                                 AppOutlinedButton(
                                     text = "Payment",
                                     onClick = { showPaymentModal = true },
-                                    modifier = Modifier.weight(0.8f)
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                             AppOutlinedButton(
                                 text = "Expense",
                                 onClick = { showExpenseModal = true },
-                                modifier = Modifier.weight(0.8f)
+                                modifier = Modifier.weight(1f)
                             )
                         }
+                        AppButton(
+                            text = "Finish Project",
+                            onClick = { onNavigateToFinish?.invoke(p.id) },
+                            modifier = Modifier.fillMaxWidth(),
+                            containerColor = colors.primary
+                        )
                     }
                 }
             } else if (p.status == "Confirmed" || p.status == "In Progress") {
