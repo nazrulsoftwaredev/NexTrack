@@ -17,8 +17,8 @@ class DailyReminderWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         notificationHelper.showNotification(
-            title = "Daily Reminder",
-            content = "Check your dues and tasks in NexTrack."
+            title = "Daily Review",
+            content = "Review pending tasks and dues"
         )
         return Result.success()
     }

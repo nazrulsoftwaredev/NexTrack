@@ -185,8 +185,8 @@ class ProjectDetailsViewModel @Inject constructor(
                 project.value?.let { current ->
                     workLogRepository.updateWorkLog(current.copy(expense = current.expense + amount))
                     notificationHelper.showNotification(
-                        title = "Project Expense Added",
-                        content = "৳$amount added to project: ${current.title}"
+                        title = "Expense Recorded",
+                        content = "৳$amount added to ${current.title}"
                     )
                 }
             } catch (e: Exception) {
@@ -214,8 +214,8 @@ class ProjectDetailsViewModel @Inject constructor(
                 val updated = current.copy(paidAmount = current.paidAmount + amount)
                 workLogRepository.updateWorkLog(updated)
                 notificationHelper.showNotification(
-                    title = "Project Payment Received",
-                    content = "৳$amount received for project: ${current.title}"
+                    title = "Payment Received",
+                    content = "৳$amount received for ${current.title}"
                 )
 
                 projectDues.value.filter { !it.isCompleted }.forEach { due ->
@@ -316,15 +316,9 @@ class ProjectDetailsViewModel @Inject constructor(
                     )
                 )
 
-                val contentText = if (finalCost > 0) {
-                    if (markAsDue) "Project completed with ৳$finalCost marked as due."
-                    else "Project completed with final payment of ৳$finalCost."
-                } else {
-                    "Project completed with no final payment (paid later)."
-                }
                 notificationHelper.showNotification(
-                    title = "Project Finished",
-                    content = "Project \"${current.title}\" is completed. $contentText"
+                    title = "Project Completed",
+                    content = "${current.title} has been completed"
                 )
             }
             

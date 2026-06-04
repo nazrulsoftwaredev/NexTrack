@@ -94,8 +94,8 @@ class NotificationHelper @Inject constructor(
             id = "txn_${System.currentTimeMillis()}",
             type = com.nazrul.nextrack.core.notification.model.NotificationType.TRANSACTION,
             priority = if (amount >= 5000) NotificationPriority.HIGH else NotificationPriority.MEDIUM,
-            title = "$type — ${amount.formatMoneyWithSymbol()}",
-            body = "$walletName • Detected from SMS",
+            title = "Transaction Detected",
+            body = "${amount.formatMoneyWithSymbol()} ${type.lowercase(java.util.Locale.getDefault())} in $walletName",
             destination = "wallets",
             dedupeKey = "txn_${type}_${amount.toInt()}"
         ))
@@ -107,8 +107,8 @@ class NotificationHelper @Inject constructor(
             id = "batch_${System.currentTimeMillis()}",
             type = com.nazrul.nextrack.core.notification.model.NotificationType.BATCH_IMPORT,
             priority = NotificationPriority.MEDIUM,
-            title = "$count transactions imported",
-            body = "Total ${totalAmount.formatMoneyWithSymbol()} • $type",
+            title = "Import Completed",
+            body = "$count transactions imported",
             destination = "wallets",
             dedupeKey = "batch_import"
         ))
@@ -119,20 +119,25 @@ class NotificationHelper @Inject constructor(
             id = "low_bal_${walletName.hashCode()}",
             type = com.nazrul.nextrack.core.notification.model.NotificationType.LOW_BALANCE,
             priority = NotificationPriority.MEDIUM,
-            title = "Low Balance — $walletName",
-            body = "${balance.formatMoneyWithSymbol()} remaining",
+            title = "Balance Alert",
+            body = "$walletName balance is ${balance.formatMoneyWithSymbol()}",
             destination = "wallets",
             dedupeKey = "low_balance_$walletName"
         ))
     }
 
     fun notifyWorkCompleted(projectTitle: String, hoursWorked: Double) {
-        val content = if (hoursWorked > 0) "${if (hoursWorked == hoursWorked.toLong().toDouble()) "${hoursWorked.toLong()}h" else "${"%.1f".format(hoursWorked)}h"} recorded" else "Activity recorded"
+        val content = if (hoursWorked > 0) {
+            val hourStr = if (hoursWorked == hoursWorked.toLong().toDouble()) "${hoursWorked.toLong()}h" else "${"%.1f".format(hoursWorked)}h"
+            "$hourStr recorded for $projectTitle"
+        } else {
+            "Activity recorded for $projectTitle"
+        }
         show(SmartNotification(
             id = "work_${System.currentTimeMillis()}",
             type = com.nazrul.nextrack.core.notification.model.NotificationType.WORK_LOGGED,
             priority = NotificationPriority.LOW,
-            title = "Work Logged — $projectTitle",
+            title = "Work Logged",
             body = content,
             destination = "work",
             dedupeKey = "work_logged_$projectTitle"
