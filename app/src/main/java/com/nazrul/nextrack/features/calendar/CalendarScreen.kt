@@ -12,7 +12,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -163,70 +163,35 @@ fun CalendarScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = NexTheme.spacing.screenPadding)
-                        // Unified direction-locked swipe handler (production ready)
+                        // Horizontal swipe handler for month navigation (disables vertical swipe-to-hide gesture)
                         .pointerInput(Unit) {
                             var accumulatedDragX = 0f
-                            var accumulatedDragY = 0f
-                            var isDirectionLocked = false
-                            var isHorizontalDrag = false
                             var hasTriggered = false
 
-                            detectDragGestures(
+                            detectHorizontalDragGestures(
                                 onDragStart = {
                                     accumulatedDragX = 0f
-                                    accumulatedDragY = 0f
-                                    isDirectionLocked = false
-                                    isHorizontalDrag = false
                                     hasTriggered = false
                                 },
                                 onDragEnd = {
-                                    isDirectionLocked = false
                                     hasTriggered = false
                                 },
                                 onDragCancel = {
-                                    isDirectionLocked = false
                                     hasTriggered = false
                                 },
-                                onDrag = { change, dragAmount ->
-                                    if (hasTriggered) return@detectDragGestures
+                                onHorizontalDrag = { change, dragAmount ->
+                                    if (hasTriggered) return@detectHorizontalDragGestures
 
-                                    accumulatedDragX += dragAmount.x
-                                    accumulatedDragY += dragAmount.y
+                                    accumulatedDragX += dragAmount
 
-                                    if (!isDirectionLocked) {
-                                        val absX = kotlin.math.abs(accumulatedDragX)
-                                        val absY = kotlin.math.abs(accumulatedDragY)
-                                        if (absX > 20f || absY > 20f) {
-                                            isDirectionLocked = true
-                                            isHorizontalDrag = absX > absY
-                                            // Reset accumulations to start fresh from the lock point
-                                            accumulatedDragX = if (isHorizontalDrag) accumulatedDragX else 0f
-                                            accumulatedDragY = if (!isHorizontalDrag) accumulatedDragY else 0f
-                                        }
-                                    }
-
-                                    if (isDirectionLocked) {
-                                        if (isHorizontalDrag) {
-                                            if (accumulatedDragX > 150f) {
-                                                onNavigateMonth(-1)
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                hasTriggered = true
-                                            } else if (accumulatedDragX < -150f) {
-                                                onNavigateMonth(1)
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                hasTriggered = true
-                                            }
-                                        } else {
-                                            if (accumulatedDragY > 150f && !uiState.isMonthExpanded) {
-                                                onToggleMonthExpansion()
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                hasTriggered = true
-                                            } else if (accumulatedDragY < -150f && uiState.isMonthExpanded) {
-                                                onToggleMonthExpansion()
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                hasTriggered = true
-                                            }
-                                        }
+                                    if (accumulatedDragX > 150f) {
+                                        onNavigateMonth(-1)
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        hasTriggered = true
+                                    } else if (accumulatedDragX < -150f) {
+                                        onNavigateMonth(1)
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        hasTriggered = true
                                     }
                                 }
                             )
