@@ -43,6 +43,8 @@ fun WorkItem(
     status: String? = null,
     date: String? = null,
     onLongClick: (() -> Unit)? = null,
+    id: Long? = null,
+    location: String? = null,
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
@@ -59,6 +61,25 @@ fun WorkItem(
     }
 
     val backgroundColor = statusInfo?.color?.copy(alpha = 0.1f) ?: colors.card
+
+    val subtitle = remember(id, category, location, date, title) {
+        val parts = mutableListOf<String>()
+        if (id != null) {
+            parts.add("#$id")
+        }
+        val cleanCategory = category.trim()
+        val cleanTitle = title.trim()
+        if (cleanCategory.isNotEmpty() && !cleanCategory.equals(cleanTitle, ignoreCase = true)) {
+            parts.add(cleanCategory)
+        }
+        if (!location.isNullOrBlank()) {
+            parts.add(location.trim())
+        }
+        if (!date.isNullOrBlank()) {
+            parts.add(date.trim())
+        }
+        parts.joinToString(" • ")
+    }
 
     Surface(
         shape = RoundedCornerShape(NexTheme.radius.lg),
@@ -99,13 +120,15 @@ fun WorkItem(
                     fontWeight = FontWeight.SemiBold,
                     color = colors.textPrimary
                 )
-                Text(
-                    text = if (date != null) "$category • $date" else category,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
             }
 
             statusInfo?.let { info ->
@@ -146,23 +169,28 @@ private fun WorkItemPreview() {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+              ) {
                 WorkItem(
                     title = "Modern House Design",
                     category = "Architecture",
                     status = "In Progress",
+                    id = 101L,
+                    location = "New York",
                     onClick = {}
                 )
                 WorkItem(
                     title = "Garden Landscape",
-                    category = "Exterior",
+                    category = "Garden Landscape",
                     status = "Pending",
+                    id = 102L,
+                    location = "California",
                     onClick = {}
                 )
                 WorkItem(
                     title = "Interior Design",
                     category = "Interior",
                     status = "Completed",
+                    id = 103L,
                     onClick = {}
                 )
             }

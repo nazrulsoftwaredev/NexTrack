@@ -271,7 +271,9 @@ fun CalendarScreenContent(
                         status = log.status,
                         onClick = {
                             onOpenLog(log.id)
-                        }
+                        },
+                        id = log.id,
+                        location = log.location
                     )
                 }
             }

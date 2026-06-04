@@ -120,7 +120,9 @@ fun WeeklyWorkCalendar(
                         title = workLog.title,
                         category = workLog.category,
                         status = workLog.status,
-                        onClick = { onWorkClick(workLog) }
+                        onClick = { onWorkClick(workLog) },
+                        id = workLog.id,
+                        location = workLog.location
                     )
                 }
             }

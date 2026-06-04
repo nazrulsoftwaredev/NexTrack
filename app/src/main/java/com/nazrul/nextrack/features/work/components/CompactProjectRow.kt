@@ -34,7 +34,9 @@ fun CompactProjectRow(
         status = log.status,
         date = formattedDate,
         onClick = onClick,
-        onLongClick = { showActions = true }
+        onLongClick = { showActions = true },
+        id = log.id,
+        location = log.location
     )
 
     if (showActions) {
