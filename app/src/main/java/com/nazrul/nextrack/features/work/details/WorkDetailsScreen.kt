@@ -1,8 +1,10 @@
 package com.nazrul.nextrack.features.work.details
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +27,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.Timeline
@@ -315,7 +319,7 @@ fun WorkDetailsContent(
             ) {
 
                 /**
-                 * HERO HEADER
+                 * HERO HEADER & QUICK FINANCIAL STATS (Redesigned Unified Card)
                  */
                 item {
 
@@ -324,42 +328,104 @@ fun WorkDetailsContent(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(NexTheme.radius.xl),
-                            shadowElevation = 0.dp,
-                            color = Color.Transparent
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.borderSubtle),
+                            tonalElevation = NexTheme.elevation.xs
                         ) {
 
                             Column(
-                                modifier = Modifier
-                                    .background(
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(
-                                                sColor, sColor.copy(alpha = 0.85f)
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                // 1. HEADER (Gradient Background matching status)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(
+                                                    sColor, sColor.copy(alpha = 0.85f)
+                                                )
                                             )
                                         )
-                                    )
-                                    .padding(horizontal = 20.dp, vertical = 24.dp),
-                                verticalArrangement = Arrangement.spacedBy(18.dp)
-                            ) {
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
+                                        .padding(horizontal = 20.dp, vertical = 24.dp)
                                 ) {
-
                                     Column(
-                                        modifier = Modifier.weight(1.5f)
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
+                                        // Status & Priority Pills Row
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            // Status Pill
+                                            Surface(
+                                                shape = RoundedCornerShape(NexTheme.radius.pill),
+                                                color = Color.White.copy(alpha = 0.2f)
+                                            ) {
+                                                Text(
+                                                    text = p.status,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    modifier = Modifier.padding(horizontal = spacing.sm, vertical = spacing.xxs)
+                                                )
+                                            }
 
+                                            // Priority Badge
+                                            val priorityColor = when (p.priority) {
+                                                "Low" -> colors.priorityLow
+                                                "Medium" -> colors.priorityMedium
+                                                "High" -> colors.priorityHigh
+                                                "Critical" -> colors.priorityCritical
+                                                else -> colors.textMuted
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(NexTheme.radius.pill),
+                                                color = Color.White.copy(alpha = 0.2f)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.padding(horizontal = spacing.sm, vertical = spacing.xxs),
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(priorityColor)
+                                                    )
+                                                    Text(
+                                                        text = "${p.priority} Priority",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Title
                                         Text(
                                             text = p.title,
-                                            style = MaterialTheme.typography.titleLarge,
+                                            style = MaterialTheme.typography.headlineSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
 
+                                        // Category
+                                        if (p.category.isNotBlank()) {
+                                            Text(
+                                                text = p.category,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.White.copy(alpha = 0.85f)
+                                            )
+                                        }
+
+                                        // Meta Data Row (Date and Location)
                                         val projectDateStr = remember(p.date) {
                                             SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(p.date))
                                         }
@@ -374,265 +440,275 @@ fun WorkDetailsContent(
                                         val displayDate = remember(projectDateStr, timeRangeStr) {
                                             if (timeRangeStr != null) "$projectDateStr • $timeRangeStr" else projectDateStr
                                         }
-                                        val statusTimeFormatter = remember {
-                                            SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault())
-                                        }
-
-                                        Spacer(modifier = Modifier.height(spacing.xxs))
 
                                         Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CalendarMonth,
-                                                contentDescription = null,
-                                                tint = Color.White.copy(alpha = 0.85f),
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Text(
-                                                text = displayDate,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Medium,
-                                                color = Color.White.copy(alpha = 0.9f)
-                                            )
-                                        }
-
-                                        if (p.location.isNotBlank()) {
-                                            Spacer(modifier = Modifier.height(spacing.xxs))
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Place,
+                                                    imageVector = Icons.Default.CalendarMonth,
                                                     contentDescription = null,
-                                                    tint = Color.White.copy(alpha = 0.85f),
-                                                    modifier = Modifier.size(14.dp)
+                                                    tint = Color.White.copy(alpha = 0.9f),
+                                                    modifier = Modifier.size(16.dp)
                                                 )
                                                 Text(
-                                                    text = p.location,
+                                                    text = displayDate,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = FontWeight.Medium,
                                                     color = Color.White.copy(alpha = 0.9f)
                                                 )
                                             }
-                                        }
 
-                                        val confirmedStr = remember(p.confirmedAt) {
-                                            p.confirmedAt?.let { statusTimeFormatter.format(Date(it)) }
-                                        }
-                                        val cancelledStr = remember(p.cancelledAt) {
-                                            p.cancelledAt?.let { statusTimeFormatter.format(Date(it)) }
-                                        }
-                                        val startedStr = remember(p.startTime) {
-                                            p.startTime?.let { statusTimeFormatter.format(Date(it)) }
-                                        }
-                                        val completedStr = remember(p.endTime) {
-                                            p.endTime?.let { statusTimeFormatter.format(Date(it)) }
-                                        }
-
-                                        if (confirmedStr != null && p.status != "Cancelled" && p.status != "Pending") {
-                                            Spacer(modifier = Modifier.height(spacing.xxs))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CheckCircle,
-                                                    contentDescription = null,
-                                                    tint = Color.White.copy(alpha = 0.85f),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = "Confirmed: $confirmedStr",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = Color.White.copy(alpha = 0.9f)
-                                                )
+                                            if (p.location.isNotBlank()) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Place,
+                                                        contentDescription = null,
+                                                        tint = Color.White.copy(alpha = 0.9f),
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Text(
+                                                        text = p.location,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = Color.White.copy(alpha = 0.9f)
+                                                    )
+                                                }
                                             }
-                                        }
-
-                                        if (startedStr != null && p.status == "In Progress") {
-                                            Spacer(modifier = Modifier.height(spacing.xxs))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.PlayArrow,
-                                                    contentDescription = null,
-                                                    tint = Color.White.copy(alpha = 0.85f),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = "Started: $startedStr",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = Color.White.copy(alpha = 0.9f)
-                                                )
-                                            }
-                                        }
-
-                                        if (completedStr != null && p.status == "Completed") {
-                                            Spacer(modifier = Modifier.height(spacing.xxs))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CheckCircle,
-                                                    contentDescription = null,
-                                                    tint = Color.White.copy(alpha = 0.85f),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = "Completed: $completedStr",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = Color.White.copy(alpha = 0.9f)
-                                                )
-                                            }
-                                        }
-
-                                        if (cancelledStr != null && p.status == "Cancelled") {
-                                            Spacer(modifier = Modifier.height(spacing.xxs))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Cancel,
-                                                    contentDescription = null,
-                                                    tint = Color.White.copy(alpha = 0.85f),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = "Cancelled: $cancelledStr",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = Color.White.copy(alpha = 0.9f)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.End,
-                                    ) {
-
-                                        Surface(
-                                            shape = RoundedCornerShape(NexTheme.radius.sm),
-                                            color = Color.White.copy(alpha = 0.2f)
-                                        ) {
-
-                                            Text(
-                                                text = p.status,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
-                                                modifier = Modifier.padding(
-                                                    horizontal = spacing.sm,
-                                                    vertical = spacing.xxs
-                                                )
-                                            )
-                                        }
-
-                                        client?.let {
-
-                                            Spacer(modifier = Modifier.height(spacing.sm))
-                                            Text(
-                                                text = it.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = Color.White,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-
-                                            Text(
-                                                text = it.phone,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White.copy(alpha = 0.7f)
-                                            )
                                         }
                                     }
                                 }
 
+                                // 2. BODY CONTENT (Standard Surface color background)
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(18.dp)
                                 ) {
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    // Progress Section
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                                     ) {
-
-                                        Text(
-                                            text = "Project Progress",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = Color.White.copy(alpha = 0.75f)
-                                        )
-
-                                        Text(
-                                            text = "${p.progress}%",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Completion Progress",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.textSecondary
+                                            )
+                                            Text(
+                                                text = "${p.progress}%",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.primary
+                                            )
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { progress },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(8.dp)
+                                                .clip(CircleShape),
+                                            color = colors.primary,
+                                            trackColor = colors.borderSubtle
                                         )
                                     }
 
-                                    LinearProgressIndicator(
-                                        progress = { progress },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(8.dp)
-                                            .clip(CircleShape),
-                                        color = Color.White,
-                                        trackColor = Color.White.copy(alpha = 0.2f)
-                                    )
+                                    // Client Card (Nested design)
+                                    client?.let { c ->
+                                        Surface(
+                                            shape = RoundedCornerShape(NexTheme.radius.md),
+                                            color = colors.surfaceSecondary,
+                                            border = BorderStroke(1.dp, colors.borderSubtle),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+                                            ) {
+                                                Text(
+                                                    text = "CLIENT",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = colors.textMuted
+                                                )
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Person,
+                                                            contentDescription = null,
+                                                            tint = colors.primary,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        Text(
+                                                            text = c.name,
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = colors.textPrimary
+                                                        )
+                                                    }
+                                                    if (c.phone.isNotBlank()) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Phone,
+                                                                contentDescription = null,
+                                                                tint = colors.textSecondary,
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                            Text(
+                                                                text = c.phone,
+                                                                style = MaterialTheme.typography.bodyMedium,
+                                                                color = colors.textSecondary
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Status/Timeline stamps Section
+                                    val statusTimeFormatter = remember {
+                                        SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault())
+                                    }
+                                    val confirmedStr = remember(p.confirmedAt) {
+                                        p.confirmedAt?.let { statusTimeFormatter.format(Date(it)) }
+                                    }
+                                    val cancelledStr = remember(p.cancelledAt) {
+                                        p.cancelledAt?.let { statusTimeFormatter.format(Date(it)) }
+                                    }
+                                    val startedStr = remember(p.startTime) {
+                                        p.startTime?.let { statusTimeFormatter.format(Date(it)) }
+                                    }
+                                    val completedStr = remember(p.endTime) {
+                                        p.endTime?.let { statusTimeFormatter.format(Date(it)) }
+                                    }
+
+                                    if (confirmedStr != null || startedStr != null || completedStr != null || cancelledStr != null) {
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                                        ) {
+                                            Text(
+                                                text = "TIMELINE",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.textMuted
+                                            )
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                                                modifier = Modifier.padding(horizontal = spacing.xxs)
+                                            ) {
+                                                confirmedStr?.let {
+                                                    TimelineStampRow(
+                                                        title = "Confirmed",
+                                                        timestamp = it,
+                                                        icon = Icons.Default.CheckCircle,
+                                                        iconColor = colors.accent
+                                                    )
+                                                }
+                                                startedStr?.let {
+                                                    TimelineStampRow(
+                                                        title = "Started",
+                                                        timestamp = it,
+                                                        icon = Icons.Default.PlayArrow,
+                                                        iconColor = colors.primary
+                                                    )
+                                                }
+                                                completedStr?.let {
+                                                    TimelineStampRow(
+                                                        title = "Completed",
+                                                        timestamp = it,
+                                                        icon = Icons.Default.CheckCircle,
+                                                        iconColor = colors.success
+                                                    )
+                                                }
+                                                cancelledStr?.let {
+                                                    TimelineStampRow(
+                                                        title = "Cancelled",
+                                                        timestamp = it,
+                                                        icon = Icons.Default.Cancel,
+                                                        iconColor = colors.error
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Financial Dashboard matrix (replaces separate cards with integrated design)
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                                    ) {
+                                        Text(
+                                            text = "FINANCIAL SUMMARY",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.textMuted
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                                        ) {
+                                            FinancialInfoItem(
+                                                modifier = Modifier.weight(1f),
+                                                title = "Budget/Income",
+                                                value = totalIncome.formatToBDT(),
+                                                color = colors.income,
+                                                icon = Icons.Rounded.Paid
+                                            )
+                                            FinancialInfoItem(
+                                                modifier = Modifier.weight(1f),
+                                                title = "Expense",
+                                                value = totalExpense.formatToBDT(),
+                                                color = colors.expense,
+                                                icon = Icons.Rounded.AttachMoney
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                                        ) {
+                                            FinancialInfoItem(
+                                                modifier = Modifier.weight(1f),
+                                                title = "Remaining",
+                                                value = p.remainingPayment.formatToBDT(),
+                                                color = if (p.isFullyPaid) colors.success else colors.warning,
+                                                icon = Icons.Rounded.Paid
+                                            )
+                                            FinancialInfoItem(
+                                                modifier = Modifier.weight(1f),
+                                                title = "Net Profit",
+                                                value = profit.formatToBDT(),
+                                                color = if (profit >= 0) colors.success else colors.error,
+                                                icon = Icons.Rounded.Timeline
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
-                }
-
-                /**
-                 * QUICK FINANCIAL STATS
-                 */
-                item {
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = spacing.screenPadding),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                    ) {
-
-                        ModernStatCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Income",
-                            value = totalIncome.formatToBDT(),
-                            icon = Icons.Rounded.Paid,
-                            color = colors.success
-                        )
-
-                        ModernStatCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Expense",
-                            value = totalExpense.formatToBDT(),
-                            icon = Icons.Rounded.AttachMoney,
-                            color = colors.error
-                        )
-
-                        ModernStatCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Profit",
-                            value = profit.formatToBDT(),
-                            icon = Icons.Rounded.Timeline,
-                            color = if (profit >= 0) colors.success else colors.error
-                        )
                     }
                 }
 
@@ -955,3 +1031,99 @@ private fun WorkDetailsScreenPreview() {
         )
     }
 }
+
+@Composable
+private fun TimelineStampRow(
+    title: String,
+    timestamp: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconColor: Color
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = spacing.xxs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = "$title:",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary
+        )
+        Text(
+            text = timestamp,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary
+        )
+    }
+}
+
+@Composable
+private fun FinancialInfoItem(
+    modifier: Modifier = Modifier,
+    title: String,
+    value: String,
+    color: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(NexTheme.radius.md),
+        color = colors.surfaceSecondary,
+        border = BorderStroke(1.dp, colors.borderSubtle)
+    ) {
+        Row(
+            modifier = Modifier.padding(spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = color.copy(alpha = 0.12f),
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
