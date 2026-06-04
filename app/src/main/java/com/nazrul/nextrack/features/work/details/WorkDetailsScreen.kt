@@ -816,7 +816,7 @@ fun WorkDetailsContent(
                                             step = step,
                                             isFirst = index == 0,
                                             isLast = index == sortedSteps.lastIndex,
-                                            isClickable = p.status != "Completed" && (index == firstIncompleteIndex || index == firstIncompleteIndex - 1),
+                                            isClickable = p.status != "Completed" && p.progress < 100 && (index == firstIncompleteIndex || index == firstIncompleteIndex - 1),
                                             onToggle = {
                                                 onToggleStep(step)
                                             })
