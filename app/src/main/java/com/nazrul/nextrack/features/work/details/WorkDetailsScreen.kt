@@ -346,7 +346,7 @@ fun WorkDetailsContent(
                         modifier = Modifier.padding(horizontal = spacing.screenPadding)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(NexTheme.radius.xl),
+                            shape = RoundedCornerShape(NexTheme.radius.md),
                             color = colors.surface,
                             border = BorderStroke(1.dp, colors.borderSubtle),
                             tonalElevation = NexTheme.elevation.xs
@@ -435,7 +435,7 @@ fun WorkDetailsContent(
                                         )
 
                                         // Category
-                                        if (p.category.isNotBlank()) {
+                                        if (p.category.isNotBlank() && p.category != p.title) {
                                             Text(
                                                 text = p.category,
                                                 style = MaterialTheme.typography.bodyMedium,
@@ -565,7 +565,7 @@ fun WorkDetailsContent(
                                 modifier = Modifier.padding(horizontal = spacing.xs)
                             )
                             Surface(
-                                shape = RoundedCornerShape(NexTheme.radius.xl),
+                                shape = RoundedCornerShape(NexTheme.radius.md),
                                 color = colors.surface,
                                 border = BorderStroke(1.dp, colors.borderSubtle),
                                 tonalElevation = NexTheme.elevation.xs,
@@ -632,7 +632,7 @@ fun WorkDetailsContent(
                                 modifier = Modifier.padding(horizontal = spacing.xs)
                             )
                             Surface(
-                                shape = RoundedCornerShape(NexTheme.radius.xl),
+                                shape = RoundedCornerShape(NexTheme.radius.md),
                                 color = colors.surface,
                                 border = BorderStroke(1.dp, colors.borderSubtle),
                                 tonalElevation = NexTheme.elevation.xs,
@@ -934,7 +934,7 @@ private fun ModernStatCard(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(NexTheme.radius.xl),
+        shape = RoundedCornerShape(NexTheme.radius.md),
         tonalElevation = NexTheme.elevation.xs,
         color = colors.surface
     ) {
