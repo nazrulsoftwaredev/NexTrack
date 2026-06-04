@@ -3,7 +3,6 @@ package com.nazrul.nextrack.core.domain.model
 data class WorkflowTemplate(
     val id: Long = 0,
     val name: String,
-    val category: String,
     val steps: List<WorkflowStep> = emptyList()
 )
 

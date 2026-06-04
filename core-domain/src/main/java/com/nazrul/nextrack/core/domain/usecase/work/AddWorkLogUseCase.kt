@@ -16,7 +16,7 @@ class AddWorkLogUseCase @Inject constructor(
         val id = repository.insertWorkLog(workLog)
 
         // Generate workflow steps if template exists
-        val template = workflowRepository.getTemplateByCategory(workLog.category)
+        val template = workflowRepository.getTemplateByName(workLog.category)
         template?.let { t ->
             // Clear any existing steps for this workLogId (safety against re-runs/retries)
             workflowRepository.deleteStepsForWorkLog(id)

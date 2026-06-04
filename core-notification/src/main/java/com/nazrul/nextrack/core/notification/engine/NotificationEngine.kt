@@ -22,11 +22,14 @@ class NotificationEngine @Inject constructor(
     private val dailySummaryRule: DailySummaryRule,
     private val goalMilestoneRule: GoalMilestoneRule,
     private val lowBalanceRule: LowBalanceRule,
-    private val workReminderRule: WorkReminderRule
+    private val workReminderRule: WorkReminderRule,
+    private val upcomingWorkReminderRule: UpcomingWorkReminderRule,
+    private val workflowStepReminderRule: WorkflowStepReminderRule
 ) {
     private val rules: List<NotificationRule> = listOf(
         overdueDueRule, dueApproachingRule, spendingAlertRule,
-        dailySummaryRule, goalMilestoneRule, lowBalanceRule, workReminderRule
+        dailySummaryRule, goalMilestoneRule, lowBalanceRule, workReminderRule,
+        upcomingWorkReminderRule, workflowStepReminderRule
     )
 
     suspend fun run() {

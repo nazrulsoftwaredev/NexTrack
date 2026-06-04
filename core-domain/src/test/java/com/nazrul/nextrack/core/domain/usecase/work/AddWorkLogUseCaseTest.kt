@@ -35,7 +35,7 @@ class AddWorkLogUseCaseTest {
             status = "Scheduled"
         )
         coEvery { repository.insertWorkLog(any()) } returns 1L
-        coEvery { workflowRepository.getTemplateByCategory(any()) } returns null
+        coEvery { workflowRepository.getTemplateByName(any()) } returns null
         coEvery { addTimelineEntryUseCase(any(), any(), any(), any()) } returns Unit
 
         // When

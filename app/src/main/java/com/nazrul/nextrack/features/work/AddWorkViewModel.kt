@@ -26,7 +26,7 @@ import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
 data class AddWorkUiState(
     val date: Long = System.currentTimeMillis(),
     val networkEntities: List<NetworkEntity> = emptyList(),
-    val workflowCategories: List<String> = emptyList(),
+    val workflowTemplates: List<WorkflowTemplate> = emptyList(),
     val pastLocations: List<String> = emptyList(),
     val startTime: Long? = null,
     val endTime: Long? = null,
@@ -58,7 +58,7 @@ class AddWorkViewModel @Inject constructor(
         val dateMillis = savedStateHandle.get<Long>("date") ?: System.currentTimeMillis()
         _uiState.value = _uiState.value.copy(date = dateMillis)
         loadNetworkEntities()
-        loadWorkflowCategories()
+        loadWorkflowTemplates()
         loadPastLocations()
     }
 
@@ -78,11 +78,10 @@ class AddWorkViewModel @Inject constructor(
         }
     }
 
-    private fun loadWorkflowCategories() {
+    private fun loadWorkflowTemplates() {
         viewModelScope.launch {
             workflowRepository.getAllTemplates().collect { templates ->
-                val categories = templates.map { it.category }.distinct()
-                _uiState.value = _uiState.value.copy(workflowCategories = categories)
+                _uiState.value = _uiState.value.copy(workflowTemplates = templates)
             }
         }
     }
@@ -120,6 +119,7 @@ class AddWorkViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isSaving = true)
             try {
                 val finalStatus = if (advancePaid > 0.0) "Confirmed" else status
+                val now = System.currentTimeMillis()
                 val projectId = addWorkLogUseCase(
                     WorkLog(
                         networkEntityId = networkEntityId,
@@ -139,7 +139,9 @@ class AddWorkViewModel @Inject constructor(
                         equipmentCost = equipmentCost,
                         transportCost = transportCost,
                         progress = progress,
-                        notes = notes
+                        notes = notes,
+                        confirmedAt = if (finalStatus == "Confirmed") now else null,
+                        cancelledAt = if (finalStatus == "Cancelled") now else null
                     )
                 )
 
@@ -159,6 +161,9 @@ class AddWorkViewModel @Inject constructor(
 
                 com.nazrul.nextrack.core.ui.components.ToastChannel.work("Work added • $title")
                 _uiState.value = _uiState.value.copy(isSaving = false, savedSuccessfully = true)
+            } catch (e: android.database.sqlite.SQLiteFullException) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Device storage is full. Please free up space.")
+                _uiState.value = _uiState.value.copy(isSaving = false)
             } catch (e: Exception) {
                 com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to save work")
                 _uiState.value = _uiState.value.copy(isSaving = false)

@@ -26,8 +26,8 @@ class WorkflowRepositoryImpl @Inject constructor(
             list.map { it.toModel() }
         }
 
-    override suspend fun getTemplateByCategory(category: String): WorkflowTemplate? =
-        workflowDao.getTemplateByCategory(category)
+    override suspend fun getTemplateByName(name: String): WorkflowTemplate? =
+        workflowDao.getTemplateByName(name)
 
     override suspend fun saveTemplate(template: WorkflowTemplate) {
         workflowDao.insertTemplateWithSteps(
@@ -37,10 +37,9 @@ class WorkflowRepositoryImpl @Inject constructor(
         // Syncing templates might be optional but good for multi-device consistency
         syncTrigger.onDataChanged(
             "workflow_templates",
-            template.category,
+            template.name,
             mapOf(
                 "name" to template.name,
-                "category" to template.category,
                 "steps" to template.steps.map { mapOf("title" to it.title, "order" to it.order) }
             )
         )
@@ -48,7 +47,7 @@ class WorkflowRepositoryImpl @Inject constructor(
 
     override suspend fun deleteTemplate(template: WorkflowTemplate) {
         workflowDao.deleteTemplate(template.toEntity())
-        syncTrigger.onDataDeleted("workflow_templates", template.category)
+        syncTrigger.onDataDeleted("workflow_templates", template.name)
     }
 
     override fun getStepsForWorkLog(workLogId: Long): Flow<List<WorkLogStep>> =

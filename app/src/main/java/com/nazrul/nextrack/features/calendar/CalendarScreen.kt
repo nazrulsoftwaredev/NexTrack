@@ -1,16 +1,18 @@
 package com.nazrul.nextrack.features.calendar
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -143,18 +145,7 @@ fun CalendarScreenContent(
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures { _, dragAmount ->
-                        if (dragAmount > 50 && !uiState.isMonthExpanded) {
-                            onToggleMonthExpansion()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        } else if (dragAmount < -50 && uiState.isMonthExpanded) {
-                            onToggleMonthExpansion()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                    }
-                },
+                .fillMaxSize(),
             contentPadding = PaddingValues(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(NexTheme.spacing.sm)
         ) {
@@ -172,16 +163,73 @@ fun CalendarScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = NexTheme.spacing.screenPadding)
+                        // Unified direction-locked swipe handler (production ready)
                         .pointerInput(Unit) {
-                            detectHorizontalDragGestures { _, dragAmount ->
-                                if (dragAmount > 50) {
-                                    onNavigateMonth(-1)
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                } else if (dragAmount < -50) {
-                                    onNavigateMonth(1)
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            var accumulatedDragX = 0f
+                            var accumulatedDragY = 0f
+                            var isDirectionLocked = false
+                            var isHorizontalDrag = false
+                            var hasTriggered = false
+
+                            detectDragGestures(
+                                onDragStart = {
+                                    accumulatedDragX = 0f
+                                    accumulatedDragY = 0f
+                                    isDirectionLocked = false
+                                    isHorizontalDrag = false
+                                    hasTriggered = false
+                                },
+                                onDragEnd = {
+                                    isDirectionLocked = false
+                                    hasTriggered = false
+                                },
+                                onDragCancel = {
+                                    isDirectionLocked = false
+                                    hasTriggered = false
+                                },
+                                onDrag = { change, dragAmount ->
+                                    if (hasTriggered) return@detectDragGestures
+
+                                    accumulatedDragX += dragAmount.x
+                                    accumulatedDragY += dragAmount.y
+
+                                    if (!isDirectionLocked) {
+                                        val absX = kotlin.math.abs(accumulatedDragX)
+                                        val absY = kotlin.math.abs(accumulatedDragY)
+                                        if (absX > 20f || absY > 20f) {
+                                            isDirectionLocked = true
+                                            isHorizontalDrag = absX > absY
+                                            // Reset accumulations to start fresh from the lock point
+                                            accumulatedDragX = if (isHorizontalDrag) accumulatedDragX else 0f
+                                            accumulatedDragY = if (!isHorizontalDrag) accumulatedDragY else 0f
+                                        }
+                                    }
+
+                                    if (isDirectionLocked) {
+                                        if (isHorizontalDrag) {
+                                            if (accumulatedDragX > 150f) {
+                                                onNavigateMonth(-1)
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                hasTriggered = true
+                                            } else if (accumulatedDragX < -150f) {
+                                                onNavigateMonth(1)
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                hasTriggered = true
+                                            }
+                                        } else {
+                                            if (accumulatedDragY > 150f && !uiState.isMonthExpanded) {
+                                                onToggleMonthExpansion()
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                hasTriggered = true
+                                            } else if (accumulatedDragY < -150f && uiState.isMonthExpanded) {
+                                                onToggleMonthExpansion()
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                hasTriggered = true
+                                            }
+                                        }
+                                    }
                                 }
-                            }
+                            )
                         },
                     shape = RoundedCornerShape(NexTheme.radius.xl),
                     color = NexTheme.colors.surface.copy(alpha = 0.4f),
@@ -202,14 +250,22 @@ fun CalendarScreenContent(
                                 onTodayClick()
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             })
-                        Spacer(modifier = Modifier.height(NexTheme.spacing.itemGap))
-                        MonthGridView(
-                            selectedDate = uiState.selectedDate,
-                            workLogsByDate = uiState.workLogsByDate,
-                            onDateSelected = {
-                                onDateSelected(it)
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            })
+                        AnimatedVisibility(
+                            visible = uiState.isMonthExpanded,
+                            enter = expandVertically(),
+                            exit = shrinkVertically()
+                        ) {
+                            Column {
+                                Spacer(modifier = Modifier.height(NexTheme.spacing.itemGap))
+                                MonthGridView(
+                                    selectedDate = uiState.selectedDate,
+                                    workLogsByDate = uiState.workLogsByDate,
+                                    onDateSelected = {
+                                        onDateSelected(it)
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    })
+                            }
+                        }
                     }
                 }
             }

@@ -22,6 +22,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.Timeline
@@ -330,14 +333,6 @@ fun WorkDetailsContent(
                                             overflow = TextOverflow.Ellipsis
                                         )
 
-                                        Spacer(modifier = Modifier.height(spacing.xxs))
-
-                                        Text(
-                                            text = p.category,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.8f)
-                                        )
-
                                         val projectDateStr = remember(p.date) {
                                             SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(p.date))
                                         }
@@ -351,6 +346,9 @@ fun WorkDetailsContent(
                                         }
                                         val displayDate = remember(projectDateStr, timeRangeStr) {
                                             if (timeRangeStr != null) "$projectDateStr • $timeRangeStr" else projectDateStr
+                                        }
+                                        val statusTimeFormatter = remember {
+                                            SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault())
                                         }
 
                                         Spacer(modifier = Modifier.height(spacing.xxs))
@@ -371,6 +369,124 @@ fun WorkDetailsContent(
                                                 fontWeight = FontWeight.Medium,
                                                 color = Color.White.copy(alpha = 0.9f)
                                             )
+                                        }
+
+                                        if (p.location.isNotBlank()) {
+                                            Spacer(modifier = Modifier.height(spacing.xxs))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Place,
+                                                    contentDescription = null,
+                                                    tint = Color.White.copy(alpha = 0.85f),
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = p.location,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = Color.White.copy(alpha = 0.9f)
+                                                )
+                                            }
+                                        }
+
+                                        val confirmedStr = remember(p.confirmedAt) {
+                                            p.confirmedAt?.let { statusTimeFormatter.format(Date(it)) }
+                                        }
+                                        val cancelledStr = remember(p.cancelledAt) {
+                                            p.cancelledAt?.let { statusTimeFormatter.format(Date(it)) }
+                                        }
+                                        val startedStr = remember(p.startTime) {
+                                            p.startTime?.let { statusTimeFormatter.format(Date(it)) }
+                                        }
+                                        val completedStr = remember(p.endTime) {
+                                            p.endTime?.let { statusTimeFormatter.format(Date(it)) }
+                                        }
+
+                                        if (confirmedStr != null && p.status != "Cancelled" && p.status != "Pending") {
+                                            Spacer(modifier = Modifier.height(spacing.xxs))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = Color.White.copy(alpha = 0.85f),
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "Confirmed: $confirmedStr",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = Color.White.copy(alpha = 0.9f)
+                                                )
+                                            }
+                                        }
+
+                                        if (startedStr != null && p.status == "In Progress") {
+                                            Spacer(modifier = Modifier.height(spacing.xxs))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.PlayArrow,
+                                                    contentDescription = null,
+                                                    tint = Color.White.copy(alpha = 0.85f),
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "Started: $startedStr",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = Color.White.copy(alpha = 0.9f)
+                                                )
+                                            }
+                                        }
+
+                                        if (completedStr != null && p.status == "Completed") {
+                                            Spacer(modifier = Modifier.height(spacing.xxs))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = Color.White.copy(alpha = 0.85f),
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "Completed: $completedStr",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = Color.White.copy(alpha = 0.9f)
+                                                )
+                                            }
+                                        }
+
+                                        if (cancelledStr != null && p.status == "Cancelled") {
+                                            Spacer(modifier = Modifier.height(spacing.xxs))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Cancel,
+                                                    contentDescription = null,
+                                                    tint = Color.White.copy(alpha = 0.85f),
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "Cancelled: $cancelledStr",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = Color.White.copy(alpha = 0.9f)
+                                                )
+                                            }
                                         }
                                     }
 

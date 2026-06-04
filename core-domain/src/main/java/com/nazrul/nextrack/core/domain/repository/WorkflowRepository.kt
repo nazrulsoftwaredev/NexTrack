@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 interface WorkflowRepository {
     // Templates
     fun getAllTemplates(): Flow<List<WorkflowTemplate>>
-    suspend fun getTemplateByCategory(category: String): WorkflowTemplate?
+    suspend fun getTemplateByName(name: String): WorkflowTemplate?
     suspend fun saveTemplate(template: WorkflowTemplate)
     suspend fun deleteTemplate(template: WorkflowTemplate)
 

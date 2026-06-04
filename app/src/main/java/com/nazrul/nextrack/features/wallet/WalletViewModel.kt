@@ -118,6 +118,8 @@ class WalletViewModel @Inject constructor(
                 val imported = walletSmsImporter.importForWallet(wallet)
                 if (imported > 0) reconciliationScheduler.reconcileNow()
                 com.nazrul.nextrack.core.ui.components.ToastChannel.success("Wallet added • $name")
+            } catch (e: android.database.sqlite.SQLiteFullException) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Device storage is full. Please free up space.")
             } catch (e: Exception) {
                 com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add wallet: ${e.message}")
             }

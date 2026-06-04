@@ -220,7 +220,7 @@ fun NotificationPreferencesScreen(
                 ToggleRow(Icons.Default.Summarize, "Daily Summary", "Financial digest at ${formatTime(settings.summaryHour, settings.summaryMinute)}", settings.dailySummary) {
                     viewModel.updateSettings { it.copy(dailySummary = !it.dailySummary) }
                 }
-                ToggleRow(Icons.Default.Alarm, "Reminders", "Due dates & goal milestones", settings.reminders) {
+                ToggleRow(Icons.Default.Alarm, "Reminders", "Upcoming works, workflows, dues & goals", settings.reminders) {
                     viewModel.updateSettings { it.copy(reminders = !it.reminders) }
                 }
                 ToggleRow(Icons.Default.EventBusy, "Overdue Alerts", "Notify for passed deadlines", settings.overdueDueAlerts) {

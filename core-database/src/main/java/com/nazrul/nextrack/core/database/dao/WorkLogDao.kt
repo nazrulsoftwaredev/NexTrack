@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import com.nazrul.nextrack.core.database.entity.WorkLogEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -119,10 +120,10 @@ abstract class WorkLogDao {
     @Query("SELECT DISTINCT location FROM work_logs WHERE isDeleted = 0 AND location != '' ORDER BY location ASC")
     abstract fun getDistinctLocations(): Flow<List<String>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     abstract suspend fun insertWorkLog(workLog: WorkLogEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     abstract suspend fun insertWorkLogs(workLogs: List<WorkLogEntity>)
 
     @Query(

@@ -7,13 +7,12 @@ import com.nazrul.nextrack.core.domain.model.WorkLogStep
 
 @Entity(
     tableName = "workflow_templates",
-    indices = [Index("category", unique = true)]
+    indices = [Index("name", unique = true)]
 )
 data class WorkflowTemplateEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
-    val name: String,
-    val category: String
+    val name: String
 )
 
 @Entity(
@@ -78,7 +77,6 @@ data class WorkflowTemplateWithSteps(
 fun WorkflowTemplateEntity.toModel(steps: List<WorkflowStepEntity> = emptyList()) = WorkflowTemplate(
     id = id,
     name = name,
-    category = category,
     steps = steps.map { it.toModel() }
 )
 
@@ -105,8 +103,7 @@ fun WorkLogStepEntity.toModel() = WorkLogStep(
 
 fun WorkflowTemplate.toEntity() = WorkflowTemplateEntity(
     id = id,
-    name = name,
-    category = category
+    name = name
 )
 
 fun WorkflowStep.toEntity(templateId: Long) = WorkflowStepEntity(

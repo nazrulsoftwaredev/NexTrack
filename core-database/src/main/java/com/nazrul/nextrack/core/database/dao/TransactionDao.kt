@@ -179,10 +179,10 @@ abstract class TransactionDao {
         }
     }
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     abstract suspend fun insertTransaction(transaction: TransactionEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     abstract suspend fun insertTransactions(transactions: List<TransactionEntity>): List<Long>
 
     @Update

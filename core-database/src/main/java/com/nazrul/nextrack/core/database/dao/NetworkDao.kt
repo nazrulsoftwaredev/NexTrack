@@ -205,10 +205,10 @@ abstract class NetworkDao {
     """)
     abstract fun getTotalNetworkBalance(): Flow<Long?>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     abstract suspend fun insertEntity(entity: NetworkEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     abstract suspend fun insertEntities(entities: List<NetworkEntity>)
 
     @Update

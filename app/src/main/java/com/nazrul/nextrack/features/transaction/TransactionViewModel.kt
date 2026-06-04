@@ -100,7 +100,7 @@ class TransactionViewModel @Inject constructor(
                     )
                 }
                 is com.nazrul.nextrack.core.common.result.NexResult.Error -> {
-                    com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add transaction")
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.error(result.exception.message ?: "Failed to add transaction")
                 }
                 is com.nazrul.nextrack.core.common.result.NexResult.Loading -> { /* no-op */ }
             }

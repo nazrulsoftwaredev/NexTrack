@@ -39,7 +39,7 @@ fun WorkLogEntity.toMap(): Map<String, Any?> = mapOf(
     "transportCost" to transportCost, "paidAmount" to paidAmount,
     "status" to status, "priority" to priority,
     "progress" to progress, "notes" to notes, "updatedAt" to updatedAt,
-    "isDeleted" to isDeleted
+    "isDeleted" to isDeleted, "confirmedAt" to confirmedAt, "cancelledAt" to cancelledAt
 )
 
 fun WorkLogStepEntity.toMap(): Map<String, Any?> = mapOf(
@@ -164,7 +164,9 @@ fun DocumentSnapshot.toWorkLogEntity() = WorkLogEntity(
     progress = getLong("progress")?.toInt() ?: 0,
     notes = getString("notes") ?: "",
     updatedAt = getLong("updatedAt") ?: get("updatedAt")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L,
-    isDeleted = getBoolean("isDeleted") ?: false
+    isDeleted = getBoolean("isDeleted") ?: false,
+    confirmedAt = getLong("confirmedAt"),
+    cancelledAt = getLong("cancelledAt")
 )
 
 fun DocumentSnapshot.toWorkLogStepEntity() = WorkLogStepEntity(
@@ -294,13 +296,12 @@ fun DocumentSnapshot.toAnalyticsEntity() = AnalyticsEntity(
 // --- Workflow Templates ---
 
 fun WorkflowTemplateEntity.toMap(): Map<String, Any?> = mapOf(
-    "id" to id, "name" to name, "category" to category
+    "id" to id, "name" to name
 )
 
 fun DocumentSnapshot.toWorkflowTemplateEntity() = WorkflowTemplateEntity(
     id = getLong("id") ?: get("id")?.toString()?.toDoubleOrNull()?.toLong() ?: id.toLongOrNull() ?: 0L,
-    name = getString("name") ?: "",
-    category = getString("category") ?: ""
+    name = getString("name") ?: ""
 )
 
 // --- Workflow Steps ---

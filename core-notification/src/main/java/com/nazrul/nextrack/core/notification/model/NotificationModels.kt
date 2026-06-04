@@ -10,7 +10,9 @@ enum class NotificationType(val channelId: String, val groupKey: String) {
     LOW_BALANCE("nextrack_alerts", "finance"),
     GOAL_MILESTONE("nextrack_reminders", "goals"),
     WORK_LOGGED("nextrack_reminders", "work"),
-    WORK_REMINDER("nextrack_reminders", "work")
+    WORK_REMINDER("nextrack_reminders", "work"),
+    UPCOMING_WORK("nextrack_reminders", "work"),
+    WORKFLOW_REMINDER("nextrack_reminders", "work")
 }
 
 enum class NotificationPriority(val androidPriority: Int) {

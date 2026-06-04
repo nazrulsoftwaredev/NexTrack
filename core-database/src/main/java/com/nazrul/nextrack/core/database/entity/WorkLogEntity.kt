@@ -52,5 +52,7 @@ data class WorkLogEntity(
     @ColumnInfo(defaultValue = "SYNCED")
     val syncState: String = "SYNCED",
     @ColumnInfo(defaultValue = "0")
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+    val confirmedAt: Long? = null,
+    val cancelledAt: Long? = null
 )

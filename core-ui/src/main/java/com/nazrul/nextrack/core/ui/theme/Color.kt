@@ -7,12 +7,12 @@ import androidx.compose.ui.graphics.Color
 // BRAND
 // ═══════════════════════════════════════════════════════════════════════════════
 
-val BrandPrimary = Color(0xFF4F46E5) // Indigo 600
-val BrandPrimaryDark = Color(0xFF4338CA) // Indigo 700
-val BrandPrimaryLight = Color(0xFF818CF8) // Indigo 400
+val BrandPrimary = Color(0xFF2563EB) // Blue 600
+val BrandPrimaryDark = Color(0xFF1D4ED8) // Blue 700
+val BrandPrimaryLight = Color(0xFF60A5FA) // Blue 400
 val Primary400 = BrandPrimaryLight
-val Primary500 = Color(0xFF6366F1) // Indigo 500
-val Primary200 = Color(0xFFC7D2FE) // Indigo 200
+val Primary500 = Color(0xFF3B82F6) // Blue 500
+val Primary200 = Color(0xFFBFDBFE) // Blue 200
 
 val BrandAccent = Color(0xFFF43F5E) // Rose 500
 val Accent500 = BrandAccent

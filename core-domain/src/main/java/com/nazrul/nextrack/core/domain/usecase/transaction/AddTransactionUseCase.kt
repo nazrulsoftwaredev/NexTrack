@@ -39,6 +39,8 @@ class AddTransactionUseCase @Inject constructor(
         automationService.get().onTransactionCreated(transaction.amount, transaction.type, transaction.walletId)
         
         NexResult.Success(Unit)
+    } catch (e: android.database.sqlite.SQLiteFullException) {
+        NexResult.Error(NexException.DatabaseException("Device storage is full. Please free up space and try again.", e))
     } catch (e: Exception) {
         NexResult.Error(NexException.DatabaseException("Failed to add transaction", e))
     }

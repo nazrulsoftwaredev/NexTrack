@@ -249,6 +249,12 @@ private fun NotificationItemCard(
             notification.type.contains("BALANCE", true) || notification.type.contains("OVERDUE", true) || notification.type.contains("ALERT", true) -> {
                 Triple(colors.error.copy(alpha = 0.08f), colors.error, Icons.Default.Warning)
             }
+            notification.type.contains("WORKFLOW", true) || notification.type.contains("STEP", true) -> {
+                Triple(colors.info.copy(alpha = 0.08f), colors.info, Icons.Default.Route)
+            }
+            notification.type.contains("WORK", true) -> {
+                Triple(colors.info.copy(alpha = 0.08f), colors.info, Icons.Default.BusinessCenter)
+            }
             else -> {
                 Triple(colors.primary.copy(alpha = 0.08f), colors.primary, Icons.Default.Info)
             }

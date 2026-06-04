@@ -27,7 +27,9 @@ fun Entity.toModel(): Model {
         progress = progress,
         notes = notes,
         updatedAt = updatedAt,
-        isDeleted = isDeleted
+        isDeleted = isDeleted,
+        confirmedAt = confirmedAt,
+        cancelledAt = cancelledAt
     )
 }
 
@@ -54,6 +56,8 @@ fun Model.toEntity(): Entity {
         progress = progress,
         notes = notes,
         updatedAt = updatedAt,
-        isDeleted = isDeleted
+        isDeleted = isDeleted,
+        confirmedAt = confirmedAt,
+        cancelledAt = cancelledAt
     )
 }

@@ -6,6 +6,8 @@ import com.nazrul.nextrack.core.domain.repository.GoalRepository
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
 import com.nazrul.nextrack.core.domain.repository.SettingsRepository
+import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
+import com.nazrul.nextrack.core.domain.repository.WorkflowRepository
 import com.nazrul.nextrack.core.notification.model.*
 import kotlinx.coroutines.flow.first
 import java.util.Calendar
@@ -221,5 +223,95 @@ class WorkReminderRule @Inject constructor(
             dedupeKey = "work_reminder_daily_$dateStr",
             cooldownMs = 43_200_000L // 12h
         ))
+    }
+}
+
+class UpcomingWorkReminderRule @Inject constructor(
+    private val workLogRepository: WorkLogRepository,
+    private val settingsRepository: SettingsRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val settings = settingsRepository.getSettings().first()
+        if (!settings.reminders) return emptyList()
+
+        val tomorrow = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startOfTomorrow = tomorrow.timeInMillis
+        val endOfTomorrow = startOfTomorrow + 86_400_000L
+
+        val logs = workLogRepository.getWorkLogsByDateRange(startOfTomorrow, endOfTomorrow).first()
+        val pendingUpcoming = logs.filter { it.status.lowercase() == "in progress" || it.status.lowercase() == "pending" }
+        if (pendingUpcoming.isEmpty()) return emptyList()
+
+        val dateStr = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(tomorrow.time)
+
+        return if (pendingUpcoming.size == 1) {
+            val project = pendingUpcoming.first()
+            listOf(SmartNotification(
+                id = "upcoming_work_${project.id}_${startOfTomorrow}",
+                type = NotificationType.UPCOMING_WORK,
+                priority = NotificationPriority.MEDIUM,
+                title = "Upcoming Tomorrow: ${project.title}",
+                body = "Scheduled tomorrow in category: ${project.category}.",
+                destination = "project_details/${project.id}",
+                dedupeKey = "upcoming_work_reminder_${project.id}_$dateStr",
+                cooldownMs = 86_400_000L
+            ))
+        } else {
+            listOf(SmartNotification(
+                id = "upcoming_works_${startOfTomorrow}",
+                type = NotificationType.UPCOMING_WORK,
+                priority = NotificationPriority.MEDIUM,
+                title = "${pendingUpcoming.size} upcoming projects tomorrow",
+                body = pendingUpcoming.take(3).joinToString(" • ") { it.title },
+                destination = "work",
+                dedupeKey = "upcoming_work_reminder_summary_$dateStr",
+                cooldownMs = 86_400_000L
+            ))
+        }
+    }
+}
+
+class WorkflowStepReminderRule @Inject constructor(
+    private val workLogRepository: WorkLogRepository,
+    private val workflowRepository: WorkflowRepository,
+    private val settingsRepository: SettingsRepository
+) : NotificationRule {
+    override suspend fun evaluate(): List<SmartNotification> {
+        val settings = settingsRepository.getSettings().first()
+        if (!settings.reminders) return emptyList()
+
+        val activeLogs = workLogRepository.getAllWorkLogs().first().filter {
+            it.status.lowercase() == "in progress" || it.status.lowercase() == "pending"
+        }
+        if (activeLogs.isEmpty()) return emptyList()
+
+        val dateStr = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+        val notifications = mutableListOf<SmartNotification>()
+
+        for (log in activeLogs) {
+            val steps = workflowRepository.getStepsForWorkLog(log.id).first()
+            val nextStep = steps.filter { !it.isCompleted && !it.isDeleted }.minByOrNull { it.order }
+            if (nextStep != null) {
+                notifications.add(
+                    SmartNotification(
+                        id = "workflow_step_${log.id}_${nextStep.id}",
+                        type = NotificationType.WORKFLOW_REMINDER,
+                        priority = NotificationPriority.MEDIUM,
+                        title = "Next Step: ${nextStep.title}",
+                        body = "Pending step for project '${log.title}'",
+                        destination = "project_details/${log.id}",
+                        dedupeKey = "workflow_step_reminder_${log.id}_${nextStep.id}_$dateStr",
+                        cooldownMs = 86_400_000L
+                    )
+                )
+            }
+        }
+        return notifications
     }
 }

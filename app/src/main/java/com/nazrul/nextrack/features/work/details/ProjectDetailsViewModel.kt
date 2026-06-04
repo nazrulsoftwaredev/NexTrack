@@ -44,8 +44,7 @@ class ProjectDetailsViewModel @Inject constructor(
     val pastLocations: StateFlow<List<String>> = workLogRepository.getDistinctLocations()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val workflowCategories: StateFlow<List<String>> = workflowRepository.getAllTemplates()
-        .map { templates -> templates.map { it.category }.distinct() }
+    val workflowTemplates: StateFlow<List<WorkflowTemplate>> = workflowRepository.getAllTemplates()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val projectId: Long = checkNotNull(savedStateHandle["projectId"])
@@ -136,7 +135,12 @@ class ProjectDetailsViewModel @Inject constructor(
     fun updateStatus(newStatus: String) {
         viewModelScope.launch {
             workLogRepository.getWorkLogById(projectId)?.let { current ->
-                val updated = current.copy(status = newStatus)
+                val now = System.currentTimeMillis()
+                val updated = current.copy(
+                    status = newStatus,
+                    confirmedAt = if (newStatus == "Confirmed") now else current.confirmedAt,
+                    cancelledAt = if (newStatus == "Cancelled") now else current.cancelledAt
+                )
                 workLogRepository.updateWorkLog(updated)
             }
         }

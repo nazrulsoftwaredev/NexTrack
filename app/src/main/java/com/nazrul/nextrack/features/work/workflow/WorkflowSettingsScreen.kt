@@ -44,7 +44,7 @@ import com.nazrul.nextrack.core.ui.theme.*
 private const val MAX_PREVIEW_STEPS = 5
 
 enum class WorkflowSortMode(val label: String) {
-    RECENT("Recent"), NAME("Name"), STEPS("Steps"), CATEGORY("Category")
+    RECENT("Recent"), NAME("Name"), STEPS("Steps")
 }
 
 @OptIn(
@@ -71,12 +71,6 @@ fun WorkflowSettingsScreen(
 
     val listState = rememberLazyListState()
 
-    val categories by remember(templates) {
-        derivedStateOf {
-            templates.map { it.category.trim() }.distinct().sorted()
-        }
-    }
-
     val filteredTemplates by remember(
         templates, searchQuery, sortMode
     ) {
@@ -85,15 +79,13 @@ fun WorkflowSettingsScreen(
                     searchQuery.isBlank() || template.name.contains(
                         searchQuery,
                         true
-                    ) || template.category.contains(searchQuery, true)
+                    )
                 }.let { list ->
                     when (sortMode) {
                         WorkflowSortMode.RECENT -> list
                         WorkflowSortMode.NAME -> list.sortedBy { it.name.lowercase() }
 
                         WorkflowSortMode.STEPS -> list.sortedByDescending { it.steps.size }
-
-                        WorkflowSortMode.CATEGORY -> list.sortedBy { it.category.lowercase() }
                     }
                 }
         }
@@ -169,14 +161,6 @@ fun WorkflowSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
 
-                if (categories.size > 1) {
-                    item(key = "categories") {
-                        WorkflowCategorySection(
-                            categories = categories, templates = templates
-                        )
-                    }
-                }
-
                 items(
                     items = filteredTemplates, key = { it.id }) { template ->
 
@@ -199,11 +183,11 @@ fun WorkflowSettingsScreen(
     }
 
     if (showCreateSheet) {
-        WorkflowFormSheet(title = "Create Workflow", existingCategories = categories, onDismiss = {
+        WorkflowFormSheet(title = "Create Workflow", onDismiss = {
             showCreateSheet = false
-        }, onSave = { name, category, steps ->
+        }, onSave = { name, steps ->
             viewModel.saveTemplate(
-                name = name, category = category, steps = steps
+                name = name, steps = steps
             )
             showCreateSheet = false
         })
@@ -214,15 +198,13 @@ fun WorkflowSettingsScreen(
         WorkflowFormSheet(
             title = "Edit Workflow",
             initialName = template.name,
-            initialCategory = template.category,
             initialSteps = template.steps.sortedBy { it.order }.map { it.title },
-            existingCategories = categories,
             onDismiss = {
                 editingTemplate = null
             },
-            onSave = { name, category, steps ->
+            onSave = { name, steps ->
                 viewModel.updateTemplate(
-                    template = template, name = name, category = category, steps = steps
+                    template = template, name = name, steps = steps
                 )
                 editingTemplate = null
             })
@@ -246,7 +228,7 @@ fun WorkflowSettingsScreen(
 
         LongPressActionSheet(
             title = template.name,
-            subtitle = "${template.category} • ${template.steps.size} steps",
+            subtitle = "${template.steps.size} steps",
             actions = listOf(
                 LongPressAction(
                     label = "Edit", icon = Icons.Default.Edit
@@ -258,7 +240,6 @@ fun WorkflowSettingsScreen(
                 ) {
                     viewModel.saveTemplate(
                         name = "${template.name} (Copy)",
-                        category = template.category,
                         steps = template.steps.sortedBy { it.order }.map { it.title })
                     longPressTemplate = null
                 }, LongPressAction(
@@ -352,56 +333,7 @@ private fun SortBottomSheet(
     }
 }
 
-@Composable
-private fun WorkflowCategorySection(
-    categories: List<String>, templates: List<WorkflowTemplate>
-) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-    ) {
-
-        items(
-            items = categories, key = { it }) { category ->
-
-            val count = remember(category, templates) {
-                templates.count { it.category == category }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(radius.md),
-                color = colors.accent.copy(alpha = 0.08f),
-                border = BorderStroke(
-                    1.dp, colors.accent.copy(alpha = 0.14f)
-                )
-            ) {
-
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = spacing.md, vertical = spacing.sm
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Text(
-                        text = category,
-                        color = colors.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    Text(
-                        text = count.toString(), color = colors.textMuted, fontSize = 12.sp
-                    )
-                }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -472,13 +404,7 @@ private fun WorkflowCard(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(modifier = Modifier.height(2.dp))
 
-                    Text(
-                        text = template.category,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.primary
-                    )
                 }
 
                 WorkflowStepsBadge(
@@ -565,13 +491,11 @@ private fun WorkflowStepsBadge(
 private fun WorkflowFormSheet(
     title: String,
     initialName: String = "",
-    initialCategory: String = "",
     initialSteps: List<String> = listOf(
         "Survey", "Installation", "Testing"
     ),
-    existingCategories: List<String> = emptyList(),
     onDismiss: () -> Unit,
-    onSave: (String, String, List<String>) -> Unit
+    onSave: (String, List<String>) -> Unit
 ) {
 
     val colors = NexTheme.colors
@@ -579,7 +503,6 @@ private fun WorkflowFormSheet(
     val radius = NexTheme.radius
 
     var name by rememberSaveable { mutableStateOf(initialName) }
-    var category by rememberSaveable { mutableStateOf(initialCategory) }
 
     val steps = remember {
         mutableStateListOf<String>().apply {
@@ -587,25 +510,11 @@ private fun WorkflowFormSheet(
         }
     }
 
-    val filteredSuggestions by remember(
-        category, existingCategories
-    ) {
-        derivedStateOf {
-            if (category.isBlank()) {
-                emptyList()
-            } else {
-                existingCategories.filter {
-                        it.contains(category, true) && it != category
-                    }.take(4)
-            }
-        }
-    }
-
     val canSave by remember(
-        name, category, steps
+        name, steps
     ) {
         derivedStateOf {
-            name.isNotBlank() && category.isNotBlank() && steps.any { it.isNotBlank() }
+            name.isNotBlank() && steps.any { it.isNotBlank() }
         }
     }
 
@@ -634,50 +543,6 @@ private fun WorkflowFormSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Column {
-
-                AppTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    label = "Category",
-                    placeholder = "e.g. Security",
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                AnimatedVisibility(
-                    visible = filteredSuggestions.isNotEmpty()
-                ) {
-
-                    Surface(
-                        modifier = Modifier.padding(top = spacing.sm),
-                        shape = RoundedCornerShape(radius.md),
-                        color = colors.surface
-                    ) {
-
-                        Column(
-                            modifier = Modifier.padding(spacing.xs)
-                        ) {
-
-                            filteredSuggestions.forEach { suggestion ->
-
-                                TextButton(
-                                    onClick = {
-                                        category = suggestion
-                                    }, modifier = Modifier.fillMaxWidth()
-                                ) {
-
-                                    Text(
-                                        text = suggestion,
-                                        color = colors.textPrimary,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             WorkflowStepsEditor(
                 steps = steps
             )
@@ -686,7 +551,6 @@ private fun WorkflowFormSheet(
                 text = "Save Workflow", onClick = {
                     onSave(
                         name.trim(),
-                        category.trim(),
                         steps.map { it.trim() }.filter { it.isNotBlank() })
                 }, enabled = canSave, modifier = Modifier.fillMaxWidth()
             )
@@ -894,13 +758,7 @@ private fun WorkflowDetailSheet(
                         color = colors.textPrimary
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
 
-                    Text(
-                        text = template.category,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.primary
-                    )
                 }
 
                 WorkflowStepsBadge(

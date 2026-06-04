@@ -52,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.domain.model.WorkflowTemplate
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppChip
 import com.nazrul.nextrack.core.ui.components.AppTopBar
@@ -79,13 +80,13 @@ fun EditProjectScreen(
     val project by viewModel.project.collectAsStateWithLifecycle()
     val allClients by viewModel.allClients.collectAsStateWithLifecycle()
     val pastLocations by viewModel.pastLocations.collectAsStateWithLifecycle()
-    val workflowCategories by viewModel.workflowCategories.collectAsStateWithLifecycle()
+    val workflowTemplates by viewModel.workflowTemplates.collectAsStateWithLifecycle()
 
     EditProjectScreenContent(
         project = project,
         allClients = allClients,
         pastLocations = pastLocations,
-        workflowCategories = workflowCategories,
+        workflowTemplates = workflowTemplates,
         onBack = onBack,
         onSaveChanges = { updatedProject ->
             viewModel.updateProject(updatedProject)
@@ -100,7 +101,7 @@ private fun EditProjectScreenContent(
     project: WorkLog?,
     allClients: List<NetworkEntity>,
     pastLocations: List<String>,
-    workflowCategories: List<String>,
+    workflowTemplates: List<WorkflowTemplate>,
     onBack: () -> Unit,
     onSaveChanges: (WorkLog) -> Unit
 ) {
@@ -115,13 +116,11 @@ private fun EditProjectScreenContent(
     var notes by rememberSaveable { mutableStateOf("") }
 
     var selectedClient by remember { mutableStateOf<NetworkEntity?>(null) }
-    var selectedCategory by rememberSaveable { mutableStateOf("") }
-    var categoryQuery by rememberSaveable { mutableStateOf("") }
     var clientQuery by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf("Medium") }
 
     var showClientSuggestions by remember { mutableStateOf(false) }
-    var showCategorySuggestions by remember { mutableStateOf(false) }
+    var showTitleSuggestions by remember { mutableStateOf(false) }
     var showLocationSuggestions by remember { mutableStateOf(false) }
 
     var initialized by remember { mutableStateOf(false) }
@@ -130,8 +129,6 @@ private fun EditProjectScreenContent(
         project?.let { p ->
             if (!initialized) {
                 title = p.title
-                categoryQuery = p.category
-                selectedCategory = p.category
                 location = p.location
                 priority = p.priority
                 notes = p.notes
@@ -149,7 +146,7 @@ private fun EditProjectScreenContent(
         }
     }
 
-    val categories = workflowCategories.ifEmpty {
+    val workflows = workflowTemplates.map { it.name }.ifEmpty {
         WORK_CATEGORIES
     }
 
@@ -165,13 +162,13 @@ private fun EditProjectScreenContent(
         }
     }
 
-    val filteredCategories by remember(categoryQuery) {
+    val filteredTitleWorkflows by remember(title) {
         derivedStateOf {
-            if (categoryQuery.isBlank()) {
-                categories.take(6)
+            if (title.isBlank()) {
+                workflows.take(6)
             } else {
-                categories.filter {
-                    it.contains(categoryQuery, true)
+                workflows.filter {
+                    it.contains(title, true)
                 }
             }
         }
@@ -216,26 +213,32 @@ private fun EditProjectScreenContent(
                     onClick = {
                         project?.let { p ->
                             selectedClient?.let { client ->
-                                val updatedBudget = budget.toDoubleOrNull() ?: 0.0
-                                val updatedAdvance = advancePaid.toDoubleOrNull() ?: 0.0
-                                
-                                val finalStatus = if (updatedAdvance > 0.0) "Confirmed" else p.status
-                                onSaveChanges(
-                                    p.copy(
-                                        networkEntityId = client.id,
-                                        title = title,
-                                        category = selectedCategory.ifBlank {
-                                            categoryQuery.ifBlank { "Other" }
-                                        },
-                                        location = location,
-                                        priority = priority,
-                                        income = updatedBudget,
-                                        advancePaid = updatedAdvance,
-                                        paidAmount = if (p.paidAmount < updatedAdvance) updatedAdvance else p.paidAmount,
-                                        status = finalStatus,
-                                        notes = notes
+                                val titleTrimmed = title.trim()
+
+                                if (titleTrimmed.isBlank()) {
+                                    com.nazrul.nextrack.core.ui.components.ToastChannel.error("Project title is required")
+                                } else {
+                                    val updatedBudget = budget.toDoubleOrNull() ?: 0.0
+                                    val updatedAdvance = advancePaid.toDoubleOrNull() ?: 0.0
+                                    val finalStatus = if (updatedAdvance > 0.0) "Confirmed" else p.status
+                                    val now = System.currentTimeMillis()
+                                    onSaveChanges(
+                                        p.copy(
+                                            networkEntityId = client.id,
+                                            title = titleTrimmed,
+                                            category = titleTrimmed,
+                                            location = location,
+                                            priority = priority,
+                                            income = updatedBudget,
+                                            advancePaid = updatedAdvance,
+                                            paidAmount = if (p.paidAmount < updatedAdvance) updatedAdvance else p.paidAmount,
+                                            status = finalStatus,
+                                            notes = notes,
+                                            confirmedAt = if (finalStatus == "Confirmed" && p.status != "Confirmed") now else p.confirmedAt,
+                                            cancelledAt = if (finalStatus == "Cancelled" && p.status != "Cancelled") now else p.cancelledAt
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
                     },
@@ -299,12 +302,30 @@ private fun EditProjectScreenContent(
              * PROJECT INFO
              */
             ModernSection(title = "PROJECT INFORMATION") {
-                AppTextField(
+                SearchSuggestionTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = {
+                        title = it
+                        showTitleSuggestions = true
+                    },
                     label = "Project Title",
                     placeholder = "Enter project title",
-                )
+                    showSuggestions = showTitleSuggestions && title.isNotBlank(),
+                    onSuggestionsDismiss = { showTitleSuggestions = false },
+                    suggestions = {
+                        filteredTitleWorkflows.forEach { workflow ->
+                            SuggestionItem(
+                                suggestion = SuggestionItemData(
+                                    id = workflow,
+                                    title = workflow,
+                                    subtitle = "Workflow Template",
+                                    color = colors.primary
+                                ), onClick = {
+                                    title = workflow
+                                    showTitleSuggestions = false
+                                })
+                        }
+                    })
 
                 SearchSuggestionTextField(
                     value = selectedClient?.name ?: clientQuery,
@@ -329,33 +350,6 @@ private fun EditProjectScreenContent(
                                     selectedClient = client
                                     clientQuery = client.name
                                     showClientSuggestions = false
-                                })
-                        }
-                    })
-
-                SearchSuggestionTextField(
-                    value = selectedCategory.ifBlank { categoryQuery },
-                    onValueChange = {
-                        categoryQuery = it
-                        selectedCategory = ""
-                        showCategorySuggestions = true
-                    },
-                    label = "Work Category",
-                    placeholder = "Select Work Category",
-                    showSuggestions = showCategorySuggestions && selectedCategory.isBlank(),
-                    onSuggestionsDismiss = { showCategorySuggestions = false },
-                    suggestions = {
-                        filteredCategories.forEach { category ->
-                            SuggestionItem(
-                                suggestion = SuggestionItemData(
-                                    id = category,
-                                    title = category,
-                                    subtitle = "Category",
-                                    color = colors.primary
-                                ), onClick = {
-                                    selectedCategory = category
-                                    categoryQuery = category
-                                    showCategorySuggestions = false
                                 })
                         }
                     })
@@ -535,7 +529,7 @@ private fun EditProjectScreenPreview() {
                 )
             ),
             pastLocations = listOf("Dhaka", "Chittagong"),
-            workflowCategories = listOf("Event", "CCTV", "Repair"),
+            workflowTemplates = emptyList(),
             onBack = {},
             onSaveChanges = {}
         )

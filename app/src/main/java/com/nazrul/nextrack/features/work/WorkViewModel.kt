@@ -310,9 +310,12 @@ class WorkViewModel @Inject constructor(
     fun updateStatus(workLog: WorkLog, newStatus: String) {
         viewModelScope.launch {
             try {
+                val now = System.currentTimeMillis()
                 val updatedLog = workLog.copy(
                     status = newStatus,
-                    progress = if (newStatus == STATUS_COMPLETED) 100 else workLog.progress
+                    progress = if (newStatus == STATUS_COMPLETED) 100 else workLog.progress,
+                    confirmedAt = if (newStatus == "Confirmed") now else workLog.confirmedAt,
+                    cancelledAt = if (newStatus == "Cancelled") now else workLog.cancelledAt
                 )
 
                 updateWorkLogUseCase(updatedLog)

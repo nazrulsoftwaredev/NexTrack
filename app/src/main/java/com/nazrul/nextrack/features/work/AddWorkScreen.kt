@@ -151,9 +151,6 @@ private fun AddWorkScreenContent(
 
     var selectedClient by remember { mutableStateOf<NetworkEntity?>(null) }
 
-    var selectedCategory by rememberSaveable { mutableStateOf("") }
-    var categoryQuery by rememberSaveable { mutableStateOf("") }
-
     var clientQuery by rememberSaveable { mutableStateOf("") }
 
     var priority by rememberSaveable { mutableStateOf("Medium") }
@@ -164,14 +161,14 @@ private fun AddWorkScreenContent(
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showClientSuggestions by remember { mutableStateOf(false) }
-    var showCategorySuggestions by remember { mutableStateOf(false) }
+    var showTitleSuggestions by remember { mutableStateOf(false) }
     var showLocationSuggestions by remember { mutableStateOf(false) }
 
     val dateFormat = remember {
         SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault())
     }
 
-    val categories = uiState.workflowCategories.ifEmpty {
+    val workflows = uiState.workflowTemplates.map { it.name }.ifEmpty {
         WORK_CATEGORIES
     }
 
@@ -190,14 +187,14 @@ private fun AddWorkScreenContent(
         }
     }
 
-    val filteredCategories by remember(categoryQuery) {
+    val filteredTitleWorkflows by remember(title) {
         derivedStateOf {
-            val query = categoryQuery.trim().lowercase(Locale.getDefault())
+            val query = title.trim().lowercase(Locale.getDefault())
             if (query.isBlank()) {
-                categories.take(6)
+                workflows.take(6)
             } else {
-                categories.filter {
-                    it.lowercase(Locale.getDefault()).startsWith(query)
+                workflows.filter {
+                    it.lowercase(Locale.getDefault()).contains(query)
                 }
             }
         }
@@ -282,7 +279,6 @@ private fun AddWorkScreenContent(
                     else "Create Project",
                     onClick = {
                         val titleTrimmed = title.trim()
-                        val categoryValue = selectedCategory.ifBlank { categoryQuery }.trim()
                         val client = selectedClient
                         val budgetVal = budget.toDoubleOrNull() ?: 0.0
                         val advanceVal = advancePaid.toDoubleOrNull() ?: 0.0
@@ -291,8 +287,6 @@ private fun AddWorkScreenContent(
                             com.nazrul.nextrack.core.ui.components.ToastChannel.error("Project title is required")
                         } else if (client == null) {
                             com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a client from suggestions")
-                        } else if (categoryValue.isBlank()) {
-                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Project category is required")
                         } else if (budget.isNotEmpty() && budget.toDoubleOrNull() == null) {
                             com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please enter a valid numeric budget")
                         } else if (budgetVal < 0) {
@@ -309,7 +303,7 @@ private fun AddWorkScreenContent(
                             onSaveWork(
                                 client.id,
                                 titleTrimmed,
-                                categoryValue,
+                                titleTrimmed,
                                 "",
                                 "Pending",
                                 location.trim(),
@@ -406,12 +400,30 @@ private fun AddWorkScreenContent(
                 title = "PROJECT INFORMATION"
             ) {
 
-                AppTextField(
+                SearchSuggestionTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = {
+                        title = it
+                        showTitleSuggestions = true
+                    },
                     label = "Project Title",
                     placeholder = "Enter project title",
-                )
+                    showSuggestions = showTitleSuggestions && title.isNotBlank(),
+                    onSuggestionsDismiss = { showTitleSuggestions = false },
+                    suggestions = {
+                        filteredTitleWorkflows.forEach { workflow ->
+                            SuggestionItem(
+                                suggestion = SuggestionItemData(
+                                    id = workflow,
+                                    title = workflow,
+                                    subtitle = "Workflow Template",
+                                    color = colors.primary
+                                ), onClick = {
+                                    title = workflow
+                                    showTitleSuggestions = false
+                                })
+                        }
+                    })
 
                 SearchSuggestionTextField(
                     value = selectedClient?.name ?: clientQuery,
@@ -436,33 +448,6 @@ private fun AddWorkScreenContent(
                                     selectedClient = client
                                     clientQuery = client.name
                                     showClientSuggestions = false
-                                })
-                        }
-                    })
-
-                SearchSuggestionTextField(
-                    value = selectedCategory.ifBlank { categoryQuery },
-                    onValueChange = {
-                        categoryQuery = it
-                        selectedCategory = ""
-                        showCategorySuggestions = true
-                    },
-                    label = "Work Category",
-                    placeholder = "Select Work Category",
-                    showSuggestions = showCategorySuggestions && selectedCategory.isBlank(),
-                    onSuggestionsDismiss = { showCategorySuggestions = false },
-                    suggestions = {
-                        filteredCategories.forEach { category ->
-                            SuggestionItem(
-                                suggestion = SuggestionItemData(
-                                    id = category,
-                                    title = category,
-                                    subtitle = "Category",
-                                    color = colors.primary
-                                ), onClick = {
-                                    selectedCategory = category
-                                    categoryQuery = category
-                                    showCategorySuggestions = false
                                 })
                         }
                     })
@@ -679,7 +664,7 @@ private fun AddWorkScreenPreview() {
                         phone = "987654321",
                         relationshipType = "Client"
                     )
-                ), workflowCategories = listOf("Event", "CCTV", "Repair")
+                ), workflowTemplates = emptyList()
             ),
             wallets = emptyList(),
             onBack = {},
