@@ -310,6 +310,22 @@ fun WorkDetailsContent(
                 totalIncome - totalExpense
             }
 
+            val statusTimeFormatter = remember {
+                SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault())
+            }
+            val confirmedStr = remember(p.confirmedAt) {
+                p.confirmedAt?.let { statusTimeFormatter.format(Date(it)) }
+            }
+            val cancelledStr = remember(p.cancelledAt) {
+                p.cancelledAt?.let { statusTimeFormatter.format(Date(it)) }
+            }
+            val startedStr = remember(p.startTime) {
+                p.startTime?.let { statusTimeFormatter.format(Date(it)) }
+            }
+            val completedStr = remember(p.endTime) {
+                p.endTime?.let { statusTimeFormatter.format(Date(it)) }
+            }
+
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -320,6 +336,9 @@ fun WorkDetailsContent(
 
                 /**
                  * HERO HEADER & QUICK FINANCIAL STATS (Redesigned Unified Card)
+                 */
+                /**
+                 * HERO HEADER & PROGRESS CARD
                  */
                 item {
 
@@ -526,188 +545,190 @@ fun WorkDetailsContent(
                                             trackColor = colors.borderSubtle
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
 
-                                    // Client Card (Nested design)
-                                    client?.let { c ->
-                                        Surface(
-                                            shape = RoundedCornerShape(NexTheme.radius.md),
-                                            color = colors.surfaceSecondary,
-                                            border = BorderStroke(1.dp, colors.borderSubtle),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(spacing.xxs)
-                                            ) {
-                                                Text(
-                                                    text = "CLIENT",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = colors.textMuted
-                                                )
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Person,
-                                                            contentDescription = null,
-                                                            tint = colors.primary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                        Text(
-                                                            text = c.name,
-                                                            style = MaterialTheme.typography.titleSmall,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = colors.textPrimary
-                                                        )
-                                                    }
-                                                    if (c.phone.isNotBlank()) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.Phone,
-                                                                contentDescription = null,
-                                                                tint = colors.textSecondary,
-                                                                modifier = Modifier.size(14.dp)
-                                                            )
-                                                            Text(
-                                                                text = c.phone,
-                                                                style = MaterialTheme.typography.bodyMedium,
-                                                                color = colors.textSecondary
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // Status/Timeline stamps Section
-                                    val statusTimeFormatter = remember {
-                                        SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault())
-                                    }
-                                    val confirmedStr = remember(p.confirmedAt) {
-                                        p.confirmedAt?.let { statusTimeFormatter.format(Date(it)) }
-                                    }
-                                    val cancelledStr = remember(p.cancelledAt) {
-                                        p.cancelledAt?.let { statusTimeFormatter.format(Date(it)) }
-                                    }
-                                    val startedStr = remember(p.startTime) {
-                                        p.startTime?.let { statusTimeFormatter.format(Date(it)) }
-                                    }
-                                    val completedStr = remember(p.endTime) {
-                                        p.endTime?.let { statusTimeFormatter.format(Date(it)) }
-                                    }
-
-                                    if (confirmedStr != null || startedStr != null || completedStr != null || cancelledStr != null) {
-                                        Column(
-                                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
-                                        ) {
-                                            Text(
-                                                text = "TIMELINE",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colors.textMuted
-                                            )
-                                            Column(
-                                                verticalArrangement = Arrangement.spacedBy(spacing.xxs),
-                                                modifier = Modifier.padding(horizontal = spacing.xxs)
-                                            ) {
-                                                confirmedStr?.let {
-                                                    TimelineStampRow(
-                                                        title = "Confirmed",
-                                                        timestamp = it,
-                                                        icon = Icons.Default.CheckCircle,
-                                                        iconColor = colors.accent
-                                                    )
-                                                }
-                                                startedStr?.let {
-                                                    TimelineStampRow(
-                                                        title = "Started",
-                                                        timestamp = it,
-                                                        icon = Icons.Default.PlayArrow,
-                                                        iconColor = colors.primary
-                                                    )
-                                                }
-                                                completedStr?.let {
-                                                    TimelineStampRow(
-                                                        title = "Completed",
-                                                        timestamp = it,
-                                                        icon = Icons.Default.CheckCircle,
-                                                        iconColor = colors.success
-                                                    )
-                                                }
-                                                cancelledStr?.let {
-                                                    TimelineStampRow(
-                                                        title = "Cancelled",
-                                                        timestamp = it,
-                                                        icon = Icons.Default.Cancel,
-                                                        iconColor = colors.error
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // Financial Dashboard matrix (replaces separate cards with integrated design)
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                /**
+                 * CLIENT DETAILS SECTION (On Surface)
+                 */
+                client?.let { c ->
+                    item {
+                        Column(
+                            modifier = Modifier.padding(horizontal = spacing.screenPadding),
+                            verticalArrangement = Arrangement.spacedBy(spacing.md)
+                        ) {
+                            SectionHeader(
+                                title = "Client Details",
+                                modifier = Modifier.padding(horizontal = spacing.xs)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(NexTheme.radius.xl),
+                                color = colors.surface,
+                                border = BorderStroke(1.dp, colors.borderSubtle),
+                                tonalElevation = NexTheme.elevation.xs,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(spacing.lg),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                                     ) {
-                                        Text(
-                                            text = "FINANCIAL SUMMARY",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.textMuted
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            tint = colors.primary,
+                                            modifier = Modifier.size(20.dp)
                                         )
+                                        Text(
+                                            text = c.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (c.phone.isNotBlank()) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                                         ) {
-                                            FinancialInfoItem(
-                                                modifier = Modifier.weight(1f),
-                                                title = "Budget/Income",
-                                                value = totalIncome.formatToBDT(),
-                                                color = colors.income,
-                                                icon = Icons.Rounded.Paid
+                                            Icon(
+                                                imageVector = Icons.Default.Phone,
+                                                contentDescription = null,
+                                                tint = colors.textSecondary,
+                                                modifier = Modifier.size(18.dp)
                                             )
-                                            FinancialInfoItem(
-                                                modifier = Modifier.weight(1f),
-                                                title = "Expense",
-                                                value = totalExpense.formatToBDT(),
-                                                color = colors.expense,
-                                                icon = Icons.Rounded.AttachMoney
-                                            )
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                                        ) {
-                                            FinancialInfoItem(
-                                                modifier = Modifier.weight(1f),
-                                                title = "Remaining",
-                                                value = p.remainingPayment.formatToBDT(),
-                                                color = if (p.isFullyPaid) colors.success else colors.warning,
-                                                icon = Icons.Rounded.Paid
-                                            )
-                                            FinancialInfoItem(
-                                                modifier = Modifier.weight(1f),
-                                                title = "Net Profit",
-                                                value = profit.formatToBDT(),
-                                                color = if (profit >= 0) colors.success else colors.error,
-                                                icon = Icons.Rounded.Timeline
+                                            Text(
+                                                text = c.phone,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = colors.textSecondary
                                             )
                                         }
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                /**
+                 * TIMELINE SECTION (On Surface)
+                 */
+                if (confirmedStr != null || startedStr != null || completedStr != null || cancelledStr != null) {
+                    item {
+                        Column(
+                            modifier = Modifier.padding(horizontal = spacing.screenPadding),
+                            verticalArrangement = Arrangement.spacedBy(spacing.md)
+                        ) {
+                            SectionHeader(
+                                title = "Project Timeline",
+                                modifier = Modifier.padding(horizontal = spacing.xs)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(NexTheme.radius.xl),
+                                color = colors.surface,
+                                border = BorderStroke(1.dp, colors.borderSubtle),
+                                tonalElevation = NexTheme.elevation.xs,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(spacing.lg),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                                ) {
+                                    confirmedStr?.let {
+                                        TimelineStampRow(
+                                            title = "Confirmed",
+                                            timestamp = it,
+                                            icon = Icons.Default.CheckCircle,
+                                            iconColor = colors.accent
+                                        )
+                                    }
+                                    startedStr?.let {
+                                        TimelineStampRow(
+                                            title = "Started",
+                                            timestamp = it,
+                                            icon = Icons.Default.PlayArrow,
+                                            iconColor = colors.primary
+                                        )
+                                    }
+                                    completedStr?.let {
+                                        TimelineStampRow(
+                                            title = "Completed",
+                                            timestamp = it,
+                                            icon = Icons.Default.CheckCircle,
+                                            iconColor = colors.success
+                                        )
+                                    }
+                                    cancelledStr?.let {
+                                        TimelineStampRow(
+                                            title = "Cancelled",
+                                            timestamp = it,
+                                            icon = Icons.Default.Cancel,
+                                            iconColor = colors.error
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                /**
+                 * FINANCIAL SUMMARY SECTION (On Surface)
+                 */
+                item {
+                    Column(
+                        modifier = Modifier.padding(horizontal = spacing.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md)
+                    ) {
+                        SectionHeader(
+                            title = "Financial Summary",
+                            modifier = Modifier.padding(horizontal = spacing.xs)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            FinancialInfoItem(
+                                modifier = Modifier.weight(1f),
+                                title = "Budget/Income",
+                                value = totalIncome.formatToBDT(),
+                                color = colors.income,
+                                icon = Icons.Rounded.Paid
+                            )
+                            FinancialInfoItem(
+                                modifier = Modifier.weight(1f),
+                                title = "Expense",
+                                value = totalExpense.formatToBDT(),
+                                color = colors.expense,
+                                icon = Icons.Rounded.AttachMoney
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            FinancialInfoItem(
+                                modifier = Modifier.weight(1f),
+                                title = "Remaining",
+                                value = p.remainingPayment.formatToBDT(),
+                                color = if (p.isFullyPaid) colors.success else colors.warning,
+                                icon = Icons.Rounded.Paid
+                            )
+                            FinancialInfoItem(
+                                modifier = Modifier.weight(1f),
+                                title = "Net Profit",
+                                value = profit.formatToBDT(),
+                                color = if (profit >= 0) colors.success else colors.error,
+                                icon = Icons.Rounded.Timeline
+                            )
                         }
                     }
                 }
