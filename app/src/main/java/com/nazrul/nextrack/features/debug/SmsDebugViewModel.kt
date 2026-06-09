@@ -10,6 +10,7 @@ import com.nazrul.nextrack.core.automation.sms.SmsAccountMatcher
 import com.nazrul.nextrack.core.automation.sms.SmsMessage
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +71,7 @@ class SmsDebugViewModel @Inject constructor(
                         label = if (parsed == null) "✓ Correctly filtered" else "✗ Should be filtered!",
                         smsPreview = body.take(80),
                         success = parsed == null,
-                        details = if (parsed != null) "Parsed as: ${parsed.typeString} ৳${parsed.amount}" else "Filtered as OTP/promo"
+                        details = if (parsed != null) "Parsed as: ${parsed.typeString} ${parsed.amount.formatToBDT()}" else "Filtered as OTP/promo"
                     ))
                 } else {
                     if (parsed != null) {
@@ -79,7 +80,7 @@ class SmsDebugViewModel @Inject constructor(
                             label = "✓ Parsed: ${parsed.typeString}",
                             smsPreview = body.take(80),
                             success = true,
-                            details = "Amount: ৳${parsed.amount} | Balance: ৳${parsed.balanceAfter ?: "?"} | " +
+                            details = "Amount: ${parsed.amount.formatToBDT()} | Balance: ${parsed.balanceAfter?.formatToBDT() ?: "?"} | " +
                                     "Category: ${parsed.categoryString} | Accounts: ${parsed.accountNumbers} | " +
                                     "TxnId: ${parsed.transactionId ?: "none"} | Confidence: ${(parsed.confidence * 100).toInt()}% | " +
                                     "Wallet: ${wallet?.name ?: "NO MATCH ⚠️"}"
@@ -130,10 +131,10 @@ class SmsDebugViewModel @Inject constructor(
                         if (parsed != null) {
                             val wallet = SmsAccountMatcher.resolveWallet(allWallets, parsed, parser)
                             resultList.add(SmsTestResult(
-                                label = "✓ ${parsed.typeString} ৳${parsed.amount}",
+                                label = "✓ ${parsed.typeString} ${parsed.amount.formatToBDT()}",
                                 smsPreview = body.take(80),
                                 success = true,
-                                details = "Cat: ${parsed.categoryString} | Bal: ৳${parsed.balanceAfter ?: "?"} | Wallet: ${wallet?.name ?: "NO MATCH ⚠️"}"
+                                details = "Cat: ${parsed.categoryString} | Bal: ${parsed.balanceAfter?.formatToBDT() ?: "?"} | Wallet: ${wallet?.name ?: "NO MATCH ⚠️"}"
                             ))
                         } else {
                             val isFiltered = parser.isOtpOrPromo(body.lowercase())

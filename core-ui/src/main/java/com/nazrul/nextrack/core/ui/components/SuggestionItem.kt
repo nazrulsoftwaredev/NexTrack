@@ -55,11 +55,13 @@ fun SuggestionItem(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
-                Text(
-                    suggestion.subtitle,
-                    color = colors.textMuted,
-                    style = MaterialTheme.typography.labelSmall
-                )
+                if (suggestion.subtitle.isNotBlank()) {
+                    Text(
+                        suggestion.subtitle,
+                        color = colors.textMuted,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
             }
         }
     }

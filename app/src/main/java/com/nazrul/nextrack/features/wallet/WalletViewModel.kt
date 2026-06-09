@@ -14,10 +14,13 @@ import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
 import com.nazrul.nextrack.features.wallet.data.WalletFilter
 import com.nazrul.nextrack.features.wallet.data.WalletUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 @HiltViewModel
 class WalletViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
@@ -27,86 +30,75 @@ class WalletViewModel @Inject constructor(
     private val syncOrchestrator: SyncOrchestrator
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(WalletUiState(isLoading = true))
-    val uiState = _uiState.asStateFlow()
-
     private val _filter = MutableStateFlow(WalletFilter())
     val filter = _filter.asStateFlow()
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing = _isRefreshing.asStateFlow()
 
+    val uiState: StateFlow<WalletUiState> = combine(
+        walletRepository.getAllWallets(),
+        transactionRepository.getRecentTransactions(5)
+    ) { wallets, transactions ->
+        WalletUiState(
+            wallets = wallets,
+            totalBalance = wallets.sumOf { it.balance },
+            recentTransactions = transactions,
+            isLoading = false
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WalletUiState(isLoading = true))
+
+    val transactions = _filter
+        .debounce(150)
+        .flatMapLatest { filter ->
+            val isTransferFilter = filter.transactionTypes.any { it.equals("Transfer", ignoreCase = true) }
+            Pager(
+                config = PagingConfig(pageSize = 30, prefetchDistance = 15, initialLoadSize = 60),
+                pagingSourceFactory = {
+                    transactionRepository.getTransactionsFilteredPaged(
+                        query = filter.query.takeIf { it.isNotBlank() },
+                        categories = if (isTransferFilter) listOf("Transfer In", "Transfer Out")
+                        else filter.categories.toList().takeIf { it.isNotEmpty() },
+                        types = if (isTransferFilter) null
+                        else filter.transactionTypes.toList().takeIf { it.isNotEmpty() },
+                        walletIds = filter.walletIds.toList().takeIf { it.isNotEmpty() },
+                        startDate = filter.startDate,
+                        endDate = filter.endDate,
+                        minAmount = filter.minAmount,
+                        maxAmount = filter.maxAmount
+                    )
+                }
+            ).flow
+        }
+        .cachedIn(viewModelScope)
+
+    init {
+        viewModelScope.launch { syncOrchestrator.syncWallets() }
+    }
+
     fun refresh() {
+        if (_isRefreshing.value) return
         viewModelScope.launch {
             _isRefreshing.value = true
-            kotlinx.coroutines.delay(300)
+            runCatching { syncOrchestrator.forceSync(setOf("wallets", "transactions")) }
+            delay(300)
             _isRefreshing.value = false
         }
     }
 
-    init {
-        viewModelScope.launch { syncOrchestrator.syncWallets() }
-        viewModelScope.launch {
-            combine(
-                walletRepository.getAllWallets(),
-                transactionRepository.getRecentTransactions(5)
-            ) { wallets, transactions ->
-                _uiState.update { it.copy(
-                    wallets = wallets,
-                    totalBalance = wallets.filter { it.type == "Physical" || it.type == "Mobile Banking" }.sumOf { w -> w.balance },
-                    recentTransactions = transactions,
-                    isLoading = false
-                ) }
-            }.collect()
-        }
-    }
-
-    private var currentPagingSource: androidx.paging.PagingSource<Int, com.nazrul.nextrack.core.domain.model.Transaction>? = null
-
-    val transactions = Pager(
-        config = PagingConfig(pageSize = 30, prefetchDistance = 15, initialLoadSize = 60),
-        pagingSourceFactory = {
-            val filter = _filter.value
-            val isTransferFilter = filter.transactionTypes.any { it.equals("Transfer", ignoreCase = true) }
-            transactionRepository.getTransactionsFilteredPaged(
-                query = filter.query.takeIf { it.isNotBlank() },
-                categories = if (isTransferFilter) listOf("Transfer In", "Transfer Out")
-                    else filter.categories.toList().takeIf { it.isNotEmpty() },
-                types = if (isTransferFilter) null
-                    else filter.transactionTypes.toList().takeIf { it.isNotEmpty() },
-                walletIds = filter.walletIds.toList().takeIf { it.isNotEmpty() },
-                startDate = filter.startDate,
-                endDate = filter.endDate,
-                minAmount = filter.minAmount,
-                maxAmount = filter.maxAmount
-            ).also { currentPagingSource = it }
-        }
-    ).flow.cachedIn(viewModelScope)
-
-    init {
-        viewModelScope.launch {
-            _filter.drop(1).collect {
-                currentPagingSource?.invalidate()
-            }
-        }
-    }
-
-    fun updateSearchQuery(query: String) {
-        _filter.update { it.copy(query = query) }
-    }
-
-    fun setTypeFilter(types: Set<String>) {
-        _filter.update { it.copy(transactionTypes = types) }
-    }
-
-    fun setDateRange(start: Long?, end: Long?) {
-        _filter.update { it.copy(startDate = start, endDate = end) }
-    }
+    fun updateSearchQuery(query: String) { _filter.update { it.copy(query = query) } }
+    fun setTypeFilter(types: Set<String>) { _filter.update { it.copy(transactionTypes = types) } }
+    fun setDateRange(start: Long?, end: Long?) { _filter.update { it.copy(startDate = start, endDate = end) } }
 
     fun deleteWallet(wallet: Wallet) {
         viewModelScope.launch {
-            walletRepository.deleteWallet(wallet)
-            com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Wallet deleted")
+            val hasTxn = transactionRepository.getTransactionsByWallet(wallet.id, limit = 1).first().isNotEmpty()
+            if (hasTxn) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Cannot delete wallet with transactions")
+            } else {
+                walletRepository.deleteWallet(wallet)
+                com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Wallet deleted")
+            }
         }
     }
 
@@ -119,22 +111,21 @@ class WalletViewModel @Inject constructor(
 
     fun addWallet(name: String, type: String, accountNumber: String?, initialBalance: Double) {
         viewModelScope.launch {
-            val id = walletRepository.insertWallet(
-                Wallet(
-                    name = name,
-                    type = type,
-                    accountNumber = accountNumber,
-                    balance = initialBalance,
-                    initialBalance = initialBalance,
-                    isRemovable = type != "Physical"
+            try {
+                val id = walletRepository.insertWallet(
+                    Wallet(name = name, type = type, accountNumber = accountNumber,
+                        balance = initialBalance, initialBalance = initialBalance,
+                        isRemovable = type != "Physical")
                 )
-            )
-            val wallet = walletRepository.getWalletById(id) ?: return@launch
-            val imported = walletSmsImporter.importForWallet(wallet)
-            if (imported > 0) {
-                reconciliationScheduler.reconcileNow()
+                val wallet = walletRepository.getWalletById(id) ?: return@launch
+                val imported = walletSmsImporter.importForWallet(wallet)
+                if (imported > 0) reconciliationScheduler.reconcileNow()
+                com.nazrul.nextrack.core.ui.components.ToastChannel.success("Wallet added • $name")
+            } catch (e: android.database.sqlite.SQLiteFullException) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Device storage is full. Please free up space.")
+            } catch (e: Exception) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add wallet: ${e.message}")
             }
-            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Wallet added • $name")
         }
     }
 }

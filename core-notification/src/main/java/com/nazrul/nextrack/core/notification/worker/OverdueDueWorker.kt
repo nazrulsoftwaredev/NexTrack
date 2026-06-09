@@ -23,8 +23,8 @@ class OverdueDueWorker @AssistedInject constructor(
 
         if (overdueCount > 0) {
             notificationHelper.showNotification(
-                title = "Overdue Dues",
-                content = "You have $overdueCount overdue payments pending."
+                title = "Overdue Payments",
+                content = "$overdueCount payment(s) are overdue"
             )
         }
 

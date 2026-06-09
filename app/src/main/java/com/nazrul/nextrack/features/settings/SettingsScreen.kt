@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -24,9 +26,15 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nazrul.nextrack.core.domain.model.AppSettings
+import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
+import com.nazrul.nextrack.core.ui.components.AppButton
+import com.nazrul.nextrack.core.ui.components.textField.AppTextField
+import com.nazrul.nextrack.core.ui.components.textField.SearchSuggestionTextField
+import com.nazrul.nextrack.core.ui.components.SuggestionItem
+import com.nazrul.nextrack.core.ui.components.SuggestionItemData
 import com.nazrul.nextrack.core.ui.theme.*
 
 @Composable
@@ -41,6 +49,7 @@ fun SettingsScreen(
     onNavigateToDataStorage: () -> Unit,
     onNavigateToAppearance: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    onNavigateToQuickDue: () -> Unit,
     onLogout: () -> Unit
 ) {
     val colors = NexTheme.colors
@@ -90,6 +99,7 @@ fun SettingsScreen(
                     NavigationRow(Icons.Default.Notifications, "Notifications", "Alerts & reminders", onNavigateToNotifications)
                     NavigationRow(Icons.Default.Sms, "SMS Automation", "Auto-import & scanning", onNavigateToSmsAutomation)
                     NavigationRow(Icons.Default.Palette, "Appearance", "Currency & theme", onNavigateToAppearance)
+                    NavigationRow(Icons.Default.Flag, "Quick Due", "Due store & item settings", onNavigateToQuickDue)
                 }
             }
 
@@ -166,7 +176,7 @@ fun AboutSettingsScreen(
 }
 
 @Composable
-fun NotificationSettingsScreen(
+fun NotificationPreferencesScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -180,7 +190,7 @@ fun NotificationSettingsScreen(
     NexTrackScaffold(
         topBar = {
             AppTopBar(
-                title = "Notifications",
+                title = "Notification Settings",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)
@@ -220,7 +230,7 @@ fun NotificationSettingsScreen(
                 ToggleRow(Icons.Default.Summarize, "Daily Summary", "Financial digest at ${formatTime(settings.summaryHour, settings.summaryMinute)}", settings.dailySummary) {
                     viewModel.updateSettings { it.copy(dailySummary = !it.dailySummary) }
                 }
-                ToggleRow(Icons.Default.Alarm, "Reminders", "Due dates & goal milestones", settings.reminders) {
+                ToggleRow(Icons.Default.Alarm, "Reminders", "Upcoming works, workflows, dues & goals", settings.reminders) {
                     viewModel.updateSettings { it.copy(reminders = !it.reminders) }
                 }
                 ToggleRow(Icons.Default.EventBusy, "Overdue Alerts", "Notify for passed deadlines", settings.overdueDueAlerts) {
@@ -298,10 +308,9 @@ fun DataStorageSettingsScreen(
     val radius = NexTheme.radius
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val showCacheToast by viewModel.showCacheClearedToast.collectAsStateWithLifecycle()
-    val showResetToast by viewModel.showImportResetToast.collectAsStateWithLifecycle()
-    var showClearCacheDialog by remember { mutableStateOf(false) }
-    var showResetDialog by remember { mutableStateOf(false) }
+    val showDataClearedToast by viewModel.showDataClearedToast.collectAsStateWithLifecycle()
+    
+    var showClearDataDialog by remember { mutableStateOf(false) }
 
     NexTrackScaffold(
         topBar = {
@@ -315,16 +324,16 @@ fun DataStorageSettingsScreen(
             )
         },
         snackbarHost = {
-            if (showCacheToast || showResetToast) {
+            if (showDataClearedToast) {
                 Snackbar(
                     modifier = Modifier.padding(spacing.lg),
                     containerColor = colors.success,
                     contentColor = Color.White,
                     shape = RoundedCornerShape(radius.md)
                 ) {
-                    Text(if (showCacheToast) "SMS cache cleared" else "Import state reset")
+                    Text("All application data cleared")
                 }
-                LaunchedEffect(showCacheToast, showResetToast) {
+                LaunchedEffect(showDataClearedToast) {
                     kotlinx.coroutines.delay(2000)
                     viewModel.dismissToast()
                 }
@@ -348,21 +357,24 @@ fun DataStorageSettingsScreen(
             Spacer(Modifier.height(spacing.xxl))
 
             SettingsSection(title = "Danger Zone") {
-                ActionRow(Icons.Default.ClearAll, "Clear SMS Cache", "Remove cached parse results", "Clear") {
-                    showClearCacheDialog = true
-                }
-                ActionRow(Icons.Default.RestartAlt, "Reset Import State", "Re-scan all inbox messages", "Reset") {
-                    showResetDialog = true
+                ActionRow(Icons.Default.DeleteForever, "Clear All Data", "Wipe all local database tables", "Wipe") {
+                    showClearDataDialog = true
                 }
             }
         }
     }
 
-    if (showClearCacheDialog) {
-        ConfirmDialog("Clear SMS Cache?", "Removes all cached parse results. Messages will be re-parsed.", "Clear", { showClearCacheDialog = false; viewModel.clearSmsCache() }, { showClearCacheDialog = false })
-    }
-    if (showResetDialog) {
-        ConfirmDialog("Reset Import State?", "Clears last-imported date. All SMS will be re-processed.", "Reset", { showResetDialog = false; viewModel.resetImportState() }, { showResetDialog = false })
+    if (showClearDataDialog) {
+        ConfirmDialog(
+            "Wipe All Data?", 
+            "This will permanently delete all local transactions, contacts, and work logs. THIS CANNOT BE UNDONE.", 
+            "Wipe Everything", 
+            { 
+                showClearDataDialog = false
+                viewModel.clearAllData() 
+            }, 
+            { showClearDataDialog = false }
+        )
     }
 }
 
@@ -400,7 +412,7 @@ fun AppearanceSettingsScreen(
                     icon = Icons.Default.DarkMode,
                     title = "Theme Mode",
                     currentValue = settings.themeMode,
-                    options = listOf("System", "Light", "Dark", "Amoled")
+                    options = listOf("System", "Light", "Dark")
                 ) { value ->
                     viewModel.updateSettings { it.copy(themeMode = value) }
                 }
@@ -442,16 +454,40 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
             title.uppercase(),
             style = MaterialTheme.typography.labelSmall,
             color = colors.textMuted,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.sp,
-            modifier = Modifier.padding(bottom = spacing.sm)
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            modifier = Modifier.padding(start = spacing.sm, bottom = spacing.sm)
         )
         Surface(
-            shape = RoundedCornerShape(NexTheme.radius.lg),
+            shape = RoundedCornerShape(radius.lg),
             color = colors.surface,
+            border = BorderStroke(1.dp, colors.border.copy(alpha = 0.8f))
         ) {
             Column(Modifier.fillMaxWidth().padding(vertical = spacing.xs), content = content)
         }
+    }
+}
+
+@Composable
+private fun IconBackdrop(
+    icon: ImageVector,
+    containerColor: Color,
+    iconColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(containerColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
@@ -462,17 +498,18 @@ private fun ToggleRow(
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onToggle).padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = if (enabled) colors.textSecondary else colors.textMuted, modifier = Modifier.size(spacing.xl))
+        val containerColor = if (enabled) colors.primary.copy(alpha = 0.10f) else colors.border.copy(alpha = 0.5f)
+        val iconColor = if (enabled) colors.primary else colors.textMuted
+        IconBackdrop(icon = icon, containerColor = containerColor, iconColor = iconColor)
         Spacer(Modifier.width(spacing.md))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = if (enabled) colors.textPrimary else colors.textMuted)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = if (enabled) colors.textMuted else colors.textMuted)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = if (enabled) colors.textPrimary else colors.textMuted, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
         }
         Spacer(Modifier.width(spacing.sm))
         Switch(
@@ -489,15 +526,14 @@ private fun ToggleRow(
 private fun ValueRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.textSecondary, modifier = Modifier.size(spacing.xl))
+        IconBackdrop(icon = icon, containerColor = colors.primary.copy(alpha = 0.10f), iconColor = colors.primary)
         Spacer(Modifier.width(spacing.md))
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
         Text(value, style = MaterialTheme.typography.bodyMedium, color = colors.primary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.width(spacing.xs))
         Icon(Icons.Default.Edit, null, tint = colors.textMuted, modifier = Modifier.size(spacing.lg))
@@ -508,16 +544,18 @@ private fun ValueRow(icon: ImageVector, title: String, value: String, onClick: (
 private fun NavigationRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.textSecondary, modifier = Modifier.size(spacing.xl))
+        val isLogout = title == "Logout"
+        val containerColor = if (isLogout) colors.error.copy(alpha = 0.10f) else colors.primary.copy(alpha = 0.10f)
+        val iconColor = if (isLogout) colors.error else colors.primary
+        IconBackdrop(icon = icon, containerColor = containerColor, iconColor = iconColor)
         Spacer(Modifier.width(spacing.md))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = if (isLogout) colors.error else colors.textPrimary, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
         }
         Icon(Icons.Default.ChevronRight, null, tint = colors.textMuted, modifier = Modifier.size(spacing.xl))
@@ -534,19 +572,21 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String, button
         Modifier.fillMaxWidth().padding(horizontal = spacing.lg, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.warning, modifier = Modifier.size(spacing.xl))
+        val isWipe = title.contains("Clear") || title.contains("Wipe")
+        val accentColor = if (isWipe) colors.error else colors.warning
+        IconBackdrop(icon = icon, containerColor = accentColor.copy(alpha = 0.10f), iconColor = accentColor)
         Spacer(Modifier.width(spacing.md))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
         }
         Spacer(Modifier.width(spacing.sm))
         OutlinedButton(
             onClick = onClick,
             shape = RoundedCornerShape(radius.sm),
-            border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.4f)),
+            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f)),
             contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.warning)
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = accentColor)
         ) {
             Text(buttonText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
         }
@@ -557,15 +597,14 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String, button
 private fun InfoRow(icon: ImageVector, title: String, value: String) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     Row(
         Modifier.fillMaxWidth().padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.textMuted, modifier = Modifier.size(spacing.xl))
+        IconBackdrop(icon = icon, containerColor = colors.secondary.copy(alpha = 0.10f), iconColor = colors.secondary)
         Spacer(Modifier.width(spacing.md))
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
         Text(value, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
     }
 }
@@ -574,16 +613,15 @@ private fun InfoRow(icon: ImageVector, title: String, value: String) {
 private fun DropdownRow(icon: ImageVector, title: String, currentValue: String, options: List<String>, onSelect: (String) -> Unit) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
 
     var expanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clickable { expanded = true }.padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = colors.textSecondary, modifier = Modifier.size(spacing.xl))
+        IconBackdrop(icon = icon, containerColor = colors.primary.copy(alpha = 0.10f), iconColor = colors.primary)
         Spacer(Modifier.width(spacing.md))
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
         Box {
             Text(currentValue, style = MaterialTheme.typography.bodyMedium, color = colors.primary, fontWeight = FontWeight.Medium)
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -695,3 +733,225 @@ private fun formatTime(hour: Int, minute: Int): String {
     val amPm = if (hour >= 12) "PM" else "AM"
     return "$h:${minute.toString().padStart(2, '0')} $amPm"
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QuickDueSettingsScreen(
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val contacts by viewModel.allContacts.collectAsStateWithLifecycle()
+
+    var selectedStoreId by remember { mutableStateOf(0L) }
+    var selectedStoreName by remember { mutableStateOf("") }
+    var storeQuery by remember { mutableStateOf("") }
+    var showSuggestions by remember { mutableStateOf(false) }
+
+    var itemName by remember { mutableStateOf("") }
+    var itemPrice by remember { mutableStateOf("") }
+
+    // Sync state when settings are loaded
+    LaunchedEffect(settings, contacts) {
+        if (selectedStoreId == 0L && settings.quickDueStoreId != 0L) {
+            selectedStoreId = settings.quickDueStoreId
+            val matched = contacts.find { it.id == settings.quickDueStoreId }
+            if (matched != null) {
+                selectedStoreName = matched.name
+                storeQuery = matched.name
+            }
+        }
+        if (itemName.isEmpty()) {
+            itemName = settings.quickDueItemName
+        }
+        if (itemPrice.isEmpty() && settings.quickDueItemPrice > 0.0) {
+            itemPrice = settings.quickDueItemPrice.toString()
+        }
+    }
+
+    val filteredContacts by remember(storeQuery, contacts) {
+        derivedStateOf {
+            if (storeQuery.isBlank()) contacts.take(6)
+            else contacts.filter { it.name.contains(storeQuery, true) }.take(8)
+        }
+    }
+
+    NexTrackScaffold(
+        topBar = {
+            AppTopBar(
+                title = "Quick Due Settings",
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            Surface(
+                color = colors.surface,
+                tonalElevation = 8.dp,
+                shadowElevation = 8.dp,
+                modifier = Modifier.imePadding()
+            ) {
+                AppButton(
+                    text = "Save Settings",
+                    enabled = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.lg, vertical = spacing.md)
+                        .navigationBarsPadding()
+                        .height(56.dp),
+                    onClick = {
+                        val price = itemPrice.toDoubleOrNull() ?: 0.0
+                        if (selectedStoreId == 0L) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a store")
+                        } else if (itemName.isBlank()) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Item name cannot be empty")
+                        } else if (price <= 0.0) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Item price must be greater than zero")
+                        } else {
+                            viewModel.updateSettings {
+                                it.copy(
+                                    quickDueStoreId = selectedStoreId,
+                                    quickDueItemName = itemName.trim(),
+                                    quickDueItemPrice = price
+                                )
+                            }
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Quick Due configured successfully")
+                            onBack()
+                        }
+                    }
+                )
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screenPadding)
+                .padding(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg)
+        ) {
+            Spacer(Modifier.height(spacing.sm))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(radius.xl),
+                color = colors.primary.copy(alpha = 0.08f)
+            ) {
+                Column(
+                    modifier = Modifier.padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text(
+                        text = "Quick Due Add",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primary
+                    )
+                    Text(
+                        text = "Configure a store and item that you frequently add to. When clicking 'Quick Due Add' on your dashboard, this item will automatically be added.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted
+                    )
+                }
+            }
+
+            // Store Selection
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = "Select Due Store",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                SearchSuggestionTextField(
+                    value = if (selectedStoreId != 0L && storeQuery == selectedStoreName) selectedStoreName else storeQuery,
+                    onValueChange = {
+                        storeQuery = it
+                        if (it != selectedStoreName) {
+                            selectedStoreId = 0L
+                            selectedStoreName = ""
+                        }
+                        showSuggestions = true
+                    },
+                    label = "Store/Company Name",
+                    placeholder = "Search contact...",
+                    showSuggestions = showSuggestions && selectedStoreId == 0L,
+                    onSuggestionsDismiss = { showSuggestions = false },
+                    suggestions = {
+                        filteredContacts.forEach { contact ->
+                            SuggestionItem(
+                                suggestion = SuggestionItemData(
+                                    id = contact.id.toString(),
+                                    title = contact.name,
+                                    subtitle = contact.relationshipType,
+                                    color = colors.primary
+                                ),
+                                onClick = {
+                                    selectedStoreId = contact.id
+                                    selectedStoreName = contact.name
+                                    storeQuery = contact.name
+                                    showSuggestions = false
+                                }
+                            )
+                        }
+                    },
+                    leadingIcon = Icons.Default.Store
+                )
+            }
+
+            // Item Name
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = "Item Name",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                AppTextField(
+                    value = itemName,
+                    onValueChange = { itemName = it },
+                    label = "Item Name",
+                    placeholder = "e.g. Weekly Grocery, DESCO Bill",
+                    leadingIcon = { Icon(Icons.Default.Label, null, tint = colors.textSecondary) }
+                )
+            }
+
+            // Item Price
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = "Unit Price",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                AppTextField(
+                    value = itemPrice,
+                    onValueChange = { itemPrice = it },
+                    label = "Price",
+                    placeholder = "e.g. 500",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    leadingIcon = { Icon(Icons.Default.AttachMoney, null, tint = colors.textSecondary) }
+                )
+            }
+        }
+    }
+}
+

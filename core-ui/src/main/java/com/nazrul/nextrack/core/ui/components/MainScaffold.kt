@@ -14,6 +14,7 @@ fun NexTrackScaffold(
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    contentWindowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
     content: @Composable (PaddingValues) -> Unit
 ) {
     Scaffold(
@@ -23,7 +24,7 @@ fun NexTrackScaffold(
         snackbarHost = snackbarHost,
         floatingActionButton = floatingActionButton,
         containerColor = NexTheme.colors.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        contentWindowInsets = contentWindowInsets,
         content = content
     )
 }

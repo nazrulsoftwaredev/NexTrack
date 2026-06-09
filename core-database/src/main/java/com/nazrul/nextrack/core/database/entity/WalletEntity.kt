@@ -9,10 +9,10 @@ data class WalletEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val name: String,
-    val type: String, // PHYSICAL, MFS, BANK
+    val type: String,
     val accountNumber: String? = null,
-    val initialBalance: Double = 0.0,
-    val balance: Double = 0.0,
+    val initialBalance: Long = 0,
+    val balance: Long = 0,
     val isDefault: Boolean = false,
     val isRemovable: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),

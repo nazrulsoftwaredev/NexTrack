@@ -26,6 +26,7 @@ import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppDropdown
 import com.nazrul.nextrack.core.ui.components.textField.AppTextField
 import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import kotlinx.coroutines.delay
 
 @Composable
@@ -60,7 +61,7 @@ fun WalletSmallCard(
                 maxLines = 1
             )
             Text(
-                text = "৳${wallet.balance}",
+                text = wallet.balance.formatToBDT(),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
                 fontSize = 10.sp

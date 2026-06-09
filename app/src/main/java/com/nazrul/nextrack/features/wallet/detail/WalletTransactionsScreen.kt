@@ -10,15 +10,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.ui.components.*
+import com.nazrul.nextrack.core.ui.components.items.AppTransactionItem
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT

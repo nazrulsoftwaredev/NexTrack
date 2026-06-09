@@ -1,7 +1,9 @@
 package com.nazrul.nextrack.core.sync.firestore
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import com.nazrul.nextrack.core.database.AppDatabase
 import com.nazrul.nextrack.core.database.dao.SyncMetadataDao
 import com.nazrul.nextrack.core.database.entity.*
@@ -18,8 +20,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.tasks.await
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,31 +36,39 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     private val uploadManager: UploadManager,
     private val downloadManager: DownloadManager,
     private val retryManager: RetryManager,
-    private val syncMetadataDao: SyncMetadataDao
+    private val syncMetadataDao: SyncMetadataDao,
+    private val safeInsert: SafeInsertHelper
 ) : FirestoreSyncRepository {
 
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     override val syncStatus: Flow<SyncStatus> = _syncStatus.asStateFlow()
 
-    private var scope: CoroutineScope? = null
+    // Explicitly safe atomic scope holding reference for multi-threaded access layers
+    private val activeCoroutineScope = AtomicReference<CoroutineScope?>(null)
 
     private fun requireUid(): String =
-        firebaseAuth.currentUser?.uid ?: throw IllegalStateException("Not authenticated")
+        firebaseAuth.currentUser?.uid ?: throw IllegalStateException("Operation failed: User authentication missing")
 
-    private fun ensureScope(): CoroutineScope {
-        if (scope == null) {
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private fun obtainThreadSafeScope(): CoroutineScope {
+        while (true) {
+            val currentScope = activeCoroutineScope.get()
+            if (currentScope != null) return currentScope
+            val newScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            if (activeCoroutineScope.compareAndSet(null, newScope)) {
+                return newScope
+            } else {
+                newScope.cancel()
+            }
         }
-        return scope!!
     }
 
     // --- Public API ---
 
-    override suspend fun backupToFirestore(): Result<Unit> {
-        val uid = requireUid()
-        _syncStatus.value = SyncStatus.Uploading("all", 0f)
+    override suspend fun backupToFirestore(): Result<Unit> = withContext(Dispatchers.IO) {
+        val uid = runCatching { requireUid() }.getOrElse { return@withContext Result.failure(it) }
+        _syncStatus.value = SyncStatus.Uploading(ALL_COLLECTIONS_IDENTIFIER, 0f)
 
-        return try {
+        return@withContext try {
             val batches = buildUploadBatches()
             uploadManager.uploadAll(uid, batches, _syncStatus).getOrThrow()
             uploadManager.processPendingQueue(uid)
@@ -66,22 +78,19 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             _syncStatus.value = SyncStatus.Success(now)
             Result.success(Unit)
         } catch (e: Exception) {
-            Timber.e(e, "Backup failed")
-            _syncStatus.value = SyncStatus.Error(SyncErrorInfo(
-                message = e.message ?: "Backup failed",
-                cause = e
-            ))
+            Timber.e(e, "Cloud backup execution failure triggered")
+            _syncStatus.value = SyncStatus.Error(SyncErrorInfo(message = e.message ?: "Backup failed", cause = e))
             Result.failure(e)
         }
     }
 
-    override suspend fun restoreFromFirestore(): Result<Unit> {
-        val uid = requireUid()
-        _syncStatus.value = SyncStatus.Downloading("all", 0f)
+    override suspend fun restoreFromFirestore(): Result<Unit> = withContext(Dispatchers.IO) {
+        val uid = runCatching { requireUid() }.getOrElse { return@withContext Result.failure(it) }
+        _syncStatus.value = SyncStatus.Downloading(ALL_COLLECTIONS_IDENTIFIER, 0f)
 
-        return try {
-            // Stop listeners during restore to prevent race conditions
+        return@withContext try {
             listenerManager.stopAll()
+            safeInsert.clearCaches()
 
             downloadManager.safeRestore(uid, buildRestoreConfigs(), _syncStatus).getOrThrow()
 
@@ -89,21 +98,17 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             _syncStatus.value = SyncStatus.Success(now)
             Result.success(Unit)
         } catch (e: Exception) {
-            Timber.e(e, "Restore failed")
-            _syncStatus.value = SyncStatus.Error(SyncErrorInfo(
-                message = e.message ?: "Restore failed",
-                cause = e
-            ))
+            Timber.e(e, "Cloud restoration pipeline broken down")
+            _syncStatus.value = SyncStatus.Error(SyncErrorInfo(message = e.message ?: "Restore failed", cause = e))
             Result.failure(e)
         }
     }
 
-    override suspend fun initialSync(): Result<Unit> {
-        val uid = requireUid()
-        _syncStatus.value = SyncStatus.Downloading("all", 0f)
+    override suspend fun initialSync(): Result<Unit> = withContext(Dispatchers.IO) {
+        val uid = runCatching { requireUid() }.getOrElse { return@withContext Result.failure(it) }
+        _syncStatus.value = SyncStatus.Downloading(ALL_COLLECTIONS_IDENTIFIER, 0f)
 
-        return try {
-            // Download in FK dependency order
+        return@withContext try {
             val configs = buildDownloadConfigs()
             configs.forEach { config ->
                 downloadManager.downloadFull(uid, config, _syncStatus)
@@ -113,35 +118,28 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
             _syncStatus.value = SyncStatus.Success(now)
             Result.success(Unit)
         } catch (e: Exception) {
-            Timber.e(e, "Initial sync failed")
-            _syncStatus.value = SyncStatus.Error(SyncErrorInfo(
-                message = e.message ?: "Initial sync failed",
-                cause = e
-            ))
+            Timber.e(e, "Initial down-link replication flow broken down")
+            _syncStatus.value = SyncStatus.Error(SyncErrorInfo(message = e.message ?: "Initial sync failed", cause = e))
             Result.failure(e)
         }
     }
 
     override fun startRealtimeSync() {
         val uid = firebaseAuth.currentUser?.uid ?: return
-
-        // Don't restart if already syncing for this user
         if (listenerManager.isActive && listenerManager.activeSessionUid == uid) return
 
-        val activeScope = ensureScope()
-
+        val activeScope = obtainThreadSafeScope()
         activeScope.launch {
-            // Only download wallet + network_entities for immediate dashboard display
             try {
                 val configs = buildDownloadConfigs()
-                val critical = configs.filter {
+                val criticalConfigs = configs.filter {
                     it.collection in setOf(FirestoreConstants.WALLETS, FirestoreConstants.NETWORK_ENTITIES)
                 }
-                critical.forEach { downloadManager.downloadFull(uid, it, _syncStatus) }
+                criticalConfigs.forEach { downloadManager.downloadFull(uid, it, _syncStatus) }
             } catch (e: Exception) {
-                Timber.e(e, "Critical sync failed")
+                Timber.e(e, "Dashboard critical core sync initialization failed")
             }
-            // Start listeners for real-time changes (lightweight)
+
             if (firebaseAuth.currentUser?.uid == uid) {
                 listenerManager.startListeners(uid, activeScope, buildListenerConfigs())
             }
@@ -152,100 +150,83 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
         listenerManager.stopAll()
     }
 
-    override suspend fun deleteAllUserData(): Result<Unit> {
-        val uid = requireUid()
-        return try {
-            val userDoc = firestore.collection(FirestoreConstants.USERS_COLLECTION).document(uid)
-            val collections = ALL_COLLECTIONS + FirestoreConstants.METADATA
+    override suspend fun deleteAllUserData(): Result<Unit> = withContext(Dispatchers.IO) {
+        val uid = runCatching { requireUid() }.getOrElse { return@withContext Result.failure(it) }
+        return@withContext try {
+            listenerManager.stopAll()
 
-            collections.forEach { col ->
-                val docs = userDoc.collection(col).get().await()
-                docs.documents.chunked(500).forEach { chunk ->
-                    val batch = firestore.batch()
-                    chunk.forEach { batch.delete(it.reference) }
-                    batch.commit().await()
+            val userDoc = firestore.collection(FirestoreConstants.USERS_COLLECTION).document(uid)
+            val processingCollectionsList = ALL_COLLECTIONS + FirestoreConstants.METADATA
+
+            processingCollectionsList.forEach { collectionName ->
+                val documentsSnapshot = userDoc.collection(collectionName).get().await()
+                documentsSnapshot.documents.chunked(FIRESTORE_MAX_BATCH_SIZE).forEach { chunk ->
+                    val writeBatch = firestore.batch()
+                    chunk.forEach { writeBatch.delete(it.reference) }
+                    writeBatch.commit().await()
                 }
             }
 
             userDoc.delete().await()
+
+            safeInsert.clearCaches()
+
             Result.success(Unit)
         } catch (e: Exception) {
-            Timber.e(e, "Failed to delete user data")
+            Timber.e(e, "Failed to purge user transactional footprint from Firestore")
             Result.failure(e)
         }
     }
 
     fun destroy() {
         listenerManager.stopAll()
-        scope?.cancel()
-        scope = null
+        safeInsert.clearCaches()
+        activeCoroutineScope.getAndSet(null)?.also { targetScope ->
+            targetScope.cancel()
+        }
     }
 
     // --- Configuration builders ---
 
     private suspend fun buildUploadBatches(): List<UploadBatch> = listOf(
-        UploadBatch(FirestoreConstants.WALLETS,
-            database.walletDao().getAllWallets().first().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.NETWORK_ENTITIES,
-            database.networkDao().getAllEntities().first().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.WORK_LOGS,
-            database.workLogDao().getAllWorkLogs().first().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.TRANSACTIONS,
-            database.transactionDao().getAllTransactions().first().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.DUES,
-            database.dueDao().getAllDuesWithPayments().first().map { it.due.id.toString() to it.due.toMap() }),
-        UploadBatch(FirestoreConstants.DUE_ITEMS,
-            database.dueDao().getAllDuesWithPayments().first().flatMap { dueWP ->
-                database.dueDao().getItemsForDue(dueWP.due.id).first().map { it.id.toString() to it.toMap() }
-            }),
-        UploadBatch(FirestoreConstants.DUE_PAYMENTS,
-            database.dueDao().getAllDuesWithPayments().first().flatMap { dueWP ->
-                dueWP.payments.map { it.id.toString() to it.toMap() }
-            }),
-        UploadBatch(FirestoreConstants.TIMELINE,
-            database.timelineDao().getAllTimelineEntries().first().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.GOALS,
-            database.goalDao().getAllGoals().first().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.ITEMS,
-            database.itemDao().getAllItems().first().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.NOTIFICATIONS,
-            database.notificationDao().getAllNotifications().first().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.ANALYTICS,
-            database.analyticsDao().getAllAnalytics().first().map { it.key to it.toMap() }),
-        UploadBatch(FirestoreConstants.WORKFLOW_TEMPLATES,
-            database.workflowDao().getAllTemplateEntitiesSync().map { it.id.toString() to it.toMap() }),
-        UploadBatch(FirestoreConstants.WORKFLOW_STEPS,
-            database.workflowDao().getAllTemplateEntitiesSync().flatMap { t ->
-                database.workflowDao().getStepsForTemplateSync(t.id).map { it.id.toString() to it.toMap() }
-            }),
-        UploadBatch(FirestoreConstants.WORK_LOG_STEPS,
-            database.workLogDao().getAllWorkLogs().first().flatMap { wl ->
-                database.workLogStepDao().getStepsForWorkLog(wl.id).first().map { it.id.toString() to it.toMap() }
-            })
+        UploadBatch(FirestoreConstants.WALLETS, database.walletDao().getAllWallets().first().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.NETWORK_ENTITIES, database.networkDao().getAllEntities().first().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.WORK_LOGS, database.workLogDao().getAllWorkLogs().first().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.TRANSACTIONS, database.transactionDao().getAllTransactions().first().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.DUES, database.dueDao().getAllDuesWithPayments().first().map { it.due.id.toString() to it.due.toMap() }),
+        UploadBatch(FirestoreConstants.DUE_ITEMS, database.dueDao().getAllDuesWithPayments().first().flatMap { dueWP ->
+            database.dueDao().getItemsForDue(dueWP.due.id).first().map { it.id.toString() to it.toMap() }
+        }),
+        UploadBatch(FirestoreConstants.DUE_PAYMENTS, database.dueDao().getAllDuesWithPayments().first().flatMap { dueWP ->
+            dueWP.payments.map { it.id.toString() to it.toMap() }
+        }),
+        UploadBatch(FirestoreConstants.TIMELINE, database.timelineDao().getAllTimelineEntries().first().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.GOALS, database.goalDao().getAllGoals().first().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.ITEMS, database.itemDao().getAllItems().first().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.NOTIFICATIONS, database.notificationDao().getAllNotifications().first().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.ANALYTICS, database.analyticsDao().getAllAnalytics().first().map { it.key to it.toMap() }),
+        UploadBatch(FirestoreConstants.WORKFLOW_TEMPLATES, database.workflowDao().getAllTemplateEntitiesSync().map { it.id.toString() to it.toMap() }),
+        UploadBatch(FirestoreConstants.WORKFLOW_STEPS, database.workflowDao().getAllTemplateEntitiesSync().flatMap { t ->
+            database.workflowDao().getStepsForTemplateSync(t.id).map { it.id.toString() to it.toMap() }
+        }),
+        UploadBatch(FirestoreConstants.WORK_LOG_STEPS, database.workLogDao().getAllWorkLogs().first().flatMap { wl ->
+            database.workLogStepDao().getStepsForWorkLog(wl.id).first().map { it.id.toString() to it.toMap() }
+        })
     )
 
     private fun buildDownloadConfigs(): List<DownloadConfig<Any>> = listOf(
-        // Parent entities first (no FK dependencies)
-        downloadConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() }, { database.walletDao().insertWallet(it as WalletEntity) }),
-        downloadConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() }, { database.networkDao().insertEntity(it as NetworkEntity) }),
+        downloadConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() }, { database.walletDao().upsertIfNewer(it as WalletEntity) }),
+        downloadConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() }, { database.networkDao().upsertIfNewer(it as NetworkEntity) }),
         downloadConfig(FirestoreConstants.WORKFLOW_TEMPLATES, { it.toWorkflowTemplateEntity() }, { database.workflowDao().insertTemplate(it as WorkflowTemplateEntity) }),
-        // Child entities (depend on parents) — with FK-safe inserts
-        downloadConfig(FirestoreConstants.WORK_LOGS, { it.toWorkLogEntity() }, { database.workLogDao().upsertIfNewer(it as WorkLogEntity) },
-            dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
-        downloadConfig(FirestoreConstants.TRANSACTIONS, { it.toTransactionEntity() }, { safeInsertTransaction(it as TransactionEntity) },
-            dependsOn = listOf(FirestoreConstants.WALLETS, FirestoreConstants.NETWORK_ENTITIES)),
-        downloadConfig(FirestoreConstants.DUES, { it.toDueEntity() }, { database.dueDao().insertDue(it as DueEntity) },
-            dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
-        downloadConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() }, { database.dueDao().insertDueItem(it as DueItemEntity) },
-            dependsOn = listOf(FirestoreConstants.DUES)),
-        downloadConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() }, { safeInsertDuePayment(it as DuePaymentEntity) },
-            dependsOn = listOf(FirestoreConstants.DUES, FirestoreConstants.WALLETS)),
-        downloadConfig(FirestoreConstants.WORKFLOW_STEPS, { it.toWorkflowStepEntity() }, { safeInsertWorkflowStep(it as WorkflowStepEntity) },
-            dependsOn = listOf(FirestoreConstants.WORKFLOW_TEMPLATES)),
-        downloadConfig(FirestoreConstants.WORK_LOG_STEPS, { it.toWorkLogStepEntity() }, { database.workLogStepDao().insertStep(it as WorkLogStepEntity) },
-            dependsOn = listOf(FirestoreConstants.WORK_LOGS)),
+        downloadConfig(FirestoreConstants.WORK_LOGS, { it.toWorkLogEntity() }, { safeInsert.insertWorkLog(it as WorkLogEntity) }, dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
+        downloadConfig(FirestoreConstants.TRANSACTIONS, { it.toTransactionEntity() }, { safeInsert.insertTransaction(it as TransactionEntity) }, dependsOn = listOf(FirestoreConstants.WALLETS, FirestoreConstants.NETWORK_ENTITIES)),
+        downloadConfig(FirestoreConstants.DUES, { it.toDueEntity() }, { safeInsert.insertDue(it as DueEntity) }, dependsOn = listOf(FirestoreConstants.NETWORK_ENTITIES)),
+        downloadConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() }, { safeInsert.insertDueItem(it as DueItemEntity) }, dependsOn = listOf(FirestoreConstants.DUES)),
+        downloadConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() }, { safeInsert.insertDuePayment(it as DuePaymentEntity) }, dependsOn = listOf(FirestoreConstants.DUES, FirestoreConstants.WALLETS)),
+        downloadConfig(FirestoreConstants.WORKFLOW_STEPS, { it.toWorkflowStepEntity() }, { safeInsert.insertWorkflowStep(it as WorkflowStepEntity) }, dependsOn = listOf(FirestoreConstants.WORKFLOW_TEMPLATES)),
+        downloadConfig(FirestoreConstants.WORK_LOG_STEPS, { it.toWorkLogStepEntity() }, { safeInsert.insertWorkLogStep(it as WorkLogStepEntity) }, dependsOn = listOf(FirestoreConstants.WORK_LOGS)),
         downloadConfig(FirestoreConstants.TIMELINE, { it.toTimelineEntity() }, { database.timelineDao().insertTimelineEntry(it as TimelineEntity) }),
-        downloadConfig(FirestoreConstants.GOALS, { it.toGoalEntity() }, { database.goalDao().insertGoal(it as GoalEntity) }),
+        downloadConfig(FirestoreConstants.GOALS, { it.toGoalEntity() }, { database.goalDao().upsertIfNewer(it as GoalEntity) }),
         downloadConfig(FirestoreConstants.ITEMS, { it.toItemEntity() }, { database.itemDao().insertItem(it as ItemEntity) }),
         downloadConfig(FirestoreConstants.NOTIFICATIONS, { it.toNotificationEntity() }, { database.notificationDao().insertNotification(it as NotificationEntity) }),
         downloadConfig(FirestoreConstants.ANALYTICS, { it.toAnalyticsEntity() }, { database.analyticsDao().insertAnalytics(it as AnalyticsEntity) })
@@ -256,26 +237,26 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     @Suppress("UNCHECKED_CAST")
     private fun <T> downloadConfig(
         collection: String,
-        mapper: (com.google.firebase.firestore.DocumentSnapshot) -> T,
+        mapper: (DocumentSnapshot) -> T,
         insert: suspend (Any) -> Unit,
         dependsOn: List<String> = emptyList()
     ): DownloadConfig<Any> = DownloadConfig(
         collection = collection,
-        mapper = mapper as (com.google.firebase.firestore.DocumentSnapshot) -> Any,
+        mapper = mapper as (DocumentSnapshot) -> Any,
         insert = insert,
         dependsOn = dependsOn
     )
 
     private fun buildListenerConfigs(): List<CollectionListener<Any>> = listOf(
-        listenerConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() }, { database.walletDao().insertWallet(it as WalletEntity) }),
-        listenerConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() }, { database.networkDao().insertEntity(it as NetworkEntity) }),
-        listenerConfig(FirestoreConstants.TRANSACTIONS, { it.toTransactionEntity() }, { safeInsertTransaction(it as TransactionEntity) }),
-        listenerConfig(FirestoreConstants.WORK_LOGS, { it.toWorkLogEntity() }, { database.workLogDao().upsertIfNewer(it as WorkLogEntity) }),
-        listenerConfig(FirestoreConstants.DUES, { it.toDueEntity() }, { database.dueDao().insertDue(it as DueEntity) }),
-        listenerConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() }, { database.dueDao().insertDueItem(it as DueItemEntity) }),
-        listenerConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() }, { safeInsertDuePayment(it as DuePaymentEntity) }),
+        listenerConfig(FirestoreConstants.WALLETS, { it.toWalletEntity() }, { database.walletDao().upsertIfNewer(it as WalletEntity) }),
+        listenerConfig(FirestoreConstants.NETWORK_ENTITIES, { it.toNetworkEntity() }, { database.networkDao().upsertIfNewer(it as NetworkEntity) }),
+        listenerConfig(FirestoreConstants.TRANSACTIONS, { it.toTransactionEntity() }, { safeInsert.insertTransaction(it as TransactionEntity) }),
+        listenerConfig(FirestoreConstants.WORK_LOGS, { it.toWorkLogEntity() }, { safeInsert.insertWorkLog(it as WorkLogEntity) }),
+        listenerConfig(FirestoreConstants.DUES, { it.toDueEntity() }, { safeInsert.insertDue(it as DueEntity) }),
+        listenerConfig(FirestoreConstants.DUE_ITEMS, { it.toDueItemEntity() }, { safeInsert.insertDueItem(it as DueItemEntity) }),
+        listenerConfig(FirestoreConstants.DUE_PAYMENTS, { it.toDuePaymentEntity() }, { safeInsert.insertDuePayment(it as DuePaymentEntity) }),
         listenerConfig(FirestoreConstants.TIMELINE, { it.toTimelineEntity() }, { database.timelineDao().insertTimelineEntry(it as TimelineEntity) }),
-        listenerConfig(FirestoreConstants.GOALS, { it.toGoalEntity() }, { database.goalDao().insertGoal(it as GoalEntity) }),
+        listenerConfig(FirestoreConstants.GOALS, { it.toGoalEntity() }, { database.goalDao().upsertIfNewer(it as GoalEntity) }),
         listenerConfig(FirestoreConstants.ITEMS, { it.toItemEntity() }, { database.itemDao().insertItem(it as ItemEntity) }),
         listenerConfig(FirestoreConstants.NOTIFICATIONS, { it.toNotificationEntity() }, { database.notificationDao().insertNotification(it as NotificationEntity) }),
         listenerConfig(FirestoreConstants.ANALYTICS, { it.toAnalyticsEntity() }, { database.analyticsDao().insertAnalytics(it as AnalyticsEntity) })
@@ -284,84 +265,36 @@ class FirestoreSyncRepositoryImpl @Inject constructor(
     @Suppress("UNCHECKED_CAST")
     private fun <T> listenerConfig(
         collection: String,
-        mapper: (com.google.firebase.firestore.DocumentSnapshot) -> T,
+        mapper: (DocumentSnapshot) -> T,
         onUpsert: suspend (Any) -> Unit
     ): CollectionListener<Any> = CollectionListener(
         collection = collection,
-        mapper = mapper as (com.google.firebase.firestore.DocumentSnapshot) -> Any,
+        mapper = mapper as (DocumentSnapshot) -> Any,
         onUpsert = onUpsert
     )
-
-    // --- FK-safe insert helpers ---
-
-    private val knownWalletIds = mutableSetOf<Long>()
-
-    private suspend fun safeInsertTransaction(tx: TransactionEntity) {
-        ensureWalletExists(tx.walletId)
-        database.transactionDao().insertTransaction(tx)
-    }
-
-    private suspend fun safeInsertDuePayment(payment: DuePaymentEntity) {
-        ensureWalletExists(payment.walletId)
-        repeat(3) { attempt ->
-            try {
-                database.dueDao().insertDuePayment(payment)
-                return
-            } catch (e: android.database.sqlite.SQLiteConstraintException) {
-                if (attempt < 2) kotlinx.coroutines.delay(500L * (attempt + 1))
-            }
-        }
-        Timber.w("Failed to insert due_payment ${payment.id}: due ${payment.dueId} not found after retries")
-    }
-
-    private suspend fun safeInsertWorkflowStep(step: WorkflowStepEntity) {
-        // Retry up to 3 times with delay — template may arrive from its own listener
-        repeat(3) { attempt ->
-            try {
-                database.workflowDao().insertSteps(listOf(step))
-                return
-            } catch (e: Exception) {
-                if (attempt < 2) kotlinx.coroutines.delay(500L * (attempt + 1))
-            }
-        }
-        Timber.w("Failed to insert workflow step ${step.id}: template ${step.templateId} not found after retries")
-    }
-
-    private suspend fun ensureWalletExists(walletId: Long) {
-        if (walletId in knownWalletIds) return
-        // Check DB directly — the wallet may have been created after cache was built
-        val existing = database.walletDao().getWalletById(walletId)
-        if (existing != null) {
-            knownWalletIds.add(walletId)
-            return
-        }
-        // Create placeholder for truly orphaned FK reference
-        database.walletDao().insertWallet(
-            WalletEntity(
-                id = walletId,
-                name = "Deleted Wallet",
-                type = "Unknown",
-                isDefault = false,
-                isRemovable = true,
-                isDeleted = true
-            )
-        )
-        knownWalletIds.add(walletId)
-        Timber.d("Created placeholder wallet $walletId for orphaned reference")
-    }
 
     private suspend fun updateSyncMetadata(uid: String) {
         firestore.collection(FirestoreConstants.USERS_COLLECTION)
             .document(uid)
             .collection(FirestoreConstants.METADATA)
             .document(FirestoreConstants.SYNC_INFO_DOC)
-            .set(mapOf(
-                "lastBackupTimestamp" to System.currentTimeMillis(),
-                "appVersion" to "1.0"
-            ), com.google.firebase.firestore.SetOptions.merge()).await()
+            .set(
+                mapOf(
+                    "lastBackupTimestamp" to System.currentTimeMillis(),
+                    "appVersion" to CLOUD_METADATA_VERSION_STRING
+                ),
+                SetOptions.merge()
+            ).await()
     }
 
     companion object {
+        private const val ALL_COLLECTIONS_IDENTIFIER = "all"
+        private const val CLOUD_METADATA_VERSION_STRING = "1.0"
+
+        private const val FIRESTORE_MAX_BATCH_SIZE = 500
+        private const val MAX_DB_RETRY_ATTEMPTS = 3
+        private const val BASE_RETRY_DELAY_MS = 500L
+
         private val ALL_COLLECTIONS = listOf(
             FirestoreConstants.WALLETS, FirestoreConstants.TRANSACTIONS,
             FirestoreConstants.NETWORK_ENTITIES, FirestoreConstants.WORK_LOGS,

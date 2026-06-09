@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface TimelineRepository {
     fun getAllTimelineEntries(): Flow<List<TimelineEntry>>
+    fun getRecentTimelineEntries(limit: Int): Flow<List<TimelineEntry>>
     fun getTimelineEntriesPaged(type: String? = null, startTime: Long? = null, endTime: Long? = null, search: String? = null): Flow<PagingData<TimelineEntry>>
     fun getDaysWithData(): Flow<Set<Int>>
     suspend fun insertTimelineEntry(entry: TimelineEntry)

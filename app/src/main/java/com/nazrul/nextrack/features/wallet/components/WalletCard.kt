@@ -1,6 +1,7 @@
 package com.nazrul.nextrack.features.wallet.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.ui.components.detectWalletBrand
 import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.util.Locale
 
 @Composable
@@ -38,6 +40,11 @@ fun WalletCard(
             .height(170.dp)
             .clip(RoundedCornerShape(NexTheme.radius.xl))
             .background(cardBackground)
+            .border(
+                1.dp,
+                colors.borderSubtle.copy(alpha = 0.5f),
+                RoundedCornerShape(NexTheme.radius.xl)
+            )
             .padding(spacing.xl)
     ) {
         Column(
@@ -93,7 +100,7 @@ fun WalletCard(
                 }
                 Spacer(modifier = Modifier.height(spacing.xs))
                 Text(
-                    text = "৳${String.format(Locale.getDefault(), "%,.2f", wallet.balance)}",
+                    text = wallet.balance.formatToBDT(),
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold

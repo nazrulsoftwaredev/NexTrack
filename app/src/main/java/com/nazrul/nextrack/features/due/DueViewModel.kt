@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 class DueViewModel @Inject constructor(
@@ -167,6 +166,8 @@ class DueViewModel @Inject constructor(
                 if (subType == PayableSubType.Store) {
                     _navigateToDue.tryEmit(id)
                 }
+            } catch (e: android.database.sqlite.SQLiteFullException) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Device storage is full. Please free up space.")
             } catch (_: Exception) {
                 com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add due")
             }
@@ -198,6 +199,8 @@ class DueViewModel @Inject constructor(
                     }
                 }
                 com.nazrul.nextrack.core.ui.components.ToastChannel.due("Payment recorded • ৳$amount")
+            } catch (e: android.database.sqlite.SQLiteFullException) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Device storage is full. Please free up space.")
             } catch (_: Exception) {
                 com.nazrul.nextrack.core.ui.components.ToastChannel.error("Payment failed")
             }

@@ -21,6 +21,11 @@ import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.DateRangePickerRow
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.theme.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import com.nazrul.nextrack.core.ui.components.LongPressActionSheet
+import com.nazrul.nextrack.core.ui.components.LongPressAction
+import com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog
+import androidx.compose.material.icons.filled.Delete
 import com.nazrul.nextrack.features.common.DueItemDetailModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import java.text.SimpleDateFormat
@@ -41,6 +46,8 @@ fun DueItemsHistoryScreen(
     var fromDate by remember { mutableStateOf<Long?>(null) }
     var toDate by remember { mutableStateOf<Long?>(null) }
     var selectedItemForDetails by remember { mutableStateOf<DueItem?>(null) }
+    var itemForActions by remember { mutableStateOf<DueItem?>(null) }
+    var itemToDelete by remember { mutableStateOf<DueItem?>(null) }
     
     var showFromDatePicker by remember { mutableStateOf(false) }
     var showToDatePicker by remember { mutableStateOf(false) }
@@ -136,7 +143,8 @@ fun DueItemsHistoryScreen(
                             DueItemCard(
                                 item = item,
                                 accentColor = accentColor,
-                                onClick = { selectedItemForDetails = item }
+                                onClick = { selectedItemForDetails = item },
+                                onLongClick = { itemForActions = item }
                             )
                         }
                     }
@@ -204,4 +212,35 @@ fun DueItemsHistoryScreen(
     }
 
     if (selectedItemForDetails != null) DueItemDetailModal(item = selectedItemForDetails!!, onDismiss = { selectedItemForDetails = null })
+
+    itemForActions?.let { item ->
+        LongPressActionSheet(
+            title = item.name,
+            subtitle = "Item Options",
+            actions = listOf(
+                LongPressAction(
+                    label = "Delete Item",
+                    icon = Icons.Default.Delete,
+                    destructive = true,
+                    onClick = {
+                        itemToDelete = item
+                        itemForActions = null
+                    }
+                )
+            ),
+            onDismiss = { itemForActions = null }
+        )
+    }
+
+    itemToDelete?.let { item ->
+        DeleteConfirmDialog(
+            title = "Delete Item?",
+            message = "Are you sure you want to delete '${item.name}'? This cannot be undone.",
+            onConfirm = {
+                viewModel.deleteItem(item)
+                itemToDelete = null
+            },
+            onDismiss = { itemToDelete = null }
+        )
+    }
 }

@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.data.mapper
 
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.model.DueType
 import com.nazrul.nextrack.core.domain.model.PayableSubType
 import com.nazrul.nextrack.core.database.entity.DueEntity
@@ -16,7 +17,7 @@ fun DueEntity.toModel(payments: List<DuePayment> = emptyList(), items: List<DueI
         networkEntityId = networkEntityId,
         type = DueType.valueOf(type),
         subType = subType?.let { PayableSubType.valueOf(it) },
-        totalAmount = totalAmount,
+        totalAmount = Money.toAmount(totalAmount),
         dueDate = dueDate,
         status = status,
         notes = notes,
@@ -26,17 +27,18 @@ fun DueEntity.toModel(payments: List<DuePayment> = emptyList(), items: List<DueI
     )
 }
 
-fun Due.toEntity(): DueEntity {
+fun Due.toEntity(updatedAt: Long = System.currentTimeMillis()): DueEntity {
     return DueEntity(
         id = id,
         networkEntityId = networkEntityId,
         type = type.name,
         subType = subType?.name,
-        totalAmount = totalAmount,
+        totalAmount = Money.toCents(totalAmount),
         dueDate = dueDate,
         status = status,
         notes = notes,
-        workLogId = workLogId
+        workLogId = workLogId,
+        updatedAt = updatedAt
     )
 }
 
@@ -46,7 +48,7 @@ fun DuePaymentEntity.toModel(): DuePayment {
         dueId = dueId,
         walletId = walletId,
         walletName = "",
-        amount = amount,
+        amount = Money.toAmount(amount),
         paidAt = paidAt,
         note = note
     )
@@ -57,7 +59,7 @@ fun DuePayment.toEntity(): DuePaymentEntity {
         id = id,
         dueId = dueId,
         walletId = walletId,
-        amount = amount,
+        amount = Money.toCents(amount),
         paidAt = paidAt,
         note = note
     )
@@ -69,7 +71,7 @@ fun DueItemEntity.toModel(): DueItem {
         dueId = dueId,
         name = name,
         quantity = quantity,
-        unitPrice = unitPrice,
+        unitPrice = Money.toAmount(unitPrice),
         addedAt = addedAt,
         isPaid = isPaid
     )
@@ -81,7 +83,7 @@ fun DueItem.toEntity(): DueItemEntity {
         dueId = dueId,
         name = name,
         quantity = quantity,
-        unitPrice = unitPrice,
+        unitPrice = Money.toCents(unitPrice),
         addedAt = addedAt,
         isPaid = isPaid
     )

@@ -1,10 +1,6 @@
 package com.nazrul.nextrack.core.automation
 
-import com.nazrul.nextrack.core.domain.model.Goal
-import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.WorkLog
-import com.nazrul.nextrack.core.domain.repository.GoalRepository
-import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
 import com.nazrul.nextrack.core.domain.service.AutomationService
 import com.nazrul.nextrack.core.notification.NotificationHelper
@@ -26,16 +22,13 @@ sealed class AutomationEvent {
 /**
  * Fully functional automation engine that:
  * 1. Auto-suggests income when work is completed
- * 2. Auto-contributes to savings goals on income
- * 3. Detects low balance and warns
- * 4. Auto-categorizes transactions from SMS notes
- * 5. Tracks goal progress and notifies milestones
+ * 2. Detects low balance and warns
+ * 3. Auto-categorizes transactions from SMS notes
+ * 4. Tracks goal progress and notifies milestones
  */
 @Singleton
 class AutomationManager @Inject constructor(
     private val walletRepository: WalletRepository,
-    private val goalRepository: GoalRepository,
-    private val transactionRepository: TransactionRepository,
     private val notificationHelper: NotificationHelper
 ) : AutomationService {
 
@@ -50,16 +43,11 @@ class AutomationManager @Inject constructor(
         notificationHelper.notifyWorkCompleted(workLog.title, hours)
     }
 
-    override suspend fun onTransactionCreated(amount: Double, category: String) {
-        _events.emit(AutomationEvent.TransactionDetected(amount, category))
-
-        // Auto-contribute to active savings goals (10% of income)
-        if (category != "Expense") {
-            autoContributeToGoals(amount)
-        }
+    override suspend fun onTransactionCreated(amount: Double, type: String, walletId: Long) {
+        _events.emit(AutomationEvent.TransactionDetected(amount, type))
 
         // Check wallet balance after expense
-        if (category == "Expense") {
+        if (type == "Expense") {
             checkLowBalance()
         }
     }
@@ -68,19 +56,6 @@ class AutomationManager @Inject constructor(
         _events.emit(AutomationEvent.GoalProgressUpdated(goalTitle, progress))
     }
 
-    /**
-     * Auto-contribute 10% of income to the first active (incomplete) goal
-     */
-    private suspend fun autoContributeToGoals(incomeAmount: Double) {
-        val goals = goalRepository.getAllGoals().first()
-        val activeGoal = goals.firstOrNull { !it.isCompleted } ?: return
-        val contribution = incomeAmount * 0.10 // 10% auto-save
-        if (contribution < 1.0) return
-
-        goalRepository.addGoalContribution(activeGoal.id, contribution, 0L)
-        val newProgress = ((activeGoal.currentAmount + contribution) / activeGoal.targetAmount).toFloat()
-        onGoalProgressUpdated(activeGoal.title, newProgress)
-    }
 
     /**
      * Check all wallets for low balance (< 500 BDT)

@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 data class SummaryStats(
     val totalEarnings: Double = 0.0,
     val completedTasks: Int = 0,
+    val inProgressTasks: Int = 0,
+    val otherTasks: Int = 0,
     val totalTasks: Int = 0,
     val focusScore: Int = 0
 )
@@ -100,6 +102,8 @@ class CalendarViewModel @Inject constructor(
         val dailyStats = SummaryStats(
             totalEarnings = dailyLogs.filter { it.status == "Completed" }.sumOf { it.income },
             completedTasks = dailyLogs.count { it.status == "Completed" },
+            inProgressTasks = dailyLogs.count { it.status == "In Progress" },
+            otherTasks = dailyLogs.count { it.status != "Completed" && it.status != "In Progress" },
             totalTasks = dailyLogs.size,
             focusScore = if (dailyLogs.isNotEmpty()) (dailyLogs.count { it.status == "Completed" } * 100 / dailyLogs.size) else 0
         )
@@ -108,6 +112,8 @@ class CalendarViewModel @Inject constructor(
         val monthlyStats = SummaryStats(
             totalEarnings = allLogs.filter { it.status == "Completed" }.sumOf { it.income },
             completedTasks = allLogs.count { it.status == "Completed" },
+            inProgressTasks = allLogs.count { it.status == "In Progress" },
+            otherTasks = allLogs.count { it.status != "Completed" && it.status != "In Progress" },
             totalTasks = allLogs.size,
             focusScore = if (allLogs.isNotEmpty()) (allLogs.count { it.status == "Completed" } * 100 / allLogs.size) else 0
         )

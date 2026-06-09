@@ -5,32 +5,44 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.*
 import com.nazrul.nextrack.core.domain.repository.DueRepository
+import com.nazrul.nextrack.core.domain.repository.NetworkRepository
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
-import com.nazrul.nextrack.core.domain.usecase.network.GetNetworkEntityByIdUseCase
 import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-sealed interface MemberDetailsUiState {
-    object Loading : MemberDetailsUiState
+sealed interface NetworkDetailsUiState {
+    object Loading : NetworkDetailsUiState
     data class Success(
         val entity: NetworkEntity,
         val analytics: MemberAnalytics,
-        val dues: List<Due>,
-        val recentTransactions: List<Transaction>,
+        val activities: List<MemberActivity>,
+        val transactions: List<Transaction>,
         val totalReceivable: Double,
         val totalPayable: Double
-    ) : MemberDetailsUiState
-    data class Error(val message: String) : MemberDetailsUiState
+    ) : NetworkDetailsUiState
+    data class Error(val message: String) : NetworkDetailsUiState
+}
+
+sealed class MemberActivity {
+    abstract val date: Long
+
+    data class Project(val workLog: WorkLog) : MemberActivity() {
+        override val date: Long get() = workLog.date
+    }
+
+    data class Debt(val due: Due) : MemberActivity() {
+        override val date: Long get() = due.dueDate
+    }
 }
 
 @HiltViewModel
-class MemberDetailsViewModel @Inject constructor(
+class NetworkDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val getNetworkEntityByIdUseCase: GetNetworkEntityByIdUseCase,
+    private val networkRepository: NetworkRepository,
     private val dueRepository: DueRepository,
     private val transactionRepository: TransactionRepository,
     private val workLogRepository: WorkLogRepository,
@@ -39,8 +51,8 @@ class MemberDetailsViewModel @Inject constructor(
 
     private val memberId: Long = checkNotNull(savedStateHandle["memberId"])
 
-    private val _uiState = MutableStateFlow<MemberDetailsUiState>(MemberDetailsUiState.Loading)
-    val uiState: StateFlow<MemberDetailsUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow<NetworkDetailsUiState>(NetworkDetailsUiState.Loading)
+    val uiState: StateFlow<NetworkDetailsUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch { syncOrchestrator.syncNetwork() }
@@ -50,29 +62,81 @@ class MemberDetailsViewModel @Inject constructor(
     private fun loadMemberDetails() {
         viewModelScope.launch {
             combine(
-                flow { emit(getNetworkEntityByIdUseCase(memberId)) },
+                networkRepository.getEntityFlow(memberId),
                 dueRepository.getDuesByClient(memberId),
                 transactionRepository.getTransactionsByNetworkEntity(memberId),
                 workLogRepository.getWorkLogsByClient(memberId)
             ) { entity, dues, transactions, workLogs ->
                 if (entity == null) {
-                    MemberDetailsUiState.Error("Member not found")
+                    NetworkDetailsUiState.Error("Member not found")
                 } else {
                     val analytics = computeAnalytics(entity, transactions, workLogs, dues)
                     val totalReceivable = dues.filter { it.type == DueType.Receivable }.sumOf { it.remainingAmount }
                     val totalPayable = dues.filter { it.type == DueType.Payable }.sumOf { it.remainingAmount }
 
-                    MemberDetailsUiState.Success(
-                        entity = entity,
+                    val completedDues = dues.filter { it.isCompleted }
+                    val onTime = completedDues.count { it.paidAmount >= it.totalAmount }
+                    val reliabilityScore = if (completedDues.isNotEmpty()) onTime.toFloat() / completedDues.size else 1.0f
+
+                    val activeWorkLog = workLogs.filter { it.status != "Completed" }.maxByOrNull { it.date }
+                    val latestWorkLog = workLogs.maxByOrNull { it.date }
+                    val relevantWorkLog = activeWorkLog ?: latestWorkLog
+                    val dynamicCurrentProject = relevantWorkLog?.let {
+                        if (it.location.isNotBlank()) "${it.title} — ${it.location}" else it.title
+                    }
+                    val dynamicProjectType = relevantWorkLog?.category
+
+                    val dynamicPaymentStatus = activeWorkLog?.let {
+                        if (it.paidAmount >= it.income) "Paid" else if (it.paidAmount > 0) "Partially Paid" else "Unpaid"
+                    } ?: latestWorkLog?.let {
+                        if (it.paidAmount >= it.income) "Paid" else "Unpaid"
+                    }
+
+                    val dynamicInteractionCount = transactions.size + workLogs.size + dues.size
+                    val dynamicLastContactDate = maxOf(
+                        entity.createdAt,
+                        transactions.maxOfOrNull { it.date } ?: 0L,
+                        workLogs.maxOfOrNull { it.date } ?: 0L,
+                        dues.maxOfOrNull { it.dueDate } ?: 0L
+                    )
+
+                    val dynamicTrustScore = if (completedDues.isNotEmpty()) reliabilityScore else if (entity.trustScore > 0f) entity.trustScore else 1.0f
+                    val dynamicPaymentSpeedScore = if (completedDues.isNotEmpty()) reliabilityScore else if (entity.paymentSpeedScore > 0f) entity.paymentSpeedScore else 1.0f
+                    val dynamicResponseRate = if (entity.responseRate > 0f) entity.responseRate else 1.0f
+                    val dynamicRelationshipStrength = (dynamicTrustScore * 0.6f + (dynamicInteractionCount.coerceAtMost(20) / 20.0f) * 0.4f).coerceIn(0f, 1f)
+
+                    val dynamicBusinessValue = workLogs.sumOf { it.income } + 
+                            transactions.filter { it.type == "Income" && it.workLogId == null }.sumOf { it.amount }
+
+                    val updatedEntity = entity.copy(
+                        totalBusinessValue = dynamicBusinessValue,
+                        currentProject = dynamicCurrentProject,
+                        projectType = dynamicProjectType,
+                        paymentStatus = dynamicPaymentStatus,
+                        interactionCount = dynamicInteractionCount,
+                        lastContactDate = dynamicLastContactDate,
+                        lastInteraction = dynamicLastContactDate,
+                        trustScore = dynamicTrustScore,
+                        responseRate = dynamicResponseRate,
+                        paymentSpeedScore = dynamicPaymentSpeedScore,
+                        relationshipStrength = dynamicRelationshipStrength
+                    )
+
+                    val activities = (dues.map { MemberActivity.Debt(it) } +
+                            workLogs.map { MemberActivity.Project(it) })
+                        .sortedByDescending { it.date }
+
+                    NetworkDetailsUiState.Success(
+                        entity = updatedEntity,
                         analytics = analytics,
-                        dues = dues,
-                        recentTransactions = transactions.take(5),
+                        activities = activities,
+                        transactions = transactions,
                         totalReceivable = totalReceivable,
                         totalPayable = totalPayable
                     )
                 }
             }.catch { e ->
-                _uiState.value = MemberDetailsUiState.Error(e.message ?: "Unknown error")
+                _uiState.value = NetworkDetailsUiState.Error(e.message ?: "Unknown error")
             }.collect {
                 _uiState.value = it
             }

@@ -4,6 +4,7 @@ import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
 import com.nazrul.nextrack.core.database.dao.WalletDao
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.WalletRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
@@ -17,15 +18,18 @@ class WalletRepositoryImpl @Inject constructor(
 ) : WalletRepository {
     override fun getAllWallets(): Flow<List<Wallet>> {
         return combine(dao.getAllWallets(), dao.getComputedBalances()) { wallets, computed ->
-            val balanceMap = computed.associateBy({ it.id }, { it.computedBalance })
-            wallets.map { it.toModel().copy(balance = balanceMap[it.id] ?: it.balance) }
+            val balanceMap = computed.associateBy({ it.id }, { Money.toAmount(it.computedBalance) })
+            wallets.map { entity ->
+                val model = entity.toModel()
+                model.copy(balance = balanceMap[entity.id] ?: model.balance)
+            }
         }
     }
 
     override suspend fun getWalletById(id: Long): Wallet? {
         val wallet = dao.getWalletById(id)?.toModel() ?: return null
         val computed = dao.getComputedBalanceForWallet(id) ?: return wallet
-        return wallet.copy(balance = computed)
+        return wallet.copy(balance = Money.toAmount(computed))
     }
 
     override suspend fun insertWallet(wallet: Wallet): Long {
@@ -42,13 +46,15 @@ class WalletRepositoryImpl @Inject constructor(
 
     override suspend fun deleteWallet(wallet: Wallet) {
         if (wallet.isRemovable) {
-            dao.deleteWallet(wallet.toEntity())
+            dao.softDeleteWallet(wallet.id)
             syncTrigger.onDataDeleted("wallets", wallet.id.toString())
         }
     }
 
     private fun Wallet.toSyncMap(): Map<String, Any?> = mapOf(
         "id" to id, "name" to name, "type" to type,
-        "accountNumber" to accountNumber, "balance" to balance, "isDefault" to isDefault
+        "accountNumber" to accountNumber, "balance" to Money.toCents(balance),
+        "initialBalance" to Money.toCents(initialBalance), "isDefault" to isDefault,
+        "isRemovable" to isRemovable
     )
 }

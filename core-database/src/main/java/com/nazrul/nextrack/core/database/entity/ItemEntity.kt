@@ -12,7 +12,7 @@ data class ItemEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val name: String,
-    val price: Double,
+    val price: Long,
     val category: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )

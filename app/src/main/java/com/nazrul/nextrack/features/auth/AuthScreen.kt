@@ -23,11 +23,13 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.tooling.preview.Preview
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.nazrul.nextrack.R
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.theme.NexTheme
+import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.UUID
@@ -37,10 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun AuthScreen(
     viewModel: AuthViewModel = hiltViewModel()
 ) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
-
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val signInError by viewModel.signInError.collectAsStateWithLifecycle()
@@ -52,6 +50,61 @@ fun AuthScreen(
             viewModel.clearError()
         }
     }
+
+    AuthContent(
+        isLoading = isLoading,
+        onSignInClick = {
+            isLoading = true
+            scope.launch {
+                try {
+                    val webClientId = getWebClientId(context)
+                    if (webClientId.isEmpty()) {
+                        Toast.makeText(context, "Google Sign-In not configured.", Toast.LENGTH_LONG).show()
+                        isLoading = false
+                        return@launch
+                    }
+                    val activity = context as Activity
+                    val credentialManager = CredentialManager.create(context)
+
+                    val googleIdOption = GetGoogleIdOption.Builder()
+                        .setFilterByAuthorizedAccounts(false)
+                        .setServerClientId(webClientId)
+                        .setAutoSelectEnabled(false)
+                        .setNonce(UUID.randomUUID().toString())
+                        .build()
+
+                    val request = GetCredentialRequest.Builder()
+                        .addCredentialOption(googleIdOption)
+                        .build()
+
+                    val result = credentialManager.getCredential(activity, request)
+                    val googleIdToken = GoogleIdTokenCredential.createFrom(result.credential.data)
+                    viewModel.signInWithGoogle(googleIdToken.idToken)
+                } catch (e: GetCredentialCancellationException) {
+                    Timber.d("Sign-in cancelled by user")
+                } catch (e: NoCredentialException) {
+                    Toast.makeText(context, "No Google account found on device.", Toast.LENGTH_LONG).show()
+                } catch (e: GetCredentialException) {
+                    Timber.e(e, "Sign-in error: type=${e.type}")
+                    Toast.makeText(context, "Sign-in error: ${e.message}", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Timber.e(e, "Unexpected sign-in error")
+                    Toast.makeText(context, "Sign-in failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                } finally {
+                    isLoading = false
+                }
+            }
+        }
+    )
+}
+
+@Composable
+fun AuthContent(
+    isLoading: Boolean,
+    onSignInClick: () -> Unit
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
 
     Box(
         modifier = Modifier
@@ -88,48 +141,7 @@ fun AuthScreen(
             Spacer(modifier = Modifier.height(spacing.massive))
 
             AppButton(
-                onClick = {
-                    isLoading = true
-                    scope.launch {
-                        try {
-                            val webClientId = getWebClientId(context)
-                            if (webClientId.isEmpty()) {
-                                Toast.makeText(context, "Google Sign-In not configured.", Toast.LENGTH_LONG).show()
-                                isLoading = false
-                                return@launch
-                            }
-                            val activity = context as Activity
-                            val credentialManager = CredentialManager.create(context)
-
-                            val googleIdOption = GetGoogleIdOption.Builder()
-                                .setFilterByAuthorizedAccounts(false)
-                                .setServerClientId(webClientId)
-                                .setAutoSelectEnabled(false)
-                                .setNonce(UUID.randomUUID().toString())
-                                .build()
-
-                            val request = GetCredentialRequest.Builder()
-                                .addCredentialOption(googleIdOption)
-                                .build()
-
-                            val result = credentialManager.getCredential(activity, request)
-                            val googleIdToken = GoogleIdTokenCredential.createFrom(result.credential.data)
-                            viewModel.signInWithGoogle(googleIdToken.idToken)
-                        } catch (e: GetCredentialCancellationException) {
-                            Timber.d("Sign-in cancelled by user")
-                        } catch (e: NoCredentialException) {
-                            Toast.makeText(context, "No Google account found on device.", Toast.LENGTH_LONG).show()
-                        } catch (e: GetCredentialException) {
-                            Timber.e(e, "Sign-in error: type=${e.type}")
-                            Toast.makeText(context, "Sign-in error: ${e.message}", Toast.LENGTH_SHORT).show()
-                        } catch (e: Exception) {
-                            Timber.e(e, "Unexpected sign-in error")
-                            Toast.makeText(context, "Sign-in failed: ${e.message}", Toast.LENGTH_SHORT).show()
-                        } finally {
-                            isLoading = false
-                        }
-                    }
-                },
+                onClick = onSignInClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
@@ -174,6 +186,28 @@ fun AuthScreen(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AuthScreenPreview() {
+    NexTrackTheme {
+        AuthContent(
+            isLoading = false,
+            onSignInClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AuthScreenLoadingPreview() {
+    NexTrackTheme {
+        AuthContent(
+            isLoading = true,
+            onSignInClick = {}
+        )
     }
 }
 

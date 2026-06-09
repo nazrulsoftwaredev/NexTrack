@@ -14,13 +14,14 @@ class BackupRepositoryImpl @Inject constructor(
     override suspend fun restoreData(backupData: BackupData) {
         database.withTransaction {
             clearAllData()
-            
+
             val networkDao = database.networkDao()
             val workLogDao = database.workLogDao()
             val walletDao = database.walletDao()
             val transactionDao = database.transactionDao()
             val dueDao = database.dueDao()
             val timelineDao = database.timelineDao()
+            val goalDao = database.goalDao()
 
             backupData.networkEntities.map { it.toEntity() }.let { networkDao.insertEntities(it) }
             backupData.wallets.map { it.toEntity() }.let { walletDao.insertWallets(it) }
@@ -28,6 +29,7 @@ class BackupRepositoryImpl @Inject constructor(
             backupData.transactions.map { it.toEntity() }.let { transactionDao.insertTransactions(it) }
             backupData.dues.map { it.toEntity() }.let { dueDao.insertDues(it) }
             backupData.timelineEntries.map { it.toEntity() }.let { timelineDao.insertTimelineEntries(it) }
+            backupData.goals.map { it.toEntity() }.let { goalDao.insertGoals(it) }
         }
     }
 

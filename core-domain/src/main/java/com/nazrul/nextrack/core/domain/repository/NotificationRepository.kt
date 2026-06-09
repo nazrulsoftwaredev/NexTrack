@@ -10,4 +10,6 @@ interface NotificationRepository {
     suspend fun updateNotification(notification: AppNotification)
     suspend fun deleteNotification(notification: AppNotification)
     suspend fun deleteOldReadNotifications(before: Long): Int
+    suspend fun markAllAsRead()
+    suspend fun clearAllNotifications()
 }

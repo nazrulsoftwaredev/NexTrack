@@ -8,4 +8,5 @@ interface SettingsRepository {
     suspend fun updateSettings(settings: AppSettings)
     suspend fun clearSmsCache()
     suspend fun resetImportState()
+    suspend fun clearAllData()
 }

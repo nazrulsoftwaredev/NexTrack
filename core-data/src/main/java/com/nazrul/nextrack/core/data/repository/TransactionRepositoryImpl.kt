@@ -3,10 +3,12 @@ package com.nazrul.nextrack.core.data.repository
 import androidx.paging.PagingSource
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
+import com.nazrul.nextrack.core.data.mapper.toSyncMap
 import com.nazrul.nextrack.core.database.dao.TransactionDao
 import com.nazrul.nextrack.core.domain.model.DashboardSummary
 import com.nazrul.nextrack.core.domain.model.IncomePoint
 import com.nazrul.nextrack.core.domain.model.Transaction
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
@@ -94,8 +96,8 @@ class TransactionRepositoryImpl @Inject constructor(
                 walletIds = walletIds,
                 startDate = startDate,
                 endDate = endDate,
-                minAmount = minAmount,
-                maxAmount = maxAmount,
+                minAmount = minAmount?.let { Money.toCents(it) },
+                maxAmount = maxAmount?.let { Money.toCents(it) },
                 sortBy = sortBy,
                 sortOrder = sortOrder
             )
@@ -129,12 +131,17 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertTransaction(transaction: Transaction) {
-        val id = dao.insertTransaction(transaction.toEntity())
-        syncTrigger.onDataChanged("transactions", id.toString(), transaction.copy(id = id).toSyncMap())
+        insertTransactionWithBalanceUpdate(transaction)
     }
 
     override suspend fun insertTransactions(transactions: List<Transaction>) {
         val ids = dao.insertTransactions(transactions.map { it.toEntity() })
+        
+        // Sync wallet balances for all affected wallets
+        transactions.map { it.walletId }.distinct().forEach { walletId ->
+            dao.syncWalletBalance(walletId)
+        }
+
         transactions.zip(ids).forEach { (txn, id) ->
             syncTrigger.onDataChanged("transactions", id.toString(), txn.copy(id = id).toSyncMap())
         }
@@ -149,13 +156,17 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateTransaction(transaction: Transaction) {
-        dao.updateTransaction(transaction.toEntity())
+        dao.updateTransactionWithBalanceUpdate(transaction.toEntity())
         syncTrigger.onDataChanged("transactions", transaction.id.toString(), transaction.toSyncMap())
     }
 
     override suspend fun deleteTransaction(transaction: Transaction) {
-        dao.deleteTransaction(transaction.toEntity())
+        dao.deleteTransactionWithBalanceUpdate(transaction.toEntity())
         syncTrigger.onDataDeleted("transactions", transaction.id.toString())
+    }
+
+    override suspend fun getTransactionById(id: Long): Transaction? {
+        return dao.getTransactionByIdRaw(id)?.toModel()
     }
 
     override suspend fun existsByTransactionId(txnId: String): Boolean {
@@ -169,7 +180,7 @@ class TransactionRepositoryImpl @Inject constructor(
         dateEnd: Long,
         type: String
     ): Boolean {
-        return dao.existsByFingerprint(walletId, amount, dateStart, dateEnd, type)
+        return dao.existsByFingerprint(walletId, Money.toCents(amount), dateStart, dateEnd, type)
     }
 
     override suspend fun getRecentTransactionIds(limit: Int): List<String> {
@@ -178,8 +189,8 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun executeTransfer(
         fromWalletId: Long, toWalletId: Long, amount: Double, fee: Double, note: String, date: Long
-    ) {
-        dao.executeTransfer(fromWalletId, toWalletId, amount, fee, note, date)
+    ): Long {
+        val id = dao.executeTransfer(fromWalletId, toWalletId, Money.toCents(amount), Money.toCents(fee), note, date)
         // Sync the latest transactions (the 2 transfer transactions just created)
         val recent = dao.getRecentTransactionsList(2)
         recent.forEach { txn ->
@@ -193,28 +204,23 @@ class TransactionRepositoryImpl @Inject constructor(
         val fromWallet = dao.getWalletEntityById(fromWalletId)
         val toWallet = dao.getWalletEntityById(toWalletId)
         fromWallet?.let {
-            syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
-                "id" to it.id, "name" to it.name, "type" to it.type,
-                "accountNumber" to it.accountNumber, "balance" to it.balance, "isDefault" to it.isDefault
-            ))
+            syncTrigger.onDataChanged("wallets", it.id.toString(), it.toSyncMap())
         }
         toWallet?.let {
-            syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
-                "id" to it.id, "name" to it.name, "type" to it.type,
-                "accountNumber" to it.accountNumber, "balance" to it.balance, "isDefault" to it.isDefault
-            ))
+            syncTrigger.onDataChanged("wallets", it.id.toString(), it.toSyncMap())
         }
+        return id
     }
 
     override fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummary> {
         return dao.getDashboardSummary(start, end).map {
-            DashboardSummary(income = it.income, expense = it.expense)
+            DashboardSummary(income = Money.toAmount(it.income), expense = Money.toAmount(it.expense))
         }
     }
 
     override fun getIncomeTrendByDay(start: Long, end: Long): Flow<List<IncomePoint>> {
         return dao.getIncomeTrendByDay(start, end).map { list ->
-            list.map { IncomePoint(label = it.label, amount = it.amount, date = it.date) }
+            list.map { IncomePoint(label = it.label, amount = Money.toAmount(it.amount), date = it.date) }
         }
     }
 
@@ -222,7 +228,7 @@ class TransactionRepositoryImpl @Inject constructor(
         return dao.getMonthlySummaries(walletId).map { list ->
             list.map {
                 com.nazrul.nextrack.core.domain.model.MonthlySummary(
-                    monthYear = it.monthYear, count = it.count, netAmount = it.netAmount
+                    monthYear = it.monthYear, count = it.count, netAmount = Money.toAmount(it.netAmount)
                 )
             }
         }
@@ -234,15 +240,17 @@ class TransactionRepositoryImpl @Inject constructor(
         endDate: Long?
     ): Flow<com.nazrul.nextrack.core.domain.model.WalletAnalytics> {
         return dao.getWalletAnalytics(walletId, startDate, endDate).map { result ->
+            val income = Money.toAmount(result.totalIncome ?: 0)
+            val expense = Money.toAmount(result.totalExpense ?: 0)
             com.nazrul.nextrack.core.domain.model.WalletAnalytics(
-                totalIncome = result.totalIncome ?: 0.0,
-                totalExpense = result.totalExpense ?: 0.0,
-                netFlow = (result.totalIncome ?: 0.0) - (result.totalExpense ?: 0.0),
+                totalIncome = income,
+                totalExpense = expense,
+                netFlow = income - expense,
                 transactionCount = result.transactionCount,
-                highestExpense = result.highestExpense ?: 0.0,
+                highestExpense = Money.toAmount(result.highestExpense ?: 0),
                 avgDailySpending = if (startDate != null && endDate != null) {
                     val days = ((endDate - startDate) / (1000 * 60 * 60 * 24)).coerceAtLeast(1)
-                    (result.totalExpense ?: 0.0) / days
+                    expense / days
                 } else 0.0
             )
         }
@@ -250,7 +258,7 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override fun getDailyTrend(start: Long, end: Long): Flow<List<com.nazrul.nextrack.core.domain.model.TrendPoint>> {
         return dao.getDailyTrend(start, end).map { list ->
-            list.map { com.nazrul.nextrack.core.domain.model.TrendPoint(label = it.label, income = it.income, expense = it.expense, date = it.date) }
+            list.map { com.nazrul.nextrack.core.domain.model.TrendPoint(label = it.label, income = Money.toAmount(it.income), expense = Money.toAmount(it.expense), date = it.date) }
         }
     }
 
@@ -261,8 +269,8 @@ class TransactionRepositoryImpl @Inject constructor(
                 com.nazrul.nextrack.core.domain.model.CategoryAnalytics(
                     category = it.category,
                     count = it.count,
-                    total = it.total,
-                    percentage = if (totalAll > 0) (it.total / totalAll).toFloat() else 0f
+                    total = Money.toAmount(it.total),
+                    percentage = if (totalAll > 0) (it.total.toFloat() / totalAll.toFloat()) else 0f
                 )
             }
         }
@@ -270,7 +278,7 @@ class TransactionRepositoryImpl @Inject constructor(
 
     private fun Transaction.toSyncMap(): Map<String, Any?> = mapOf(
         "id" to id, "walletId" to walletId, "networkEntityId" to networkEntityId,
-        "workLogId" to workLogId, "amount" to amount, "fee" to fee, "date" to date,
+        "workLogId" to workLogId, "amount" to Money.toCents(amount), "fee" to Money.toCents(fee), "date" to date,
         "category" to category, "note" to note, "type" to type, "transactionId" to transactionId
     )
 }

@@ -30,13 +30,22 @@ class ProjectDetailsViewModel @Inject constructor(
     private val getWalletsUseCase: GetWalletsUseCase,
     private val dueRepository: com.nazrul.nextrack.core.domain.repository.DueRepository,
     private val syncOrchestrator: SyncOrchestrator,
-
+    private val notificationHelper: com.nazrul.nextrack.core.notification.NotificationHelper
 ) : ViewModel() {
 
     init {
         viewModelScope.launch { syncOrchestrator.syncWork() }
     }
 
+
+    val allClients: StateFlow<List<NetworkEntity>> = networkRepository.getAllEntities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val pastLocations: StateFlow<List<String>> = workLogRepository.getDistinctLocations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val workflowTemplates: StateFlow<List<WorkflowTemplate>> = workflowRepository.getAllTemplates()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val projectId: Long = checkNotNull(savedStateHandle["projectId"])
 
@@ -54,7 +63,6 @@ class ProjectDetailsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val steps: StateFlow<List<WorkLogStep>> = workflowRepository.getStepsForWorkLog(projectId)
-        .also { flow -> viewModelScope.launch { flow.collect { timber.log.Timber.d("ProjectDetails: projectId=$projectId, steps=${it.size}") } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val projectTransactions: StateFlow<List<Transaction>> = transactionRepository.getTransactionsByWorkLog(projectId)
@@ -77,36 +85,60 @@ class ProjectDetailsViewModel @Inject constructor(
                 completedAt = if (!step.isCompleted) System.currentTimeMillis() else null
             )
             workflowRepository.updateWorkLogStep(updatedStep)
-            // No need to manually update as it should be driven by flow
-            
-            // Get latest steps to calculate progress correctly
-            val currentSteps = steps.value.map { 
+
+            val currentSteps = steps.value.map {
                 if (it.id == step.id) updatedStep else it
             }
-            updateProjectProgress(currentSteps)
+            updateProjectProgressAndTimes(currentSteps)
+        }
+    }
+
+    private suspend fun updateProjectProgressAndTimes(currentSteps: List<WorkLogStep>) {
+        val current = project.value ?: return
+
+        val completedCount = currentSteps.count { it.isCompleted }
+        val progress = if (currentSteps.isEmpty()) 0
+                       else (completedCount.toFloat() / currentSteps.size * 100).toInt()
+
+        val newStatus = when {
+            progress > 0 && (current.status == "Confirmed" || current.status == "Scheduled" || current.status == "Pending") -> "In Progress"
+            else -> current.status
+        }
+
+        val completedTimes = currentSteps.mapNotNull { it.completedAt }
+        val startTime = completedTimes.minOrNull()
+        val endTime = if (progress == 100) completedTimes.maxOrNull() else null
+
+        workLogRepository.updateWorkLog(
+            current.copy(
+                progress = progress,
+                status = newStatus,
+                startTime = startTime,
+                endTime = endTime
+            )
+        )
+
+        if (progress == 100 && current.status != "Completed") {
+             _showFinishModal.emit(Unit)
+             
+             if (!current.isFullyPaid) {
+                 notificationHelper.show(
+                     com.nazrul.nextrack.core.notification.model.SmartNotification(
+                         id = "payment_pending_${current.id}",
+                         type = com.nazrul.nextrack.core.notification.model.NotificationType.PAYMENT_COLLECTION,
+                         priority = com.nazrul.nextrack.core.notification.model.NotificationPriority.HIGH,
+                         title = "Payment Pending",
+                         body = "Milestones completed for ${current.title}. Please collect payment of ৳${current.remainingPayment.toInt()}.",
+                         destination = "work",
+                         dedupeKey = "payment_pending_${current.id}"
+                     )
+                 )
+             }
         }
     }
 
     private suspend fun updateProjectProgress(currentSteps: List<WorkLogStep>) {
-        if (currentSteps.isEmpty()) return
-        
-        val completedCount = currentSteps.count { it.isCompleted }
-        val progress = (completedCount.toFloat() / currentSteps.size * 100).toInt()
-        
-        project.value?.let { currentProject ->
-            val newStatus = when {
-                progress == 100 -> "Completed"
-                progress > 0 && (currentProject.status == "Confirmed" || currentProject.status == "Scheduled") -> "In Progress"
-                progress > 0 -> currentProject.status
-                else -> currentProject.status
-            }
-            val updatedProject = currentProject.copy(progress = progress, status = newStatus)
-            workLogRepository.updateWorkLog(updatedProject)
-            
-            if (progress == 100) {
-                _showFinishModal.emit(Unit)
-            }
-        }
+        updateProjectProgressAndTimes(currentSteps)
     }
 
     fun updateProject(updated: WorkLog) {
@@ -118,7 +150,12 @@ class ProjectDetailsViewModel @Inject constructor(
     fun updateStatus(newStatus: String) {
         viewModelScope.launch {
             workLogRepository.getWorkLogById(projectId)?.let { current ->
-                val updated = current.copy(status = newStatus)
+                val now = System.currentTimeMillis()
+                val updated = current.copy(
+                    status = newStatus,
+                    confirmedAt = if (newStatus == "Confirmed") now else current.confirmedAt,
+                    cancelledAt = if (newStatus == "Cancelled") now else current.cancelledAt
+                )
                 workLogRepository.updateWorkLog(updated)
             }
         }
@@ -149,21 +186,27 @@ class ProjectDetailsViewModel @Inject constructor(
     fun addExpense(amount: Double, category: String, walletId: Long, note: String) {
         if (amount <= 0) return
         viewModelScope.launch {
-            val transaction = Transaction(
-                walletId = walletId,
-                amount = amount,
-                date = System.currentTimeMillis(),
-                category = category,
-                note = "Project: ${project.value?.title ?: ""}. $note",
-                type = "Expense",
-                workLogId = projectId
-            )
-            addTransactionUseCase(transaction)
-            
-            // Update worklog expense total
-            project.value?.let { current ->
-                val updated = current.copy(expense = current.expense + amount)
-                workLogRepository.updateWorkLog(updated)
+            try {
+                val transaction = Transaction(
+                    walletId = walletId,
+                    amount = amount,
+                    date = System.currentTimeMillis(),
+                    category = category,
+                    note = "Project: ${project.value?.title ?: ""}. $note",
+                    type = "Expense",
+                    workLogId = projectId
+                )
+                addTransactionUseCase(transaction)
+                
+                project.value?.let { current ->
+                    workLogRepository.updateWorkLog(current.copy(expense = current.expense + amount))
+                    notificationHelper.showNotification(
+                        title = "Expense Recorded",
+                        content = "৳$amount added to ${current.title}"
+                    )
+                }
+            } catch (e: Exception) {
+                ToastChannel.error("Failed to add expense: ${e.message}")
             }
         }
     }
@@ -171,47 +214,55 @@ class ProjectDetailsViewModel @Inject constructor(
     fun recordPayment(amount: Double, walletId: Long, note: String) {
         if (amount <= 0) return
         viewModelScope.launch {
-            val current = workLogRepository.getWorkLogById(projectId) ?: return@launch
-            val transaction = Transaction(
-                walletId = walletId,
-                amount = amount,
-                date = System.currentTimeMillis(),
-                category = "Project Payment",
-                note = "Payment for: ${current.title}. $note",
-                type = "Income",
-                workLogId = projectId
-            )
-            addTransactionUseCase(transaction)
-            
-            val updated = current.copy(paidAmount = current.paidAmount + amount)
-            workLogRepository.updateWorkLog(updated)
+            try {
+                val current = workLogRepository.getWorkLogById(projectId) ?: return@launch
+                val transaction = Transaction(
+                    walletId = walletId,
+                    amount = amount,
+                    date = System.currentTimeMillis(),
+                    category = "Project Payment",
+                    note = "Payment for: ${current.title}. $note",
+                    type = "Income",
+                    workLogId = projectId
+                )
+                addTransactionUseCase(transaction)
+                
+                val updated = current.copy(paidAmount = current.paidAmount + amount)
+                workLogRepository.updateWorkLog(updated)
+                notificationHelper.showNotification(
+                    title = "Payment Received",
+                    content = "৳$amount received for ${current.title}"
+                )
 
-            // Also record payment against any linked dues to keep them in sync
-            projectDues.value.filter { !it.isCompleted }.forEach { due ->
-                val dueRemaining = due.remainingAmount
-                if (dueRemaining > 0) {
-                    val paymentAmount = amount.coerceAtMost(dueRemaining)
-                    dueRepository.recordPayment(
-                        DuePayment(
-                            dueId = due.id,
-                            walletId = walletId,
-                            amount = paymentAmount,
-                            paidAt = System.currentTimeMillis(),
-                            note = "Recorded via project payment"
+                projectDues.value.filter { !it.isCompleted }.forEach { due ->
+                    val dueRemaining = due.remainingAmount
+                    if (dueRemaining > 0) {
+                        val paymentAmount = amount.coerceAtMost(dueRemaining)
+                        dueRepository.recordPayment(
+                            DuePayment(
+                                dueId = due.id,
+                                walletId = walletId,
+                                amount = paymentAmount,
+                                paidAt = System.currentTimeMillis(),
+                                note = "Recorded via project payment"
+                            )
                         )
-                    )
-                    val isFullyPaid = due.paidAmount + paymentAmount >= due.totalAmount
-                    dueRepository.updateDue(due.copy(status = if (isFullyPaid) "Paid" else "Partial"))
+                        val isFullyPaid = due.paidAmount + paymentAmount >= due.totalAmount
+                        dueRepository.updateDue(due.copy(status = if (isFullyPaid) "Paid" else "Partial"))
+                    }
                 }
-            }
 
-            ToastChannel.success("Payment recorded: ৳$amount")
+                ToastChannel.success("Payment recorded: ৳$amount")
+            } catch (e: Exception) {
+                ToastChannel.error("Payment failed: ${e.message}")
+            }
         }
     }
 
-    fun finishProject(finalCost: Double, walletId: Long, markAsDue: Boolean = false) {
+    fun finishProject(finalCost: Double, walletId: Long, markAsDue: Boolean = false, otherCost: Double = 0.0) {
         viewModelScope.launch {
             project.value?.let { current ->
+                if (current.status == "Completed") return@launch
                 if (markAsDue && finalCost > 0) {
                     // Amount goes to due (receivable), not income
                     val due = Due(
@@ -243,20 +294,48 @@ class ProjectDetailsViewModel @Inject constructor(
                     addTransactionUseCase(transaction)
                 }
 
+                if (otherCost > 0.0) {
+                    // Other project cost is treated as cash outflow (Expense) from the wallet
+                    val transaction = Transaction(
+                        walletId = walletId,
+                        amount = otherCost,
+                        date = System.currentTimeMillis(),
+                        category = "Project Expense",
+                        note = "Other project cost for: ${current.title}",
+                        type = "Expense",
+                        workLogId = projectId
+                    )
+                    addTransactionUseCase(transaction)
+                }
+
                 val paidIncrease = if (markAsDue) 0.0 else finalCost
                 val updated = current.copy(
                     paidAmount = current.paidAmount + paidIncrease,
+                    expense = current.expense + otherCost,
                     status = "Completed",
                     progress = 100
                 )
                 workLogRepository.updateWorkLog(updated)
                 
                 // Complete all steps
+                val now = System.currentTimeMillis()
                 steps.value.forEach { step ->
                     if (!step.isCompleted) {
-                        workflowRepository.updateWorkLogStep(step.copy(isCompleted = true, completedAt = System.currentTimeMillis()))
+                        workflowRepository.updateWorkLogStep(step.copy(isCompleted = true, completedAt = now))
                     }
                 }
+                val allCompletedTimes = steps.value.map { it.completedAt ?: now }
+                workLogRepository.updateWorkLog(
+                    updated.copy(
+                        startTime = updated.startTime ?: (allCompletedTimes.minOrNull() ?: now),
+                        endTime = allCompletedTimes.maxOrNull() ?: now
+                    )
+                )
+
+                notificationHelper.showNotification(
+                    title = "Project Completed",
+                    content = "${current.title} has been completed"
+                )
             }
             
             ToastChannel.success("Project finished successfully")
@@ -266,10 +345,16 @@ class ProjectDetailsViewModel @Inject constructor(
     fun deleteProject(onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             project.value?.let {
-                workLogRepository.deleteWorkLog(it)
-                ToastChannel.delete("Project deleted")
-                onSuccess()
-            }
+                try {
+                    android.util.Log.d("ProjectDetailsVM", "Deleting project: ${it.id}")
+                    workLogRepository.deleteWorkLog(it)
+                    ToastChannel.delete("Project deleted")
+                    onSuccess()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    ToastChannel.error("Delete failed: ${e.message}")
+                }
+            } ?: android.util.Log.w("ProjectDetailsVM", "No project to delete")
         }
     }
 }

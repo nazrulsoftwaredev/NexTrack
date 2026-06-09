@@ -1,43 +1,70 @@
 package com.nazrul.nextrack.features.wallet
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
-import com.nazrul.nextrack.core.ui.components.*
-import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.components.AppButton
-import com.nazrul.nextrack.core.ui.components.textField.AppTextField
-import com.nazrul.nextrack.core.ui.theme.*
+import com.nazrul.nextrack.core.ui.components.AppFAB
+import com.nazrul.nextrack.core.ui.components.AppTopBar
+import com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog
+import com.nazrul.nextrack.core.ui.components.LongPressAction
+import com.nazrul.nextrack.core.ui.components.LongPressActionSheet
+import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
+import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
+import com.nazrul.nextrack.core.ui.components.heavy
+import com.nazrul.nextrack.core.ui.components.longPressable
+import com.nazrul.nextrack.core.ui.components.rememberHaptic
+import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.features.common.TransactionDetailModal
-import com.nazrul.nextrack.features.wallet.components.EditWalletModal
-import com.nazrul.nextrack.features.wallet.components.RecentActivityList
+import com.nazrul.nextrack.features.dashboard.formatToBDT
 import com.nazrul.nextrack.features.dashboard.components.SectionHeader
+import com.nazrul.nextrack.features.wallet.components.EditWalletModal
+import com.nazrul.nextrack.features.wallet.components.WalletsRecentActivityList
 import com.nazrul.nextrack.features.wallet.components.WalletCard
 import kotlinx.coroutines.delay
 
@@ -50,9 +77,7 @@ fun WalletScreen(
     viewModel: WalletViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
-    var isBalanceVisible by rememberSaveable { mutableStateOf(true) }
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
     var longPressedWallet by remember { mutableStateOf<Wallet?>(null) }
     var editingWallet by remember { mutableStateOf<Wallet?>(null) }
@@ -61,7 +86,7 @@ fun WalletScreen(
 
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
+    NexTheme.radius
 
     // Staggered entrance animation state
     var showContent by rememberSaveable { mutableStateOf(false) }
@@ -72,17 +97,7 @@ fun WalletScreen(
         }
     }
 
-    NexTrackScaffold(
-        floatingActionButton = {
-            Box(modifier = Modifier.padding(bottom = 80.dp)) {
-                com.nazrul.nextrack.core.ui.components.AppFAB(
-                    onClick = { onNavigateToAddWallet() },
-                    icon = Icons.Rounded.Add,
-                    label = "Add Wallet"
-                )
-            }
-        }
-    ) { paddingValues ->
+    NexTrackScaffold { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -101,13 +116,8 @@ fun WalletScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = spacing.massive),
-                    verticalArrangement = Arrangement.spacedBy(spacing.none)
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg)
                 ) {
-                    item { Spacer(Modifier.height(spacing.lg)) }
-
-
-                    item { Spacer(Modifier.height(spacing.lg)) }
-
                     item(key = "wallets_section") {
                         StaggeredEntrance(visible = showContent, index = 1) {
                             Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -124,9 +134,9 @@ fun WalletScreen(
                                                 .width(280.dp)
                                                 .longPressable(
                                                     onClick = { onNavigateToWalletDetail(wallet.id) },
-                                                    onLongPress = { haptic.heavy(); longPressedWallet = wallet }
-                                                )
-                                        )
+                                                    onLongPress = {
+                                                        haptic.heavy(); longPressedWallet = wallet
+                                                    }))
                                     }
 
                                     item {
@@ -134,8 +144,7 @@ fun WalletScreen(
                                             modifier = Modifier
                                                 .width(180.dp)
                                                 .height(170.dp)
-                                                .clickable { onNavigateToAddWallet() }
-                                        )
+                                                .clickable { onNavigateToAddWallet() })
                                     }
                                 }
                             }
@@ -147,7 +156,7 @@ fun WalletScreen(
                     if (uiState.recentTransactions.isNotEmpty()) {
                         item(key = "recent_activity") {
                             StaggeredEntrance(visible = showContent, index = 2) {
-                                Column {
+                                Column(modifier = Modifier.padding(horizontal = spacing.screenPadding)) {
                                     SectionHeader(
                                         title = "Recent Activity",
                                         modifier = Modifier.padding(horizontal = spacing.xs),
@@ -155,10 +164,9 @@ fun WalletScreen(
                                         onAction = onNavigateToAllActivity
                                     )
                                     Spacer(Modifier.height(spacing.md))
-                                    RecentActivityList(
+                                    WalletsRecentActivityList(
                                         transactions = uiState.recentTransactions,
                                         onTransactionClick = { selectedTransaction = it },
-                                        modifier = Modifier.padding(horizontal = spacing.screenPadding)
                                     )
                                 }
                             }
@@ -177,25 +185,33 @@ fun WalletScreen(
 
     selectedTransaction?.let { transaction ->
         TransactionDetailModal(
-            transaction = transaction,
-            onDismiss = { selectedTransaction = null }
-        )
+            transaction = transaction, onDismiss = { selectedTransaction = null })
     }
 
     // Long press action sheet
     longPressedWallet?.let { wallet ->
         LongPressActionSheet(
             title = wallet.name,
-            subtitle = "${wallet.type} • ৳${String.format("%,.2f", wallet.balance)}",
+            subtitle = "${wallet.type} • ${wallet.balance.formatToBDT()}",
             actions = buildList {
-                add(LongPressAction("Edit", Icons.Default.Edit) { editingWallet = wallet; longPressedWallet = null })
-                add(LongPressAction("View Details", Icons.Default.Info) { onNavigateToWalletDetail(wallet.id); longPressedWallet = null })
+                add(LongPressAction("Edit", Icons.Default.Edit) {
+                    editingWallet = wallet; longPressedWallet = null
+                })
+                add(LongPressAction("View Details", Icons.Default.Info) {
+                    onNavigateToWalletDetail(
+                        wallet.id
+                    ); longPressedWallet = null
+                })
                 if (wallet.isRemovable) {
-                    add(LongPressAction("Delete", Icons.Default.Delete, destructive = true) { deletingWallet = wallet; longPressedWallet = null })
+                    add(
+                        LongPressAction(
+                            "Delete",
+                            Icons.Default.Delete,
+                            destructive = true
+                        ) { deletingWallet = wallet; longPressedWallet = null })
                 }
             },
-            onDismiss = { longPressedWallet = null }
-        )
+            onDismiss = { longPressedWallet = null })
     }
 
     // Edit wallet modal
@@ -204,18 +220,16 @@ fun WalletScreen(
             wallet = wallet,
             onDismiss = { editingWallet = null },
             onDelete = { deletingWallet = wallet; editingWallet = null },
-            onSave = { updated -> viewModel.updateWallet(updated); editingWallet = null }
-        )
+            onSave = { updated -> viewModel.updateWallet(updated); editingWallet = null })
     }
 
     // Delete confirmation
     deletingWallet?.let { wallet ->
         DeleteConfirmDialog(
             title = "Delete ${wallet.name}?",
-            message = "This will delete the wallet and all its transactions. This cannot be undone.",
+            message = "Are you sure you want to delete this wallet? This cannot be undone.",
             onConfirm = { viewModel.deleteWallet(wallet); deletingWallet = null },
-            onDismiss = { deletingWallet = null }
-        )
+            onDismiss = { deletingWallet = null })
     }
 }
 
@@ -229,6 +243,7 @@ fun AddWalletCard(modifier: Modifier = Modifier) {
         modifier = modifier,
         shape = RoundedCornerShape(radius.xl),
         color = colors.surface.copy(alpha = 0.2f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderSubtle.copy(alpha = 0.5f))
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -264,7 +279,7 @@ fun AddWalletCard(modifier: Modifier = Modifier) {
 fun EmptyWalletsState(onAddClick: () -> Unit) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
+    NexTheme.radius
 
     Column(
         modifier = Modifier
@@ -287,9 +302,7 @@ fun EmptyWalletsState(onAddClick: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(spacing.sm))
         AppButton(
-            text = "Create First Wallet",
-            onClick = onAddClick,
-            modifier = Modifier
+            text = "Create First Wallet", onClick = onAddClick, modifier = Modifier
         )
     }
 }

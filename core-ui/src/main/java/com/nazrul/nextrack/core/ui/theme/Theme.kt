@@ -29,7 +29,6 @@ import androidx.core.view.WindowCompat
 enum class NexThemeMode {
     Light,
     Dark,
-    Amoled,
     System
 }
 
@@ -40,7 +39,6 @@ enum class NexThemeMode {
 @Immutable
 data class NexThemeState(
     val isDark: Boolean,
-    val isAmoled: Boolean,
     val mode: NexThemeMode
 )
 
@@ -51,7 +49,6 @@ val LocalNexThemeMode = staticCompositionLocalOf {
 val LocalNexThemeState = staticCompositionLocalOf {
     NexThemeState(
         isDark = false,
-        isAmoled = false,
         mode = NexThemeMode.System
     )
 }
@@ -118,14 +115,14 @@ private val NexDarkMaterialScheme = darkColorScheme(
     tertiaryContainer = BrandAccent.copy(alpha = 0.18f),
     onTertiaryContainer = BrandAccentLight,
 
-    background = Neutral950,
-    onBackground = Neutral50,
+    background = SurfacePrimary,
+    onBackground = TextPrimary,
 
     surface = SurfacePrimary,
-    onSurface = Neutral50,
+    onSurface = TextPrimary,
 
     surfaceVariant = SurfaceSecondary,
-    onSurfaceVariant = Neutral400,
+    onSurfaceVariant = TextSecondary,
 
     surfaceTint = BrandPrimaryLight,
 
@@ -140,47 +137,6 @@ private val NexDarkMaterialScheme = darkColorScheme(
 
     inverseSurface = Neutral50,
     inverseOnSurface = Neutral950
-)
-
-private val NexAmoledMaterialScheme = darkColorScheme(
-
-    primary = BrandPrimaryLight,
-    onPrimary = Neutral0,
-    primaryContainer = BrandPrimaryDark,
-    onPrimaryContainer = Primary200,
-
-    secondary = BrandSecondary,
-    onSecondary = Neutral1000,
-    secondaryContainer = BrandSecondary.copy(alpha = 0.14f),
-    onSecondaryContainer = BrandSecondaryLight,
-
-    tertiary = BrandAccent,
-    onTertiary = Neutral0,
-    tertiaryContainer = BrandAccent.copy(alpha = 0.16f),
-    onTertiaryContainer = BrandAccentLight,
-
-    background = Neutral1000,
-    onBackground = Neutral0,
-
-    surface = Color.Black,
-    onSurface = Neutral0,
-
-    surfaceVariant = Neutral950,
-    onSurfaceVariant = Neutral300,
-
-    surfaceTint = BrandPrimaryLight,
-
-    outline = Color(0xFF1A1A1A),
-    outlineVariant = Color(0xFF101010),
-
-    error = Error400,
-    onError = Neutral0,
-
-    errorContainer = Error700.copy(alpha = 0.20f),
-    onErrorContainer = Error200,
-
-    inverseSurface = Neutral0,
-    inverseOnSurface = Neutral1000
 )
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -198,7 +154,6 @@ private fun resolveMaterialScheme(
 
     val useDark = when (themeMode) {
         NexThemeMode.Dark -> true
-        NexThemeMode.Amoled -> true
         NexThemeMode.Light -> false
         NexThemeMode.System -> systemDark
     }
@@ -214,7 +169,6 @@ private fun resolveMaterialScheme(
     return when (themeMode) {
         NexThemeMode.Light -> NexLightMaterialScheme
         NexThemeMode.Dark -> NexDarkMaterialScheme
-        NexThemeMode.Amoled -> NexAmoledMaterialScheme
         NexThemeMode.System -> {
             if (systemDark) {
                 NexDarkMaterialScheme
@@ -239,7 +193,6 @@ private fun resolveNexColors(
     return when (themeMode) {
         NexThemeMode.Light -> NexLightColors
         NexThemeMode.Dark -> NexDarkColors
-        NexThemeMode.Amoled -> NexAmoledColors
         NexThemeMode.System -> {
             if (systemDark) {
                 NexDarkColors
@@ -304,12 +257,9 @@ fun NexTrackTheme(
 
     val isDark = when (themeMode) {
         NexThemeMode.Dark -> true
-        NexThemeMode.Amoled -> true
         NexThemeMode.Light -> false
         NexThemeMode.System -> systemDark
     }
-
-    val isAmoled = themeMode == NexThemeMode.Amoled
 
     val materialScheme = resolveMaterialScheme(
         themeMode = themeMode,
@@ -331,7 +281,6 @@ fun NexTrackTheme(
 
         LocalNexThemeState provides NexThemeState(
             isDark = isDark,
-            isAmoled = isAmoled,
             mode = themeMode
         ),
 

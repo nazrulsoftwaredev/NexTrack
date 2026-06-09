@@ -211,8 +211,8 @@ data class NexColors(
 
 val NexDarkColors = NexColors(
 
-    background = Neutral950,
-    backgroundSecondary = Neutral900,
+    background = SurfacePrimary,
+    backgroundSecondary = SurfaceSecondary,
 
     surface = SurfacePrimary,
     surfaceSecondary = SurfaceSecondary,
@@ -221,7 +221,7 @@ val NexDarkColors = NexColors(
     surfaceElevated = SurfaceElevated,
 
     card = SurfaceCard,
-    cardElevated = Neutral800,
+    cardElevated = SurfaceElevated,
 
     primary = BrandPrimaryLight,
     primaryVariant = BrandPrimary,
@@ -253,9 +253,9 @@ val NexDarkColors = NexColors(
     priorityHigh = PriorityHigh,
     priorityCritical = PriorityCritical,
 
-    shimmer = Neutral800,
+    shimmer = SurfaceSecondary,
     overlay = OverlayDark,
-    glow = BrandPrimary.copy(alpha = 0.12f)
+    glow = BrandPrimaryLight.copy(alpha = 0.08f)
 )
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -309,59 +309,6 @@ val NexLightColors = NexColors(
     shimmer = Neutral200,
     overlay = OverlayLight,
     glow = BrandPrimary.copy(alpha = 0.06f)
-)
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// AMOLED THEME
-// ═══════════════════════════════════════════════════════════════════════════════
-
-val NexAmoledColors = NexColors(
-
-    background = Neutral1000,
-    backgroundSecondary = Neutral950,
-
-    surface = Color.Black,
-    surfaceSecondary = Neutral950,
-    surfaceTertiary = Neutral900,
-    surfaceVariant = Neutral900,
-    surfaceElevated = Neutral900,
-
-    card = Color(0xFF050505),
-    cardElevated = Color(0xFF101010),
-
-    primary = BrandPrimaryLight,
-    primaryVariant = BrandPrimary,
-    accent = BrandAccent,
-    secondary = BrandSecondary,
-
-    textPrimary = Neutral0,
-    textSecondary = Neutral300,
-    textMuted = Neutral500,
-    textDisabled = Neutral600,
-    textOnPrimary = Neutral0,
-
-    border = Color(0xFF1A1A1A),
-    borderSubtle = Color(0xFF111111),
-    divider = Color(0xFF1A1A1A),
-
-    success = Success400,
-    warning = Warning400,
-    error = Error400,
-    info = Info400,
-
-    income = Success400,
-    expense = Error400,
-    pending = Warning400,
-    investment = BrandPrimaryLight,
-
-    priorityLow = Success400,
-    priorityMedium = Warning400,
-    priorityHigh = Error400,
-    priorityCritical = Error700,
-
-    shimmer = Neutral900,
-    overlay = OverlayDark,
-    glow = BrandPrimaryLight.copy(alpha = 0.10f)
 )
 
 // ═══════════════════════════════════════════════════════════════════════════════

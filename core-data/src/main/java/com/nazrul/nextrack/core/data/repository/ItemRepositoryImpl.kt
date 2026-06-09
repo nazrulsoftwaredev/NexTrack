@@ -3,6 +3,7 @@ package com.nazrul.nextrack.core.data.repository
 import com.nazrul.nextrack.core.database.dao.ItemDao
 import com.nazrul.nextrack.core.database.entity.ItemEntity
 import com.nazrul.nextrack.core.domain.model.Item
+import com.nazrul.nextrack.core.domain.money.Money
 import com.nazrul.nextrack.core.domain.repository.ItemRepository
 import com.nazrul.nextrack.core.domain.sync.SyncTrigger
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,7 @@ class ItemRepositoryImpl @Inject constructor(
     override suspend fun insertItem(item: Item): Long {
         val id = dao.insertItem(item.toEntity())
         syncTrigger.onDataChanged("items", id.toString(), mapOf(
-            "id" to id, "name" to item.name, "price" to item.price,
+            "id" to id, "name" to item.name, "price" to Money.toCents(item.price),
             "category" to item.category, "createdAt" to item.createdAt
         ))
         return id
@@ -29,7 +30,7 @@ class ItemRepositoryImpl @Inject constructor(
     override suspend fun updateItem(item: Item) {
         dao.updateItem(item.toEntity())
         syncTrigger.onDataChanged("items", item.id.toString(), mapOf(
-            "id" to item.id, "name" to item.name, "price" to item.price,
+            "id" to item.id, "name" to item.name, "price" to Money.toCents(item.price),
             "category" to item.category, "createdAt" to item.createdAt
         ))
     }
@@ -39,6 +40,6 @@ class ItemRepositoryImpl @Inject constructor(
         syncTrigger.onDataDeleted("items", item.id.toString())
     }
 
-    private fun ItemEntity.toModel() = Item(id = id, name = name, price = price, category = category, createdAt = createdAt)
-    private fun Item.toEntity() = ItemEntity(id = id, name = name, price = price, category = category, createdAt = createdAt)
+    private fun ItemEntity.toModel() = Item(id = id, name = name, price = Money.toAmount(price), category = category, createdAt = createdAt)
+    private fun Item.toEntity() = ItemEntity(id = id, name = name, price = Money.toCents(price), category = category, createdAt = createdAt)
 }

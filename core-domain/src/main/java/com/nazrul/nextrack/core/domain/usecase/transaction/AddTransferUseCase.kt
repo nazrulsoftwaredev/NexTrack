@@ -31,7 +31,7 @@ class AddTransferUseCase @Inject constructor(
             val timestamp = System.currentTimeMillis()
             
             // Atomic transfer operation in DB
-            transactionRepository.executeTransfer(
+            val txnId = transactionRepository.executeTransfer(
                 fromWalletId = fromWalletId,
                 toWalletId = toWalletId,
                 amount = amount,
@@ -44,7 +44,8 @@ class AddTransferUseCase @Inject constructor(
             addTimelineEntryUseCase(
                 title = "Wallet Transfer",
                 content = "Transferred ৳$amount from ${fromWallet.name} to ${toWallet.name}${if (fee > 0) " (Fee: ৳$fee)" else ""}",
-                type = "TRANSFER"
+                type = "TRANSFER",
+                linkedId = txnId
             )
             NexResult.Success(Unit)
         }

@@ -10,7 +10,11 @@ enum class NotificationType(val channelId: String, val groupKey: String) {
     LOW_BALANCE("nextrack_alerts", "finance"),
     GOAL_MILESTONE("nextrack_reminders", "goals"),
     WORK_LOGGED("nextrack_reminders", "work"),
-    WORK_REMINDER("nextrack_reminders", "work")
+    WORK_REMINDER("nextrack_reminders", "work"),
+    UPCOMING_WORK("nextrack_reminders", "work"),
+    WORKFLOW_REMINDER("nextrack_reminders", "work"),
+    STORE_DUE_REPORT("nextrack_reminders", "dues"),
+    PAYMENT_COLLECTION("nextrack_alerts", "work")
 }
 
 enum class NotificationPriority(val androidPriority: Int) {
@@ -18,7 +22,10 @@ enum class NotificationPriority(val androidPriority: Int) {
     HIGH(1),      // PRIORITY_HIGH
     MEDIUM(0),    // PRIORITY_DEFAULT
     LOW(-1),      // PRIORITY_LOW
-    SILENT(-2)    // PRIORITY_MIN
+    SILENT(-2);   // PRIORITY_MIN
+
+    val isBypassQuietHours: Boolean
+        get() = androidPriority >= 1
 }
 
 data class SmartNotification(

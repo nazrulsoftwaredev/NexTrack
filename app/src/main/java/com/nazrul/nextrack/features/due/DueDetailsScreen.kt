@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +28,13 @@ import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
+import com.nazrul.nextrack.core.ui.components.items.TimelineItem
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import com.nazrul.nextrack.core.ui.components.LongPressActionSheet
+import com.nazrul.nextrack.core.ui.components.LongPressAction
+import com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog
+import androidx.compose.ui.graphics.Brush
 import com.nazrul.nextrack.features.common.AddDueItemModal
 import com.nazrul.nextrack.features.common.DueItemDetailModal
 import com.nazrul.nextrack.features.common.RecordPaymentModal
@@ -38,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun DueDetailsScreen(
     onBack: () -> Unit,
     onNavigateToAllItems: (Long) -> Unit,
+    onNavigateToEdit: (Long) -> Unit = {},
     viewModel: DueDetailsViewModel = hiltViewModel()
 ) {
     val due by viewModel.due.collectAsStateWithLifecycle()
@@ -48,6 +57,8 @@ fun DueDetailsScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showAddItemSheet by remember { mutableStateOf(false) }
     var selectedItemForDetails by remember { mutableStateOf<DueItem?>(null) }
+    var itemForActions by remember { mutableStateOf<DueItem?>(null) }
+    var itemToDelete by remember { mutableStateOf<DueItem?>(null) }
 
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
@@ -63,8 +74,23 @@ fun DueDetailsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(Icons.Default.Delete, null, tint = colors.error)
+                    due?.let { d ->
+                        if (!d.canHaveItems) {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    onNavigateToEdit(d.id)
+                                },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = colors.primary.copy(alpha = 0.12f)
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = colors.primary
+                                )
+                            }
+                        }
                     }
                 }
             )
@@ -122,25 +148,8 @@ fun DueDetailsScreen(
                 // 1. Profile Header
                 item { HeaderSection(person, d, accentColor) }
 
-                // 2. Summary Card
-                item {
-                    Surface(
-                        color = colors.card,
-                        shape = RoundedCornerShape(radius.xl),
-                        border = BorderStroke(1.dp, colors.borderSubtle)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(spacing.lg),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            SummaryColumn("Total", d.totalAmount.formatToBDT())
-                            SummaryColumn("Paid", d.paidAmount.formatToBDT())
-                            SummaryColumn("Remaining", d.remainingAmount.formatToBDT())
-                        }
-                    }
-                }
+                // 2. Financial Overview Card (replaces Summary Card and Progress Section)
+                item { FinancialOverviewCard(d, accentColor) }
 
                 // 3. Analytics Cards
                 item {
@@ -163,42 +172,8 @@ fun DueDetailsScreen(
                     }
                 }
 
-                // 4. Progress Section
-                item { ProgressSection(d, accentColor) }
-
                 // 5. Items Section (only for Store payables)
                 if (d.canHaveItems) {
-                    // Quick add row — one-click item add from presets
-                    if (userItems.isNotEmpty() && !d.isCompleted) {
-                        item(key = "quick_add") {
-                            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                                Text("Quick Add", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                                ) {
-                                    items(userItems.take(8)) { preset ->
-                                        Surface(
-                                            onClick = { viewModel.addItem(preset.name, 1.0, preset.price) },
-                                            shape = RoundedCornerShape(radius.md),
-                                            color = colors.primary.copy(alpha = 0.08f),
-                                            border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.15f))
-                                        ) {
-                                            Row(
-                                                Modifier.padding(horizontal = spacing.md, vertical = spacing.sm),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                                            ) {
-                                                Icon(Icons.Default.Add, null, tint = colors.primary, modifier = Modifier.size(spacing.md))
-                                                Text(preset.name, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-                                                Text("৳${preset.price.toInt()}", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     item {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -230,7 +205,7 @@ fun DueDetailsScreen(
                                 Column(Modifier.padding(spacing.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                                     Icon(Icons.Default.Inventory2, null, tint = colors.textMuted, modifier = Modifier.size(spacing.xxxl))
                                     Text("No items yet", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                                    Text("Tap \"Add Items\" below or use Quick Add chips above", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                    Text("Tap \"Add Items\" below", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                                 }
                             }
                         }
@@ -239,7 +214,8 @@ fun DueDetailsScreen(
                             DueItemCard(
                                 item = item,
                                 accentColor = accentColor,
-                                onClick = { selectedItemForDetails = item }
+                                onClick = { selectedItemForDetails = item },
+                                onLongClick = { itemForActions = item }
                             )
                         }
                     }
@@ -258,16 +234,20 @@ fun DueDetailsScreen(
                     }
                 }
 
-                // 6. Payment History
+                // 6. Payment History (Timeline style, matching dashboard)
                 if (d.paymentHistory.isNotEmpty()) {
                     item {
                         Text("Payment History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     }
-                    itemsIndexed(d.paymentHistory.sortedByDescending { it.paidAt }) { index, payment ->
-                        PaymentHistoryItem(
-                            payment = payment,
-                            wallet = wallets.associateBy { it.id }[payment.walletId],
-                            isLast = index == d.paymentHistory.size - 1
+                    items(d.paymentHistory.sortedByDescending { it.paidAt }, key = { it.id }) { payment ->
+                        val wallet = wallets.associateBy { it.id }[payment.walletId]
+                        TimelineItem(
+                            title = "Payment via ${wallet?.name ?: "Wallet"}",
+                            subtitle = payment.paidAt.toReadableDate(),
+                            icon = Icons.Default.Payments,
+                            accentColor = colors.success,
+                            amount = "+${payment.amount.formatToBDT()}",
+                            onClick = {}
                         )
                     }
                 }
@@ -299,14 +279,46 @@ fun DueDetailsScreen(
         onDismiss = { showDeleteDialog = false }
     )
     if (selectedItemForDetails != null) DueItemDetailModal(item = selectedItemForDetails!!, onDismiss = { selectedItemForDetails = null })
+
+    itemForActions?.let { item ->
+        LongPressActionSheet(
+            title = item.name,
+            subtitle = "Item Options",
+            actions = listOf(
+                LongPressAction(
+                    label = "Delete Item",
+                    icon = Icons.Default.Delete,
+                    destructive = true,
+                    onClick = {
+                        itemToDelete = item
+                        itemForActions = null
+                    }
+                )
+            ),
+            onDismiss = { itemForActions = null }
+        )
+    }
+
+    itemToDelete?.let { item ->
+        DeleteConfirmDialog(
+            title = "Delete Item?",
+            message = "Are you sure you want to delete '${item.name}'? This cannot be undone.",
+            onConfirm = {
+                viewModel.deleteItem(item)
+                itemToDelete = null
+            },
+            onDismiss = { itemToDelete = null }
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DueItemCard(
     item: DueItem,
     accentColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
@@ -317,7 +329,12 @@ fun DueItemCard(
         shape = RoundedCornerShape(radius.lg),
         tonalElevation = 1.dp,
         border = BorderStroke(1.dp, colors.borderSubtle),
-        onClick = onClick
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         Row(
             modifier = Modifier
@@ -329,16 +346,13 @@ fun DueItemCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (item.isPaid) colors.success.copy(alpha = 0.15f)
-                        else accentColor.copy(alpha = 0.12f)
-                    ),
+                    .background(accentColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (item.isPaid) Icons.Default.Check else Icons.Default.Inventory2,
+                    Icons.Default.Inventory2,
                     null,
-                    tint = if (item.isPaid) colors.success else accentColor,
+                    tint = accentColor,
                     modifier = Modifier.size(spacing.xl)
                 )
             }
@@ -355,9 +369,9 @@ fun DueItemCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "${item.quantity} × ${item.unitPrice.formatToBDT()}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textSecondary
+                    item.addedAt.toReadableDate(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted
                 )
             }
 
@@ -366,21 +380,8 @@ fun DueItemCard(
                     item.totalPrice.formatToBDT(),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (item.isPaid) colors.success else accentColor
+                    color = colors.textPrimary
                 )
-                Spacer(Modifier.height(spacing.xs))
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = (if (item.isPaid) colors.success else colors.warning).copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        if (item.isPaid) "Paid" else "Pending",
-                        modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (item.isPaid) colors.success else colors.warning,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
             }
         }
     }
@@ -408,15 +409,6 @@ fun ModernInfoCard(title: String, value: String, icon: ImageVector, modifier: Mo
     }
 }
 
-@Composable
-fun SummaryColumn(label: String, value: String) {
-    val colors = NexTheme.colors
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-    }
-}
-
 // ─── Reused Sections ──────────────────────────────────────────────────────────
 
 @Composable
@@ -425,34 +417,128 @@ fun HeaderSection(person: NetworkEntity?, due: Due, accentColor: Color) {
     val spacing = NexTheme.spacing
     val radius = NexTheme.radius
 
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(accentColor.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-            Text(person?.name?.take(1)?.uppercase() ?: "?", style = MaterialTheme.typography.headlineLarge, color = accentColor, fontWeight = FontWeight.Bold)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .clip(CircleShape)
+                .background(accentColor.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = person?.name?.take(1)?.uppercase() ?: "?",
+                style = MaterialTheme.typography.headlineLarge,
+                color = accentColor,
+                fontWeight = FontWeight.Bold
+            )
         }
-        Text(person?.name ?: "Unknown", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-        Surface(color = accentColor.copy(alpha = 0.1f), shape = RoundedCornerShape(radius.sm)) {
-            Text(due.type.name.uppercase(), Modifier.padding(horizontal = spacing.md, vertical = 3.dp), style = MaterialTheme.typography.labelMedium, color = accentColor, fontWeight = FontWeight.Bold)
+        Text(
+            text = person?.name ?: "Unknown",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = colors.textPrimary
+        )
+        Surface(
+            color = accentColor.copy(alpha = 0.1f),
+            shape = RoundedCornerShape(radius.pill)
+        ) {
+            Text(
+                text = due.type.name.uppercase(),
+                modifier = Modifier.padding(horizontal = spacing.md, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = accentColor,
+                fontWeight = FontWeight.Bold
+            )
         }
-        Spacer(Modifier.height(spacing.xs))
-        Text(due.remainingAmount.formatToBDT(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if (due.isCompleted) colors.success else colors.textPrimary)
-        Text(if (due.isCompleted) "Fully Settled" else "Remaining", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
     }
 }
 
 @Composable
-fun ProgressSection(due: Due, accentColor: Color) {
+fun FinancialOverviewCard(due: Due, accentColor: Color) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
 
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Progress", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-            Text("${(due.progress * 100).toInt()}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = accentColor)
-        }
-        LinearProgressIndicator(progress = { due.progress }, Modifier.fillMaxWidth().height(spacing.sm).clip(CircleShape), color = accentColor, trackColor = colors.surfaceVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Paid: ${due.paidAmount.formatToBDT()}", style = MaterialTheme.typography.labelMedium, color = colors.success)
-            Text("Total: ${due.totalAmount.formatToBDT()}", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+    Surface(
+        shape = RoundedCornerShape(radius.xl),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.borderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(
+            modifier = Modifier
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = 0.15f), Color.Transparent
+                        ), radius = 800f
+                    )
+                )
+                .padding(spacing.lg)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text(
+                        text = if (due.isCompleted) "Fully Settled" else "Remaining Balance",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        text = due.remainingAmount.formatToBDT(),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (due.isCompleted) colors.success else colors.textPrimary
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Payment Progress",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted
+                        )
+                        Text(
+                            text = "${(due.progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { due.progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape),
+                        color = accentColor,
+                        trackColor = colors.surfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("Paid", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text(due.paidAmount.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.success)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Total Due", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text(due.totalAmount.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -472,41 +558,6 @@ fun NotesSection(notes: String) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(notes, Modifier.padding(spacing.md), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-        }
-    }
-}
-
-@Composable
-fun PaymentHistoryItem(payment: DuePayment, wallet: Wallet?, isLast: Boolean) {
-    val colors = NexTheme.colors
-    val spacing = NexTheme.spacing
-    val radius = NexTheme.radius
-
-    Row(Modifier.fillMaxWidth()) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(spacing.xl)) {
-            Box(Modifier.size(spacing.sm).clip(CircleShape).background(colors.success))
-            if (!isLast) Box(Modifier.width(2.dp).weight(1f).background(colors.divider))
-        }
-        Spacer(Modifier.width(spacing.md))
-        Surface(
-            shape = RoundedCornerShape(radius.md),
-            color = colors.card,
-            border = BorderStroke(1.dp, colors.borderSubtle),
-            modifier = Modifier.weight(1f).padding(bottom = spacing.md)
-        ) {
-            Row(Modifier.fillMaxWidth().padding(spacing.md), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(spacing.xxxl).clip(CircleShape).background(colors.success.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Payments, null, tint = colors.success, modifier = Modifier.size(spacing.lg))
-                    }
-                    Spacer(Modifier.width(spacing.md))
-                    Column {
-                        Text(payment.amount.formatToBDT(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                        Text("${payment.paidAt.toReadableDate()} • ${wallet?.name ?: "Unknown"}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                    }
-                }
-                Text("Paid", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colors.success)
-            }
         }
     }
 }

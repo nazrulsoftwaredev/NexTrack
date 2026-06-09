@@ -5,23 +5,28 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
+import com.nazrul.nextrack.core.domain.model.WalletAnalytics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.nazrul.nextrack.core.ui.components.*
 import com.nazrul.nextrack.core.ui.theme.*
 import com.nazrul.nextrack.features.common.TransactionDetailModal
 import com.nazrul.nextrack.features.dashboard.formatToBDT
 import com.nazrul.nextrack.features.wallet.components.*
-import com.nazrul.nextrack.features.wallet.data.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nazrul.nextrack.core.ui.components.items.AppTransactionItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +39,31 @@ fun WalletDetailScreen(
     val recentTransactions by viewModel.recentTransactions.collectAsStateWithLifecycle()
     val analytics by viewModel.analytics.collectAsStateWithLifecycle()
 
+    WalletDetailContent(
+        wallet = wallet,
+        recentTransactions = recentTransactions,
+        analytics = analytics,
+        onBackClick = onBackClick,
+        onViewAllTransactions = onViewAllTransactions,
+        onDeleteTransaction = { viewModel.deleteTransaction(it) },
+        onDeleteWallet = { viewModel.deleteWallet(it) { onBackClick() } },
+        onUpdateWallet = { viewModel.updateWallet(it) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WalletDetailContent(
+    wallet: Wallet?,
+    recentTransactions: List<Transaction>,
+    analytics: WalletAnalytics,
+    onBackClick: () -> Unit,
+    onViewAllTransactions: (Long) -> Unit,
+    onDeleteTransaction: (Transaction) -> Unit,
+    onDeleteWallet: (Wallet) -> Unit,
+    onUpdateWallet: (Wallet) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showEditModal by remember { mutableStateOf(false) }
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
@@ -54,13 +84,24 @@ fun WalletDetailScreen(
                 },
                 actions = {
                     if (wallet?.isRemovable == true) {
-                        IconButton(onClick = { showEditModal = true }) {
-                            Icon(Icons.Default.Edit, null, tint = colors.textPrimary)
+                        FilledTonalIconButton(
+                            onClick = { showEditModal = true },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = colors.primary.copy(alpha = 0.12f),
+                                contentColor = colors.primary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit Wallet",
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
             )
-        }
+        },
+        modifier = modifier
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -72,17 +113,41 @@ fun WalletDetailScreen(
         ) {
             // ─── Wallet Card ───────────────────────────────────────
             wallet?.let { w ->
-                WalletCard(wallet = w, modifier = Modifier.fillMaxWidth())
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = spacing.md)
+                ) {
+                    WalletCard(wallet = w, modifier = Modifier.fillMaxWidth())
+                }
             }
 
             // ─── Stats Row ─────────────────────────────────────────
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
-                StatItem("Income", analytics.totalIncome.formatToBDT(), colors.success)
-                StatItem("Expense", analytics.totalExpense.formatToBDT(), colors.error)
-                StatItem("Txns", "${analytics.transactionCount}", colors.primary)
+                AppMiniStatCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Income",
+                    value = analytics.totalIncome.formatToBDT(),
+                    icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                    color = colors.success
+                )
+                AppMiniStatCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Expense",
+                    value = analytics.totalExpense.formatToBDT(),
+                    icon = Icons.AutoMirrored.Rounded.TrendingDown,
+                    color = colors.error
+                )
+                AppMiniStatCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Txns",
+                    value = "${analytics.transactionCount}",
+                    icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                    color = colors.primary
+                )
             }
 
             // ─── Recent Transactions ───────────────────────────────
@@ -151,7 +216,7 @@ fun WalletDetailScreen(
             DeleteConfirmDialog(
                 title = "Delete Transaction?",
                 message = "This will permanently remove this ${txn.type.lowercase()} of ৳${txn.amount}.",
-                onConfirm = { viewModel.deleteTransaction(txn); deletingTransaction = null },
+                onConfirm = { onDeleteTransaction(txn); deletingTransaction = null },
                 onDismiss = { deletingTransaction = null }
             )
         }
@@ -159,8 +224,8 @@ fun WalletDetailScreen(
         if (showDeleteDialog) {
             DeleteConfirmDialog(
                 title = "Delete Wallet?",
-                message = "This will delete the wallet and all associated transactions.",
-                onConfirm = { wallet?.let { viewModel.deleteWallet(it) }; showDeleteDialog = false; onBackClick() },
+                message = "Are you sure you want to delete this wallet? This cannot be undone.",
+                onConfirm = { wallet?.let { onDeleteWallet(it) }; showDeleteDialog = false },
                 onDismiss = { showDeleteDialog = false }
             )
         }
@@ -170,7 +235,7 @@ fun WalletDetailScreen(
                 EditWalletModal(
                     wallet = w,
                     onDismiss = { showEditModal = false },
-                    onSave = { updated -> viewModel.updateWallet(updated); showEditModal = false },
+                    onSave = { updated -> onUpdateWallet(updated); showEditModal = false },
                     onDelete = { showEditModal = false; showDeleteDialog = true }
                 )
             }
@@ -180,11 +245,49 @@ fun WalletDetailScreen(
 
 // ─── Stat Item ───────────────────────────────────────────────────────────────────
 
+@Preview(showBackground = true)
 @Composable
-private fun StatItem(label: String, value: String, color: androidx.compose.ui.graphics.Color) {
-    val colors = NexTheme.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+fun WalletDetailContentPreview() {
+    NexTrackTheme {
+        WalletDetailContent(
+            wallet = Wallet(
+                id = 1L,
+                name = "Main Wallet",
+                type = "Cash",
+                balance = 3000.0,
+                initialBalance = 0.0,
+                isDefault = true,
+                isRemovable = false
+            ),
+            recentTransactions = listOf(
+                Transaction(
+                    id = 1L,
+                    walletId = 1L,
+                    amount = 1000.0,
+                    type = "Income",
+                    category = "Salary",
+                    date = System.currentTimeMillis()
+                ),
+                Transaction(
+                    id = 2L,
+                    walletId = 1L,
+                    amount = 200.0,
+                    type = "Expense",
+                    category = "Food",
+                    date = System.currentTimeMillis()
+                )
+            ),
+            analytics = WalletAnalytics(
+                totalIncome = 5000.0,
+                totalExpense = 2000.0,
+                netFlow = 3000.0,
+                transactionCount = 10
+            ),
+            onBackClick = {},
+            onViewAllTransactions = {},
+            onDeleteTransaction = {},
+            onDeleteWallet = {},
+            onUpdateWallet = {}
+        )
     }
 }

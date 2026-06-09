@@ -12,7 +12,12 @@ import com.nazrul.nextrack.core.domain.model.NetworkCardUiModel
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.NetworkMemberUiModel
 import com.nazrul.nextrack.core.domain.usecase.network.AddNetworkEntityUseCase
+import com.nazrul.nextrack.core.data.helper.ContactHelper
+import com.nazrul.nextrack.core.data.helper.DeviceContact
+import com.nazrul.nextrack.core.data.helper.FullContactDetails
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -56,8 +61,26 @@ class NetworkViewModel @Inject constructor(
     private val addNetworkEntityUseCase: AddNetworkEntityUseCase,
     private val networkRepository: com.nazrul.nextrack.core.domain.repository.NetworkRepository,
     private val syncOrchestrator: SyncOrchestrator,
-
+    private val contactHelper: ContactHelper
 ) : ViewModel() {
+
+    private val _contactSuggestions = MutableStateFlow<List<DeviceContact>>(emptyList())
+    val contactSuggestions: StateFlow<List<DeviceContact>> = _contactSuggestions.asStateFlow()
+
+    fun searchDeviceContacts(query: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val results = contactHelper.queryContacts(query)
+            _contactSuggestions.value = results
+        }
+    }
+
+    fun clearDeviceContactSuggestions() {
+        _contactSuggestions.value = emptyList()
+    }
+
+    suspend fun getFullContactDetails(contactId: Long): FullContactDetails = withContext(Dispatchers.IO) {
+        contactHelper.getFullContactDetails(contactId)
+    }
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -67,6 +90,59 @@ class NetworkViewModel @Inject constructor(
 
     private val _dueStatusFilter = MutableStateFlow<String?>(null)
     val dueStatusFilter: StateFlow<String?> = _dueStatusFilter.asStateFlow()
+
+    private val _reliabilityFilter = MutableStateFlow<String?>(null)
+    val reliabilityFilter: StateFlow<String?> = _reliabilityFilter.asStateFlow()
+
+    private val _sortBy = MutableStateFlow("A to Z")
+    val sortBy: StateFlow<String> = _sortBy.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val filteredEntities: StateFlow<List<NetworkEntity>> = combine(
+        networkRepository.getAllEntities(),
+        _searchQuery,
+        _categoryFilter,
+        _reliabilityFilter,
+        _sortBy
+    ) { list, query, category, reliability, sort ->
+        var result = list
+
+        // 1. Search Query
+        if (query.isNotBlank()) {
+            result = result.filter {
+                it.name.contains(query, true) ||
+                        it.phone.contains(query, true) ||
+                        (it.jobTitle?.contains(query, true) ?: false) ||
+                        (it.companyName?.contains(query, true) ?: false)
+            }
+        }
+
+        // 2. Category Filter
+        if (category != null) {
+            result = result.filter { it.relationshipType == category }
+        }
+
+        // 3. Reliability Filter
+        if (reliability != null) {
+            result = result.filter {
+                val rating = when {
+                    it.interactionCount >= 8 || it.trustScore >= 0.8f -> "High"
+                    it.interactionCount >= 4 || it.trustScore >= 0.5f -> "Medium"
+                    else -> "Low"
+                }
+                rating == reliability
+            }
+        }
+
+        // 4. Sorting (A to Z by default)
+        result = when (sort) {
+            "Z to A" -> result.sortedByDescending { it.name.lowercase() }
+            "Newest" -> result.sortedByDescending { it.createdAt }
+            else -> result.sortedBy { it.name.lowercase() }
+        }
+
+        result
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Dynamic categories from actual contacts
     val availableCategories: StateFlow<List<String>> = networkRepository.getAllEntities()
@@ -175,10 +251,20 @@ class NetworkViewModel @Inject constructor(
         _dueStatusFilter.value = status
     }
 
+    fun setReliabilityFilter(reliability: String?) {
+        _reliabilityFilter.value = reliability
+    }
+
+    fun setSortBy(sort: String) {
+        _sortBy.value = sort
+    }
+
     fun clearFilters() {
         _searchQuery.value = ""
         _categoryFilter.value = null
         _dueStatusFilter.value = null
+        _reliabilityFilter.value = null
+        _sortBy.value = "A to Z"
     }
 
     private fun NetworkMemberUiModel.toCardUiModel() = NetworkCardUiModel(
@@ -229,9 +315,17 @@ class NetworkViewModel @Inject constructor(
 
     fun addEntity(entity: NetworkEntity) {
         viewModelScope.launch {
-            addNetworkEntityUseCase(entity)
-            _refreshTrigger.value++
-            com.nazrul.nextrack.core.ui.components.ToastChannel.contact("Contact added • ${entity.name}")
+            val result = addNetworkEntityUseCase(entity)
+            when (result) {
+                is com.nazrul.nextrack.core.common.result.NexResult.Success -> {
+                    _refreshTrigger.value++
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.contact("Contact added • ${entity.name}")
+                }
+                is com.nazrul.nextrack.core.common.result.NexResult.Error -> {
+                    com.nazrul.nextrack.core.ui.components.ToastChannel.error(result.exception.message ?: "Failed to add contact")
+                }
+                else -> {}
+            }
         }
     }
 

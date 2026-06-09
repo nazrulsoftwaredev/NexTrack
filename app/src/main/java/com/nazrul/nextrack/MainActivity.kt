@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
             val themeMode = when (settings.themeMode) {
                 "Light" -> NexThemeMode.Light
                 "Dark" -> NexThemeMode.Dark
-                "Amoled" -> NexThemeMode.Amoled
+                "Amoled" -> NexThemeMode.Dark
                 else -> NexThemeMode.System
             }
 
@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             )
                             com.nazrul.nextrack.core.ui.components.AppToastHost(
-                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp)
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp)
                             )
                         }
                     }

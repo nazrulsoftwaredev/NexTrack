@@ -23,4 +23,10 @@ interface NotificationDao {
 
     @Query("DELETE FROM notifications WHERE isRead = 1 AND timestamp < :before")
     suspend fun deleteOldReadNotifications(before: Long): Int
+
+    @Query("UPDATE notifications SET isRead = 1 WHERE isRead = 0")
+    suspend fun markAllAsRead()
+
+    @Query("DELETE FROM notifications")
+    suspend fun clearAllNotifications()
 }

@@ -19,15 +19,15 @@ interface WorkflowDao {
     @Query("SELECT * FROM workflow_templates")
     fun getAllTemplates(): Flow<List<WorkflowTemplateWithSteps>>
 
-    @Query("SELECT * FROM workflow_templates WHERE LOWER(category) = LOWER(:category) LIMIT 1")
-    suspend fun getTemplateEntityByCategory(category: String): WorkflowTemplateEntity?
+    @Query("SELECT * FROM workflow_templates WHERE LOWER(name) = LOWER(:name) LIMIT 1")
+    suspend fun getTemplateEntityByName(name: String): WorkflowTemplateEntity?
 
     @Transaction
-    @Query("SELECT * FROM workflow_templates WHERE LOWER(category) = LOWER(:category) LIMIT 1")
-    suspend fun getTemplateWithStepsByCategory(category: String): WorkflowTemplateWithSteps?
+    @Query("SELECT * FROM workflow_templates WHERE LOWER(name) = LOWER(:name) LIMIT 1")
+    suspend fun getTemplateWithStepsByName(name: String): WorkflowTemplateWithSteps?
 
-    suspend fun getTemplateByCategory(category: String): com.nazrul.nextrack.core.domain.model.WorkflowTemplate? {
-        return getTemplateWithStepsByCategory(category)?.toModel()
+    suspend fun getTemplateByName(name: String): com.nazrul.nextrack.core.domain.model.WorkflowTemplate? {
+        return getTemplateWithStepsByName(name)?.toModel()
     }
 
     @Query("SELECT * FROM workflow_steps WHERE templateId = :templateId ORDER BY stepOrder ASC")
@@ -38,8 +38,8 @@ interface WorkflowDao {
 
     @Transaction
     suspend fun insertTemplateWithSteps(template: WorkflowTemplateEntity, steps: List<WorkflowStepEntity>) {
-        // 1. Check if a template with this category already exists to avoid duplication
-        val existing = getTemplateEntityByCategory(template.category)
+        // 1. Check if a template with this name already exists to avoid duplication
+        val existing = getTemplateEntityByName(template.name)
         val templateId = if (existing != null) {
             // Update existing template
             insertTemplate(template.copy(id = existing.id))

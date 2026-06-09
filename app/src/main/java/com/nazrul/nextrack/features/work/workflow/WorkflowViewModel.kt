@@ -30,7 +30,7 @@ class WorkflowViewModel @Inject constructor(
     val templates: StateFlow<List<WorkflowTemplate>> = repository.getAllTemplates()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun saveTemplate(name: String, category: String, steps: List<String>) {
+    fun saveTemplate(name: String, steps: List<String>) {
         viewModelScope.launch {
             val workflowSteps = steps.mapIndexed { index, title ->
                 WorkflowStep(title = title, order = index)
@@ -38,7 +38,6 @@ class WorkflowViewModel @Inject constructor(
             repository.saveTemplate(
                 WorkflowTemplate(
                     name = name,
-                    category = category,
                     steps = workflowSteps
                 )
             )
@@ -53,13 +52,13 @@ class WorkflowViewModel @Inject constructor(
         }
     }
 
-    fun updateTemplate(template: WorkflowTemplate, name: String, category: String, steps: List<String>) {
+    fun updateTemplate(template: WorkflowTemplate, name: String, steps: List<String>) {
         viewModelScope.launch {
             val workflowSteps = steps.mapIndexed { index, title ->
                 WorkflowStep(title = title, order = index)
             }
             repository.saveTemplate(
-                template.copy(name = name, category = category, steps = workflowSteps)
+                template.copy(name = name, steps = workflowSteps)
             )
             ToastChannel.success("Workflow updated: $name")
         }

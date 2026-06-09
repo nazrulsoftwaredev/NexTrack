@@ -21,6 +21,7 @@ class AddTransactionUseCaseTest {
     private lateinit var useCase: AddTransactionUseCase
     private val transactionRepository: TransactionRepository = mockk()
     private val walletRepository: WalletRepository = mockk()
+    private val networkRepository: com.nazrul.nextrack.core.domain.repository.NetworkRepository = mockk()
     private val addTimelineEntryUseCase: AddTimelineEntryUseCase = mockk()
     private val automationService: AutomationService = mockk()
     private val automationServiceProvider: Provider<AutomationService> = mockk()
@@ -28,10 +29,12 @@ class AddTransactionUseCaseTest {
     @Before
     fun setUp() {
         coEvery { automationServiceProvider.get() } returns automationService
-        coEvery { automationService.onTransactionCreated(any(), any()) } returns Unit
+        coEvery { automationService.onTransactionCreated(any(), any(), any()) } returns Unit
+        coEvery { networkRepository.getAllEntities() } returns kotlinx.coroutines.flow.flowOf(emptyList())
         useCase = AddTransactionUseCase(
             transactionRepository,
             walletRepository,
+            networkRepository,
             addTimelineEntryUseCase,
             automationServiceProvider
         )
@@ -68,6 +71,6 @@ class AddTransactionUseCaseTest {
                 type = "TRANSACTION"
             ) 
         }
-        coVerify { automationService.onTransactionCreated(500.0, "Income") }
+        coVerify { automationService.onTransactionCreated(500.0, "Income", walletId) }
     }
 }

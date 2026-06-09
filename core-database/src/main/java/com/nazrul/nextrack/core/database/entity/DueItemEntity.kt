@@ -23,7 +23,7 @@ data class DueItemEntity(
     val dueId: Long,
     val name: String,
     val quantity: Double = 1.0,
-    val unitPrice: Double,
+    val unitPrice: Long,
     val addedAt: Long = System.currentTimeMillis(),
     val isPaid: Boolean = false
 )

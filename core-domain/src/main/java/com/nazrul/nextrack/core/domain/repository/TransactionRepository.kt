@@ -34,6 +34,7 @@ interface TransactionRepository {
     suspend fun insertTransactionWithBalanceUpdate(transaction: Transaction)
     suspend fun updateTransaction(transaction: Transaction)
     suspend fun deleteTransaction(transaction: Transaction)
+    suspend fun getTransactionById(id: Long): Transaction?
     suspend fun existsByTransactionId(txnId: String): Boolean
     suspend fun existsByFingerprint(walletId: Long, amount: Double, dateStart: Long, dateEnd: Long, type: String): Boolean
     suspend fun getRecentTransactionIds(limit: Int): List<String>
@@ -44,7 +45,7 @@ interface TransactionRepository {
         fee: Double,
         note: String,
         date: Long
-    )
+    ): Long
     fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummary>
     fun getIncomeTrendByDay(start: Long, end: Long): Flow<List<IncomePoint>>
     fun getMonthlySummaries(walletId: Long): Flow<List<MonthlySummary>>

@@ -5,22 +5,38 @@ import com.nazrul.nextrack.core.database.entity.GoalEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface GoalDao {
-    @Query("SELECT * FROM goals ORDER BY createdAt DESC")
-    fun getAllGoals(): Flow<List<GoalEntity>>
+abstract class GoalDao {
+    @Query("SELECT * FROM goals WHERE isDeleted = 0 ORDER BY createdAt DESC")
+    abstract fun getAllGoals(): Flow<List<GoalEntity>>
 
     @Query("SELECT * FROM goals WHERE id = :id")
-    suspend fun getGoalById(id: Long): GoalEntity?
+    abstract suspend fun getGoalById(id: Long): GoalEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertGoal(goal: GoalEntity): Long
+    abstract suspend fun insertGoal(goal: GoalEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertGoals(goals: List<GoalEntity>)
 
     @Update
-    suspend fun updateGoal(goal: GoalEntity)
+    abstract suspend fun updateGoal(goal: GoalEntity)
 
     @Delete
-    suspend fun deleteGoal(goal: GoalEntity)
+    abstract suspend fun deleteGoal(goal: GoalEntity)
+
+    @Transaction
+    open suspend fun upsertIfNewer(goal: GoalEntity) {
+        val localRecord = getGoalById(goal.id)
+        if (localRecord == null) {
+            insertGoal(goal)
+        } else if (goal.updatedAt >= localRecord.updatedAt) {
+            if (localRecord.isDeleted && !goal.isDeleted && localRecord.updatedAt > goal.updatedAt) {
+                return
+            }
+            updateGoal(goal)
+        }
+    }
 
     @Query("UPDATE goals SET currentAmount = currentAmount + :amount WHERE id = :goalId")
-    suspend fun updateGoalProgress(goalId: Long, amount: Double)
+    abstract suspend fun updateGoalProgress(goalId: Long, amount: Long)
 }

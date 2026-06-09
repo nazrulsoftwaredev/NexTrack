@@ -43,7 +43,7 @@ fun AppTopBar(
                 .statusBarsPadding()
                 .padding(top = spacing.sm)
                 .padding(horizontal = spacing.screenHorizontal, vertical = spacing.xs)
-                .height(spacing.appBarHeight),
+                .heightIn(min = spacing.appBarHeight),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Main content area

@@ -23,8 +23,9 @@ abstract class TransactionDao {
         AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
     """)
-    abstract fun getTotalIncome(start: Long, end: Long): Flow<Double?>
+    abstract fun getTotalIncome(start: Long, end: Long): Flow<Long?>
 
     @Query("""
         SELECT SUM(t.amount) FROM transactions t
@@ -33,8 +34,9 @@ abstract class TransactionDao {
         AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
     """)
-    abstract fun getTotalExpense(start: Long, end: Long): Flow<Double?>
+    abstract fun getTotalExpense(start: Long, end: Long): Flow<Long?>
 
     @Query("""
         SELECT t.category, COUNT(*) as count, SUM(t.amount) as total 
@@ -44,6 +46,7 @@ abstract class TransactionDao {
         AND t.date BETWEEN :start AND :end 
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
         GROUP BY t.category ORDER BY total DESC
     """)
     abstract fun getCategoryAnalytics(start: Long, end: Long): Flow<List<CategoryResult>>
@@ -54,11 +57,27 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions WHERE walletId = :walletId AND isDeleted = 0 ORDER BY date DESC")
     abstract fun getTransactionsByWalletPaged(walletId: Long): PagingSource<Int, TransactionEntity>
 
-    @Query("SELECT * FROM transactions WHERE networkEntityId = :networkEntityId AND isDeleted = 0 ORDER BY date DESC")
+    @Query("""
+        SELECT t.* FROM transactions t
+        WHERE t.isDeleted = 0 AND (
+            t.networkEntityId = :networkEntityId OR 
+            EXISTS (
+                SELECT 1 FROM network_entities ne 
+                WHERE ne.id = :networkEntityId AND LOWER(t.category) = LOWER(ne.name)
+            )
+        )
+        ORDER BY t.date DESC
+    """)
     abstract fun getTransactionsByNetworkEntity(networkEntityId: Long): Flow<List<TransactionEntity>>
 
     @Query("SELECT * FROM transactions WHERE workLogId = :workLogId AND isDeleted = 0 ORDER BY date DESC")
     abstract fun getTransactionsByWorkLog(workLogId: Long): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions WHERE workLogId = :workLogId AND isDeleted = 0")
+    abstract suspend fun getTransactionsByWorkLogList(workLogId: Long): List<TransactionEntity>
+
+    @Query("UPDATE transactions SET isDeleted = 1, updatedAt = :now WHERE workLogId = :workLogId")
+    abstract suspend fun softDeleteByWorkLogId(workLogId: Long, now: Long = System.currentTimeMillis())
 
     @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY date DESC LIMIT :limit")
     abstract fun getRecentTransactions(limit: Int): Flow<List<TransactionEntity>>
@@ -78,12 +97,12 @@ abstract class TransactionDao {
         walletIds: List<Long>? = null,
         startDate: Long? = null,
         endDate: Long? = null,
-        minAmount: Double? = null,
-        maxAmount: Double? = null,
+        minAmount: Long? = null,
+        maxAmount: Long? = null,
         sortBy: String = "DATE",
         sortOrder: String = "DESC"
     ): PagingSource<Int, TransactionEntity> {
-        val sb = StringBuilder("SELECT * FROM transactions WHERE 1=1")
+        val sb = StringBuilder("SELECT * FROM transactions WHERE isDeleted = 0")
         val args = mutableListOf<Any>()
 
         if (!walletIds.isNullOrEmpty()) {
@@ -149,15 +168,31 @@ abstract class TransactionDao {
     abstract suspend fun existsByTransactionId(txnId: String): Boolean
 
     @Query("SELECT EXISTS(SELECT 1 FROM transactions WHERE walletId = :walletId AND amount = :amount AND date BETWEEN :dateStart AND :dateEnd AND type = :type)")
-    abstract suspend fun existsByFingerprint(walletId: Long, amount: Double, dateStart: Long, dateEnd: Long, type: String): Boolean
+    abstract suspend fun existsByFingerprint(walletId: Long, amount: Long, dateStart: Long, dateEnd: Long, type: String): Boolean
 
     @Query("SELECT transactionId FROM transactions WHERE transactionId IS NOT NULL ORDER BY date DESC LIMIT :limit")
     abstract suspend fun getRecentTransactionIds(limit: Int): List<String>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    abstract suspend fun getTransactionByIdRaw(id: Long): TransactionEntity?
+
+    @Transaction
+    open suspend fun upsertIfNewer(transaction: TransactionEntity) {
+        val localRecord = getTransactionByIdRaw(transaction.id)
+        if (localRecord == null) {
+            insertTransaction(transaction)
+        } else if (transaction.updatedAt >= localRecord.updatedAt) {
+            if (localRecord.isDeleted && !transaction.isDeleted && localRecord.updatedAt > transaction.updatedAt) {
+                return
+            }
+            updateTransaction(transaction)
+        }
+    }
+
+    @Upsert
     abstract suspend fun insertTransaction(transaction: TransactionEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     abstract suspend fun insertTransactions(transactions: List<TransactionEntity>): List<Long>
 
     @Update
@@ -166,18 +201,53 @@ abstract class TransactionDao {
     @Delete
     abstract suspend fun deleteTransaction(transaction: TransactionEntity)
 
+    @Transaction
+    open suspend fun deleteTransactionWithBalanceUpdate(transaction: TransactionEntity) {
+        deleteTransaction(transaction)
+        syncWalletBalance(transaction.walletId)
+    }
+
+    @Transaction
+    open suspend fun updateTransactionWithBalanceUpdate(transaction: TransactionEntity) {
+        updateTransaction(transaction)
+        syncWalletBalance(transaction.walletId)
+    }
+
+    @Transaction
+    open suspend fun syncWalletBalance(walletId: Long) {
+        val wallet = getWalletById(walletId) ?: return
+        val txSum = getTransactionsSum(walletId)
+
+        // LEGACY MIGRATION: If balance exists but isn't backed by transactions or initialBalance
+        if (wallet.initialBalance == 0L && txSum == 0L && wallet.balance != 0L) {
+            updateWallet(wallet.copy(initialBalance = wallet.balance, updatedAt = System.currentTimeMillis()))
+            return
+        }
+
+        val liveBalance = txSum + wallet.initialBalance
+        updateWallet(wallet.copy(balance = liveBalance, updatedAt = System.currentTimeMillis()))
+    }
+
     @Query("SELECT * FROM wallets WHERE id = :id")
     protected abstract suspend fun getWalletById(id: Long): WalletEntity?
+
+    @Query("""
+        SELECT COALESCE(SUM(CASE WHEN LOWER(type) = 'income' THEN amount - fee 
+                                  WHEN LOWER(type) = 'expense' THEN -(amount + fee) 
+                                  ELSE 0 END), 0)
+        FROM transactions WHERE walletId = :walletId AND isDeleted = 0
+    """)
+    protected abstract suspend fun getTransactionsSum(walletId: Long): Long
 
     @Query("""
         SELECT COALESCE(
             (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
                               WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
                               ELSE 0 END)
-             FROM transactions t WHERE t.walletId = :walletId), 0
+             FROM transactions t WHERE t.walletId = :walletId AND t.isDeleted = 0), 0
         ) + (SELECT COALESCE(initialBalance, 0) FROM wallets WHERE id = :walletId)
     """)
-    protected abstract suspend fun getComputedBalance(walletId: Long): Double
+    protected abstract suspend fun getComputedBalance(walletId: Long): Long
 
     @Query("SELECT * FROM wallets WHERE id = :id")
     abstract suspend fun getWalletEntityById(id: Long): WalletEntity?
@@ -186,52 +256,85 @@ abstract class TransactionDao {
     abstract suspend fun updateWallet(wallet: WalletEntity)
 
     @Transaction
+    open suspend fun migrateLegacyBalance(walletId: Long) {
+        val wallet = getWalletById(walletId) ?: return
+        if (wallet.initialBalance == 0L && wallet.balance != 0L) {
+            val txSum = getTransactionsSum(walletId)
+            if (txSum == 0L) {
+                updateWallet(wallet.copy(initialBalance = wallet.balance, updatedAt = System.currentTimeMillis()))
+            }
+        }
+    }
+
+    @Transaction
     open suspend fun insertTransactionWithBalanceUpdate(transaction: TransactionEntity): Long {
-        return insertTransaction(transaction)
+        migrateLegacyBalance(transaction.walletId)
+        val id = insertTransaction(transaction)
+        val liveBalance = getComputedBalance(transaction.walletId)
+        
+        // Update transaction audit trail
+        updateTransaction(transaction.copy(id = id, balanceAfter = liveBalance))
+
+        // Update wallet cache
+        val wallet = getWalletById(transaction.walletId) ?: return id
+        updateWallet(wallet.copy(balance = liveBalance, updatedAt = System.currentTimeMillis()))
+
+        return id
     }
 
     @Transaction
     open suspend fun executeTransfer(
         fromWalletId: Long,
         toWalletId: Long,
-        amount: Double,
-        fee: Double,
+        amount: Long,
+        fee: Long,
         note: String,
         date: Long
-    ) {
+    ): Long {
+        migrateLegacyBalance(fromWalletId)
+        migrateLegacyBalance(toWalletId)
+
         val fromWallet = getWalletById(fromWalletId) ?: throw Exception("Source wallet not found")
         val toWallet = getWalletById(toWalletId) ?: throw Exception("Destination wallet not found")
 
-        // Use computed balance for insufficient funds check
-        val computedFromBalance = getComputedBalance(fromWalletId)
-        if (computedFromBalance < (amount + fee)) {
+        val fromLiveBalance = getComputedBalance(fromWalletId)
+        val toLiveBalance = getComputedBalance(toWalletId)
+
+        val newFromBalance = fromLiveBalance - amount - fee
+        val newToBalance = toLiveBalance + amount
+
+        if (newFromBalance < 0) {
             throw Exception("Insufficient funds in source wallet")
         }
 
-        // 1. Create Expense transaction for source wallet
-        insertTransaction(
+        val fromTxId = insertTransaction(
             TransactionEntity(
                 walletId = fromWalletId,
                 amount = amount,
                 type = "Expense",
                 category = "Transfer Out",
                 fee = fee,
+                balanceAfter = newFromBalance,
                 note = "Transfer to ${toWallet.name}. $note",
                 date = date
             )
         )
 
-        // 2. Create Income transaction for destination wallet
         insertTransaction(
             TransactionEntity(
                 walletId = toWalletId,
                 amount = amount,
                 type = "Income",
                 category = "Transfer In",
+                balanceAfter = newToBalance,
                 note = "Transfer from ${fromWallet.name}. $note",
                 date = date
             )
         )
+
+        syncWalletBalance(fromWalletId)
+        syncWalletBalance(toWalletId)
+        return fromTxId
     }
 
     @Query("""
@@ -242,6 +345,7 @@ abstract class TransactionDao {
         WHERE t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
     """)
     abstract fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummaryResult>
 
@@ -254,6 +358,7 @@ abstract class TransactionDao {
         WHERE t.type IN ('Income', 'income') AND t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
         GROUP BY strftime('%d/%m', t.date/1000, 'unixepoch')
         ORDER BY date ASC
     """)
@@ -270,6 +375,7 @@ abstract class TransactionDao {
         AND (:startDate IS NULL OR date >= :startDate)
         AND (:endDate IS NULL OR date <= :endDate)
         AND category NOT IN ('Transfer In', 'Transfer Out')
+        AND isDeleted = 0
     """)
     abstract fun getWalletAnalytics(walletId: Long, startDate: Long?, endDate: Long?): Flow<WalletAnalyticsResult>
 
@@ -279,6 +385,7 @@ abstract class TransactionDao {
                SUM(CASE WHEN type IN ('Income', 'income') THEN amount ELSE -amount END) as netAmount
         FROM transactions 
         WHERE walletId = :walletId
+        AND isDeleted = 0
         GROUP BY strftime('%m/%Y', date/1000, 'unixepoch')
         ORDER BY MIN(date) DESC
     """)
@@ -294,6 +401,7 @@ abstract class TransactionDao {
         WHERE t.date BETWEEN :start AND :end
         AND w.type IN ('Physical', 'Mobile Banking')
         AND t.category NOT IN ('Transfer In', 'Transfer Out')
+        AND t.isDeleted = 0
         GROUP BY strftime('%Y-%m-%d', t.date/1000, 'unixepoch')
         ORDER BY date ASC
     """)
@@ -302,38 +410,38 @@ abstract class TransactionDao {
 }
 
 data class WalletAnalyticsResult(
-    val totalIncome: Double?,
-    val totalExpense: Double?,
+    val totalIncome: Long?,
+    val totalExpense: Long?,
     val transactionCount: Int,
-    val highestExpense: Double?
+    val highestExpense: Long?
 )
 
 data class MonthlySummary(
-    val monthYear: String, // MM/YYYY
+    val monthYear: String,
     val count: Int,
-    val netAmount: Double
+    val netAmount: Long
 )
 
 data class CategoryResult(
     val category: String,
     val count: Int,
-    val total: Double
+    val total: Long
 )
 
 data class DashboardSummaryResult(
-    val income: Double,
-    val expense: Double
+    val income: Long,
+    val expense: Long
 )
 
 data class IncomeTrendResult(
     val label: String,
-    val amount: Double,
+    val amount: Long,
     val date: Long
 )
 
 data class DailyTrendResult(
     val label: String,
-    val income: Double,
-    val expense: Double,
+    val income: Long,
+    val expense: Long,
     val date: Long
 )

@@ -32,7 +32,6 @@ fun NavGraphBuilder.dashboardGraph(
                 onNavigateToTimeline = { navigator.navigate(Screen.Timeline.route) },
                 onNavigateToDues = { navigator.navigate(Screen.Dues.route) },
                 onNavigateToWallets = { navigator.navigate(Screen.Wallets.route) },
-                onProfileClick = shellState.onProfileClick,
             )
         }
     }

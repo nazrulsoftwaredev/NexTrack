@@ -1,6 +1,6 @@
 package com.nazrul.nextrack.core.domain.repository
 
-import androidx.paging.PagingSource
+import androidx.paging.PagingData
 import com.nazrul.nextrack.core.domain.model.ClientInsight
 import com.nazrul.nextrack.core.domain.model.WorkLog
 import kotlinx.coroutines.flow.Flow
@@ -27,9 +27,9 @@ interface WorkLogRepository {
         maxIncome: Double? = null,
         search: String? = null,
         sortBy: String = "DATE_DESC"
-    ): PagingSource<Int, WorkLog>
+    ): Flow<PagingData<WorkLog>>
 
-    fun searchWorkLogsFts(query: String): PagingSource<Int, WorkLog>
+    fun searchWorkLogsFts(query: String): Flow<PagingData<WorkLog>>
     fun getStatusCounts(): Flow<Map<String, Int>>
     fun getTotalProfit(): Flow<Double?>
     fun getTotalCount(): Flow<Int>
@@ -42,4 +42,6 @@ interface WorkLogRepository {
 
     // Upcoming
     fun getUpcomingWorkLogs(fromDate: Long, limit: Int = 20): Flow<List<WorkLog>>
+
+    fun getDistinctLocations(): Flow<List<String>>
 }

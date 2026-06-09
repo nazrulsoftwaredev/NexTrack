@@ -6,5 +6,6 @@ data class TimelineEntry(
     val content: String,
     val type: String,
     val timestamp: Long,
-    val linkedId: Long? = null
+    val linkedId: Long? = null,
+    val networkEntityId: Long? = null
 )

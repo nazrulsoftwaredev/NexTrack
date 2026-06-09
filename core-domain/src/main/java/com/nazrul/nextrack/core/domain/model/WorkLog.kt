@@ -20,7 +20,11 @@ data class WorkLog(
     val status: String,
     val priority: String = "Medium",
     val progress: Int = 0,
-    val notes: String = ""
+    val notes: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val confirmedAt: Long? = null,
+    val cancelledAt: Long? = null
 ) {
     val remainingPayment: Double get() = income - paidAmount
     val paymentProgress: Float get() = if (income > 0) (paidAmount / income).toFloat().coerceIn(0f, 1f) else 0f

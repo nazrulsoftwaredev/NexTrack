@@ -26,10 +26,22 @@ import com.nazrul.nextrack.features.work.data.WorkSortType
 fun AllWorksScreen(
     onBack: () -> Unit,
     onNavigateToProjectDetails: (Long) -> Unit,
+    initialStatus: String? = null,
+    initialFromDate: Long? = null,
+    initialToDate: Long? = null,
     viewModel: WorkViewModel = hiltViewModel()
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(searchQuery) { viewModel.setSearch(searchQuery) }
+
+    LaunchedEffect(initialStatus, initialFromDate, initialToDate) {
+        if (initialStatus != null) {
+            viewModel.setStatusFilter(initialStatus)
+        }
+        if (initialFromDate != null || initialToDate != null) {
+            viewModel.setDateRange(initialFromDate, initialToDate)
+        }
+    }
 
     val pagedItems = viewModel.pagedWorkLogs.collectAsLazyPagingItems()
     val clients by viewModel.clients.collectAsStateWithLifecycle()
@@ -48,24 +60,31 @@ fun AllWorksScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)
                     }
-                },
-                actions = {
-                    AppFilterButton(
-                        onClick = { showFilterSheet = true },
-                        isActive = filter.status != null || filter.fromDate != null || filter.sortBy != WorkSortType.DATE_DESC
-                    )
                 }
             )
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            // Search
-            AppSearchBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = "Search projects...",
-                modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.xs)
-            )
+            // Search and Filter
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.screenPadding, vertical = spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                AppSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search projects...",
+                    modifier = Modifier.weight(1f)
+                )
+
+                AppFilterButton(
+                    onClick = { showFilterSheet = true },
+                    isActive = filter.status != null || filter.fromDate != null || filter.sortBy != WorkSortType.DATE_DESC
+                )
+            }
 
             // Filter pills
             val pills = buildList {
@@ -77,7 +96,7 @@ fun AllWorksScreen(
                 AppFilterPills(
                     pills = pills,
                     onClearAll = { viewModel.clearFilters() },
-                    modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.xs)
+                    modifier = Modifier.padding(horizontal = spacing.screenPadding, vertical = spacing.xs)
                 )
             }
 
