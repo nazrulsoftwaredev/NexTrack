@@ -62,7 +62,11 @@ fun WorkItem(
 
     val backgroundColor = statusInfo?.color?.copy(alpha = 0.1f) ?: colors.card
 
-    val subtitle = remember(id, category, location, date, title) {
+    val displayTitle = remember(title, location) {
+        if (!location.isNullOrBlank()) "$title — ${location.trim()}" else title
+    }
+
+    val subtitle = remember(id, category, date, title) {
         val parts = mutableListOf<String>()
         if (id != null) {
             parts.add("#$id")
@@ -71,9 +75,6 @@ fun WorkItem(
         val cleanTitle = title.trim()
         if (cleanCategory.isNotEmpty() && !cleanCategory.equals(cleanTitle, ignoreCase = true)) {
             parts.add(cleanCategory)
-        }
-        if (!location.isNullOrBlank()) {
-            parts.add(location.trim())
         }
         if (!date.isNullOrBlank()) {
             parts.add(date.trim())
@@ -115,10 +116,12 @@ fun WorkItem(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title,
+                    text = displayTitle,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary
+                    color = colors.textPrimary,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
                 if (subtitle.isNotEmpty()) {
                     Text(
