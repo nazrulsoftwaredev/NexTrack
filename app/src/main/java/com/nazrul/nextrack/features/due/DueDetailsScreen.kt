@@ -29,6 +29,11 @@ import com.nazrul.nextrack.core.ui.components.AppButton
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.components.items.TimelineItem
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import com.nazrul.nextrack.core.ui.components.LongPressActionSheet
+import com.nazrul.nextrack.core.ui.components.LongPressAction
+import com.nazrul.nextrack.core.ui.components.DeleteConfirmDialog
 import androidx.compose.ui.graphics.Brush
 import com.nazrul.nextrack.features.common.AddDueItemModal
 import com.nazrul.nextrack.features.common.DueItemDetailModal
@@ -52,6 +57,8 @@ fun DueDetailsScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showAddItemSheet by remember { mutableStateOf(false) }
     var selectedItemForDetails by remember { mutableStateOf<DueItem?>(null) }
+    var itemForActions by remember { mutableStateOf<DueItem?>(null) }
+    var itemToDelete by remember { mutableStateOf<DueItem?>(null) }
 
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
@@ -165,37 +172,6 @@ fun DueDetailsScreen(
 
                 // 5. Items Section (only for Store payables)
                 if (d.canHaveItems) {
-                    // Quick add row — one-click item add from presets
-                    if (userItems.isNotEmpty() && !d.isCompleted) {
-                        item(key = "quick_add") {
-                            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                                Text("Quick Add", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                                ) {
-                                    items(userItems.take(8)) { preset ->
-                                        Surface(
-                                            onClick = { viewModel.addItem(preset.name, 1.0, preset.price) },
-                                            shape = RoundedCornerShape(radius.md),
-                                            color = colors.primary.copy(alpha = 0.08f),
-                                            border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.15f))
-                                        ) {
-                                            Row(
-                                                Modifier.padding(horizontal = spacing.md, vertical = spacing.sm),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                                            ) {
-                                                Icon(Icons.Default.Add, null, tint = colors.primary, modifier = Modifier.size(spacing.md))
-                                                Text(preset.name, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-                                                Text(preset.price.formatToBDT(), style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     item {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -227,7 +203,7 @@ fun DueDetailsScreen(
                                 Column(Modifier.padding(spacing.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                                     Icon(Icons.Default.Inventory2, null, tint = colors.textMuted, modifier = Modifier.size(spacing.xxxl))
                                     Text("No items yet", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                                    Text("Tap \"Add Items\" below or use Quick Add chips above", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                    Text("Tap \"Add Items\" below", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                                 }
                             }
                         }
@@ -236,7 +212,8 @@ fun DueDetailsScreen(
                             DueItemCard(
                                 item = item,
                                 accentColor = accentColor,
-                                onClick = { selectedItemForDetails = item }
+                                onClick = { selectedItemForDetails = item },
+                                onLongClick = { itemForActions = item }
                             )
                         }
                     }
@@ -300,14 +277,46 @@ fun DueDetailsScreen(
         onDismiss = { showDeleteDialog = false }
     )
     if (selectedItemForDetails != null) DueItemDetailModal(item = selectedItemForDetails!!, onDismiss = { selectedItemForDetails = null })
+
+    itemForActions?.let { item ->
+        LongPressActionSheet(
+            title = item.name,
+            subtitle = "Item Options",
+            actions = listOf(
+                LongPressAction(
+                    label = "Delete Item",
+                    icon = Icons.Default.Delete,
+                    destructive = true,
+                    onClick = {
+                        itemToDelete = item
+                        itemForActions = null
+                    }
+                )
+            ),
+            onDismiss = { itemForActions = null }
+        )
+    }
+
+    itemToDelete?.let { item ->
+        DeleteConfirmDialog(
+            title = "Delete Item?",
+            message = "Are you sure you want to delete '${item.name}'? This cannot be undone.",
+            onConfirm = {
+                viewModel.deleteItem(item)
+                itemToDelete = null
+            },
+            onDismiss = { itemToDelete = null }
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DueItemCard(
     item: DueItem,
     accentColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
@@ -318,7 +327,12 @@ fun DueItemCard(
         shape = RoundedCornerShape(radius.lg),
         tonalElevation = 1.dp,
         border = BorderStroke(1.dp, colors.borderSubtle),
-        onClick = onClick
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         Row(
             modifier = Modifier
@@ -350,12 +364,6 @@ fun DueItemCard(
                     fontWeight = FontWeight.SemiBold,
                     color = colors.textPrimary,
                     maxLines = 1
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "${item.quantity} × ${item.unitPrice.formatToBDT()}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textSecondary
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
