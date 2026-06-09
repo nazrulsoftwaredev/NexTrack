@@ -46,7 +46,7 @@ fun WalletDetailScreen(
         onBackClick = onBackClick,
         onViewAllTransactions = onViewAllTransactions,
         onDeleteTransaction = { viewModel.deleteTransaction(it) },
-        onDeleteWallet = { viewModel.deleteWallet(it) },
+        onDeleteWallet = { viewModel.deleteWallet(it) { onBackClick() } },
         onUpdateWallet = { viewModel.updateWallet(it) }
     )
 }
@@ -224,8 +224,8 @@ fun WalletDetailContent(
         if (showDeleteDialog) {
             DeleteConfirmDialog(
                 title = "Delete Wallet?",
-                message = "This will delete the wallet and all associated transactions.",
-                onConfirm = { wallet?.let { onDeleteWallet(it) }; showDeleteDialog = false; onBackClick() },
+                message = "Are you sure you want to delete this wallet? This cannot be undone.",
+                onConfirm = { wallet?.let { onDeleteWallet(it) }; showDeleteDialog = false },
                 onDismiss = { showDeleteDialog = false }
             )
         }

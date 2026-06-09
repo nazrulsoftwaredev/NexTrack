@@ -227,7 +227,7 @@ fun WalletScreen(
     deletingWallet?.let { wallet ->
         DeleteConfirmDialog(
             title = "Delete ${wallet.name}?",
-            message = "This will delete the wallet and all its transactions. This cannot be undone.",
+            message = "Are you sure you want to delete this wallet? This cannot be undone.",
             onConfirm = { viewModel.deleteWallet(wallet); deletingWallet = null },
             onDismiss = { deletingWallet = null })
     }

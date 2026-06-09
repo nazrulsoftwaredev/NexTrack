@@ -196,9 +196,16 @@ class WalletDetailViewModel @Inject constructor(
         }
     }
 
-    fun deleteWallet(wallet: Wallet) {
+    fun deleteWallet(wallet: Wallet, onSuccess: () -> Unit) {
         viewModelScope.launch {
-            walletRepository.deleteWallet(wallet)
+            val hasTxn = transactionRepository.getTransactionsByWallet(wallet.id, limit = 1).first().isNotEmpty()
+            if (hasTxn) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Cannot delete wallet with transactions")
+            } else {
+                walletRepository.deleteWallet(wallet)
+                com.nazrul.nextrack.core.ui.components.ToastChannel.delete("Wallet deleted")
+                onSuccess()
+            }
         }
     }
 
