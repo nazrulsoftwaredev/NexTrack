@@ -68,7 +68,7 @@ fun FinishProjectContent(
 
     var finalCost by remember { mutableStateOf("") }
     var otherCost by remember { mutableStateOf("") }
-    var selectedWallet by remember(wallets) { mutableStateOf(wallets.firstOrNull()) }
+    var selectedWallet by remember { mutableStateOf<Wallet?>(null) }
     var markAsDue by remember { mutableStateOf(false) }
     var showAmountError by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -77,7 +77,19 @@ fun FinishProjectContent(
     val parsedOtherCost by remember(otherCost) { derivedStateOf { otherCost.toDoubleOrNull() ?: 0.0 } }
     val parsedFinalCost by remember(finalCost) { derivedStateOf { finalCost.toDoubleOrNull() ?: 0.0 } }
 
+    val isWalletRequired by remember {
+        derivedStateOf {
+            (!markAsDue && parsedFinalCost > 0.0) || parsedOtherCost > 0.0
+        }
+    }
+
     LaunchedEffect(Unit) { delay(300); focusRequester.requestFocus() }
+
+    LaunchedEffect(wallets) {
+        if (selectedWallet == null) {
+            selectedWallet = wallets.firstOrNull()
+        }
+    }
 
     NexTrackScaffold(
         topBar = {
@@ -253,13 +265,12 @@ fun FinishProjectContent(
                     if (!hasValidAmount) {
                         showAmountError = true
                     } else {
-                        selectedWallet?.let {
-                            onFinish(parsedFinalCost, it.id, markAsDue, parsedOtherCost)
-                        }
+                        val walletId = selectedWallet?.id ?: -1L
+                        onFinish(parsedFinalCost, walletId, markAsDue, parsedOtherCost)
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(54.dp),
-                enabled = selectedWallet != null && project?.status != "Completed",
+                enabled = (selectedWallet != null || !isWalletRequired) && project?.status != "Completed",
                 containerColor = colors.primary,
                 contentColor = Color.White
             )

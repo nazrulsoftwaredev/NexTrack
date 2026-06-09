@@ -119,6 +119,24 @@ class SmsTransactionImporter @Inject constructor(
                     }
                 }
 
+                val wallet = wallets.find { it.id == walletId }
+                val walletNameLower = wallet?.name?.lowercase().orEmpty()
+                val walletTypeLower = wallet?.type?.lowercase().orEmpty()
+                val isMobileWallet = walletTypeLower in SmsAccountMatcher.BKASH_WALLET_TYPES ||
+                        listOf("bkash", "nagad", "rocket", "upay").any { walletNameLower.contains(it) }
+
+                val isUnconfirmed = isMobileWallet && (
+                        parsed.category == SmsTransactionCategory.CASH_IN ||
+                        parsed.category == SmsTransactionCategory.RECEIVE_MONEY ||
+                        parsed.category == SmsTransactionCategory.ADD_MONEY
+                )
+
+                val note = if (isUnconfirmed) {
+                    "[UNCONFIRMED_SMS] ${parsed.note}".trim()
+                } else {
+                    parsed.note
+                }
+
                 batch.add(Transaction(
                     walletId = walletId,
                     amount = parsed.amount,
@@ -126,7 +144,7 @@ class SmsTransactionImporter @Inject constructor(
                     balanceAfter = parsed.balanceAfter,
                     type = parsed.typeString,
                     category = parsed.categoryString,
-                    note = parsed.note,
+                    note = note,
                     date = parsed.date,
                     transactionId = txnId
                 ))

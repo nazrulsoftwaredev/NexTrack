@@ -129,4 +129,51 @@ class SmsTransactionImporterTest {
         // DBBL SMS falls back to first available wallet when no account match
         assertEquals(1, result.importedCount)
     }
+
+    @Test
+    fun `tags incoming deposits on mobile wallets with UNCONFIRMED_SMS`() = runTest {
+        every { config.hasAllowedSenders() } returns true
+        every { config.getAllowedSenders() } returns setOf("bKash")
+
+        val bKashWallet = Wallet(
+            id = 3,
+            name = "bKash",
+            type = "Mobile Banking",
+            accountNumber = "01759681631",
+            balance = 1000.0,
+            isDefault = false,
+            createdAt = 0L
+        )
+
+        every { walletRepository.getAllWallets() } returns flowOf(listOf(bKashWallet))
+        every { stateStore.getLastState() } returns SmsImportStateStore.ImportState(0L, 0L)
+        
+        every { inboxReader.readInboxSince(any(), any(), any()) } returns listOf(
+            SmsMessage(
+                id = 30,
+                address = "bKash",
+                body = "Cash In Tk 1,000.00 from 01759681631 received. Balance Tk 2,000.00. TrxID 8A34F893J8.",
+                date = 1734552000000L
+            )
+        )
+        coEvery { transactionRepository.getRecentTransactionIds(any()) } returns emptyList()
+        coEvery { transactionRepository.insertTransactionWithBalanceUpdate(any()) } returns Unit
+        coEvery { transactionRepository.existsByFingerprint(any(), any(), any(), any(), any()) } returns false
+        every { stateStore.updateLastState(any()) } returns Unit
+
+        val result = importer.importNewMessages()
+
+        assertEquals(1, result.importedCount)
+        coVerify {
+            transactionRepository.insertTransactionWithBalanceUpdate(
+                match { txn ->
+                    txn.walletId == bKashWallet.id &&
+                        txn.amount == 1000.0 &&
+                        txn.type == "Income" &&
+                        txn.note?.startsWith("[UNCONFIRMED_SMS]") == true
+                }
+            )
+        }
+    }
 }
+

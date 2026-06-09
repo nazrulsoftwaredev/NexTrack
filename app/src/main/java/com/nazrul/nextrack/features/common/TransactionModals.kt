@@ -150,6 +150,123 @@ fun TransactionDetailModal(
 
             HorizontalDivider(color = colors.divider)
 
+            // Confirmation banner for unconfirmed SMS transactions
+            val isUnconfirmed = remember(transaction.note) { transaction.note.startsWith("[UNCONFIRMED_SMS]") }
+            if (isUnconfirmed) {
+                var showWalletSelection by remember { mutableStateOf(false) }
+                val allWallets by viewModel.allWallets.collectAsStateWithLifecycle()
+                val otherWallets = remember(allWallets, transaction.walletId) {
+                    allWallets.filter { it.id != transaction.walletId }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.warning.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.25f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = colors.warning,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Confirm Transaction Source",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.warning
+                            )
+                        }
+                        Text(
+                            text = "This transaction was automatically imported from an SMS. Please confirm if this is direct new Income or a Transfer from another wallet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary
+                        )
+
+                        if (!showWalletSelection) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        viewModel.confirmAsIncome(transaction)
+                                        onDismiss()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.success),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("New Income", color = Color.White)
+                                }
+
+                                Button(
+                                    onClick = { showWalletSelection = true },
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Transfer", color = Color.White)
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.deleteTransaction(transaction)
+                                    onDismiss()
+                                },
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                                border = BorderStroke(1.dp, colors.error.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Delete Transaction")
+                            }
+                        } else {
+                            Text(
+                                text = "Select Source Wallet:",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            if (otherWallets.isEmpty()) {
+                                Text("No other wallets available", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                            } else {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    contentPadding = PaddingValues(vertical = 4.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    items(otherWallets) { w ->
+                                        WalletSmallCard(
+                                            wallet = w,
+                                            isSelected = false,
+                                            onClick = {
+                                                viewModel.convertToTransfer(transaction, w.id)
+                                                onDismiss()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            TextButton(
+                                onClick = { showWalletSelection = false },
+                                modifier = Modifier.align(Alignment.End)
+                            ) {
+                                Text("Back", color = colors.textSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Metadata card
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -257,36 +374,41 @@ fun TransactionDetailModal(
 
             // Note Section (if present)
             if (transaction.note.isNotBlank()) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.primary.copy(alpha = 0.04f),
-                    border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.15f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.Top
+                val displayNote = remember(transaction.note) {
+                    transaction.note.replace("[UNCONFIRMED_SMS]", "").trim()
+                }
+                if (displayNote.isNotBlank()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = colors.primary.copy(alpha = 0.04f),
+                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.15f))
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Notes",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.primary
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = transaction.note,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.textPrimary
-                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Notes",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.primary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = displayNote,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.textPrimary
+                                )
+                            }
                         }
                     }
                 }

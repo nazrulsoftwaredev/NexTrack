@@ -229,25 +229,32 @@ private fun CleanNetworkItem(
     // Compute Reliability (Trust)
     val trustScore = entity.trustScore
     val interactionCount = entity.interactionCount
+    val isRecentlyCreated = remember(entity.createdAt) {
+        System.currentTimeMillis() - entity.createdAt < 7 * 24 * 60 * 60 * 1000L
+    }
     val reliability = when {
         interactionCount >= 8 || trustScore >= 0.8f -> "High"
         interactionCount >= 4 || trustScore >= 0.5f -> "Medium"
-        else -> "New"
+        isRecentlyCreated -> "New"
+        else -> "None"
     }
     val badgeBg = when (reliability) {
         "High" -> colors.success.copy(alpha = 0.12f)
         "Medium" -> colors.warning.copy(alpha = 0.12f)
-        else -> colors.textMuted.copy(alpha = 0.1f)
+        "New" -> colors.textMuted.copy(alpha = 0.1f)
+        else -> Color.Transparent
     }
     val badgeText = when (reliability) {
         "High" -> colors.success
         "Medium" -> colors.warning
-        else -> colors.textMuted
+        "New" -> colors.textMuted
+        else -> Color.Transparent
     }
     val badgeLabel = when (reliability) {
         "High" -> "High Trust"
         "Medium" -> "Medium Trust"
-        else -> "New Contact"
+        "New" -> "New Contact"
+        else -> ""
     }
 
     Surface(
@@ -305,17 +312,19 @@ private fun CleanNetworkItem(
             }
 
             // Reliability Badge
-            Surface(
-                color = badgeBg,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(
-                    text = badgeLabel,
-                    color = badgeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+            if (reliability != "None") {
+                Surface(
+                    color = badgeBg,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = badgeLabel,
+                        color = badgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     }

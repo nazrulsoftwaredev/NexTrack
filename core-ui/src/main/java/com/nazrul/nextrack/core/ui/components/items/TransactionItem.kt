@@ -1,5 +1,6 @@
 package com.nazrul.nextrack.core.ui.components.items
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nazrul.nextrack.core.ui.theme.NexTheme
 import com.nazrul.nextrack.core.ui.theme.NexTrackTheme
 import java.text.SimpleDateFormat
@@ -80,8 +82,17 @@ fun AppTransactionItem(
         }
     }
 
+    val isUnconfirmed = remember(note) {
+        note?.startsWith("[UNCONFIRMED_SMS]") == true
+    }
+
     val title = remember(category, note) {
-        getMinimalTitle(category, note)
+        val cleanNote = if (isUnconfirmed) {
+            note?.substringAfter("[UNCONFIRMED_SMS]")?.trim()
+        } else {
+            note
+        }
+        getMinimalTitle(category, cleanNote)
     }
 
     val formattedDate = remember(timestamp) {
@@ -133,14 +144,36 @@ fun AppTransactionItem(
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
 
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+
+                    if (isUnconfirmed) {
+                        Surface(
+                            color = colors.warning.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.3f)),
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = "Pending",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = colors.warning,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
 
                 Text(
                     text = formattedDate,
