@@ -12,7 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -146,12 +149,15 @@ fun TimelineScreen(
                             key = "entry_${entry.id}",
                             contentType = "activity_row"
                         ) {
-                            val nextEntry =
-                                if (index + 1 < pagedEntries.itemCount) pagedEntries.peek(index + 1) else null
-                            val isLastInGroup =
-                                nextEntry == null || nextEntry.timestamp.toDateGroup() != dateGroup
+                            val prevEntry = if (index > 0) pagedEntries.peek(index - 1) else null
+                            val isFirstInGroup = prevEntry == null || prevEntry.timestamp.toDateGroup() != dateGroup
+                            val nextEntry = if (index + 1 < pagedEntries.itemCount) pagedEntries.peek(index + 1) else null
+                            val isLastInGroup = nextEntry == null || nextEntry.timestamp.toDateGroup() != dateGroup
                             ActivityRow(
-                                entry = entry, isLastInGroup = isLastInGroup, onClick = {
+                                entry = entry,
+                                isFirstInGroup = isFirstInGroup,
+                                isLastInGroup = isLastInGroup,
+                                onClick = {
                                     when (entry.type) {
                                         "WORK" -> entry.linkedId?.let { onOpenWorkLog(it) }
                                         "TRANSACTION", "TRANSFER" -> entry.linkedId?.let { txId ->
@@ -237,7 +243,10 @@ fun TimelineFilterRow(
 
 @Composable
 fun ActivityRow(
-    entry: TimelineEntry, isLastInGroup: Boolean, onClick: () -> Unit
+    entry: TimelineEntry,
+    isFirstInGroup: Boolean,
+    isLastInGroup: Boolean,
+    onClick: () -> Unit
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
@@ -261,16 +270,38 @@ fun ActivityRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .clickable(onClick = onClick)
-            .padding(horizontal = spacing.screenPadding, vertical = spacing.sm),
+            .padding(horizontal = spacing.screenPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Timeline connector
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(36.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(36.dp)
+                .drawBehind {
+                    val strokeWidth = 1.5.dp.toPx()
+                    val color = colors.textMuted.copy(alpha = 0.15f)
+                    val x = size.width / 2f
+
+                    val topPadding = 8.dp.toPx() // spacing.sm
+                    val iconRadius = 18.dp.toPx() // 36.dp / 2
+                    val startY = if (isFirstInGroup) topPadding + iconRadius else 0f
+                    val endY = if (isLastInGroup) topPadding + iconRadius else size.height
+
+                    drawLine(
+                        color = color,
+                        start = Offset(x, startY),
+                        end = Offset(x, endY),
+                        strokeWidth = strokeWidth
+                    )
+                },
+            contentAlignment = Alignment.TopCenter
         ) {
             Box(
                 modifier = Modifier
+                    .padding(top = spacing.sm)
                     .size(36.dp)
                     .background(tint.copy(alpha = 0.08f), CircleShape),
                 contentAlignment = Alignment.Center
@@ -282,14 +313,6 @@ fun ActivityRow(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            if (!isLastInGroup) {
-                Box(
-                    modifier = Modifier
-                        .width(1.5.dp)
-                        .height(18.dp)
-                        .background(colors.textMuted.copy(alpha = 0.05f))
-                )
-            }
         }
 
         Spacer(modifier = Modifier.width(spacing.sm))
@@ -297,7 +320,7 @@ fun ActivityRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = spacing.xs),
+                .padding(vertical = spacing.sm),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
