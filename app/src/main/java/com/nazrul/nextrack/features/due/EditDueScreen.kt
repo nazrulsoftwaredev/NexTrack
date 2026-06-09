@@ -42,6 +42,7 @@ fun EditDueScreen(
             personName = person?.name ?: "Unknown",
             dueTypeLabel = d.type.name,
             isSaving = false,
+            isStoreDue = d.canHaveItems,
             onBack = onBack,
             onSave = { amount, notes, dueDate ->
                 viewModel.updateDue(d.copy(totalAmount = amount, notes = notes, dueDate = dueDate))
@@ -60,6 +61,7 @@ private fun EditDueContent(
     personName: String,
     dueTypeLabel: String,
     isSaving: Boolean,
+    isStoreDue: Boolean,
     onBack: () -> Unit,
     onSave: (amount: Double, notes: String, dueDate: Long) -> Unit
 ) {
@@ -149,7 +151,7 @@ private fun EditDueContent(
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "Update amount, due date, or notes for this due.",
+                        text = if (isStoreDue) "Update notes for this due." else "Update amount, due date, or notes for this due.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textMuted
                     )
@@ -166,21 +168,23 @@ private fun EditDueContent(
                                 color = colors.primary
                             )
                         }
-                        Surface(
-                            shape = RoundedCornerShape(radius.md),
-                            color = colors.surfaceVariant,
-                            onClick = { showDatePicker = true }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = spacing.md, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                        if (!isStoreDue) {
+                            Surface(
+                                shape = RoundedCornerShape(radius.md),
+                                color = colors.surfaceVariant,
+                                onClick = { showDatePicker = true }
                             ) {
-                                Icon(Icons.Default.CalendarMonth, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                Text(
-                                    text = dateFormat.format(Date(dueDate)),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.textSecondary
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = spacing.md, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                                ) {
+                                    Icon(Icons.Default.CalendarMonth, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = dateFormat.format(Date(dueDate)),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.textSecondary
+                                    )
+                                }
                             }
                         }
                     }
@@ -195,6 +199,7 @@ private fun EditDueContent(
                     label = "Amount",
                     placeholder = "0.00",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    enabled = !isStoreDue,
                     leadingIcon = {
                         Icon(Icons.Default.Payments, null, tint = colors.success)
                     }
