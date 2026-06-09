@@ -62,8 +62,53 @@ class NetworkDetailsViewModel @Inject constructor(
                     val totalReceivable = dues.filter { it.type == DueType.Receivable }.sumOf { it.remainingAmount }
                     val totalPayable = dues.filter { it.type == DueType.Payable }.sumOf { it.remainingAmount }
 
+                    val completedDues = dues.filter { it.isCompleted }
+                    val onTime = completedDues.count { it.paidAmount >= it.totalAmount }
+                    val reliabilityScore = if (completedDues.isNotEmpty()) onTime.toFloat() / completedDues.size else 1.0f
+
+                    val activeWorkLog = workLogs.filter { it.status != "Completed" }.maxByOrNull { it.date }
+                    val latestWorkLog = workLogs.maxByOrNull { it.date }
+                    val dynamicCurrentProject = activeWorkLog?.title ?: latestWorkLog?.title
+                    val dynamicProjectType = activeWorkLog?.category ?: latestWorkLog?.category
+
+                    val dynamicPaymentStatus = activeWorkLog?.let {
+                        if (it.paidAmount >= it.income) "Paid" else if (it.paidAmount > 0) "Partially Paid" else "Unpaid"
+                    } ?: latestWorkLog?.let {
+                        if (it.paidAmount >= it.income) "Paid" else "Unpaid"
+                    }
+
+                    val dynamicInteractionCount = transactions.size + workLogs.size + dues.size
+                    val dynamicLastContactDate = maxOf(
+                        entity.createdAt,
+                        transactions.maxOfOrNull { it.date } ?: 0L,
+                        workLogs.maxOfOrNull { it.date } ?: 0L,
+                        dues.maxOfOrNull { it.dueDate } ?: 0L
+                    )
+
+                    val dynamicTrustScore = if (completedDues.isNotEmpty()) reliabilityScore else if (entity.trustScore > 0f) entity.trustScore else 1.0f
+                    val dynamicPaymentSpeedScore = if (completedDues.isNotEmpty()) reliabilityScore else if (entity.paymentSpeedScore > 0f) entity.paymentSpeedScore else 1.0f
+                    val dynamicResponseRate = if (entity.responseRate > 0f) entity.responseRate else 1.0f
+                    val dynamicRelationshipStrength = (dynamicTrustScore * 0.6f + (dynamicInteractionCount.coerceAtMost(20) / 20.0f) * 0.4f).coerceIn(0f, 1f)
+
+                    val dynamicBusinessValue = workLogs.sumOf { it.income } + 
+                            transactions.filter { it.type == "Income" && it.workLogId == null }.sumOf { it.amount }
+
+                    val updatedEntity = entity.copy(
+                        totalBusinessValue = dynamicBusinessValue,
+                        currentProject = dynamicCurrentProject,
+                        projectType = dynamicProjectType,
+                        paymentStatus = dynamicPaymentStatus,
+                        interactionCount = dynamicInteractionCount,
+                        lastContactDate = dynamicLastContactDate,
+                        lastInteraction = dynamicLastContactDate,
+                        trustScore = dynamicTrustScore,
+                        responseRate = dynamicResponseRate,
+                        paymentSpeedScore = dynamicPaymentSpeedScore,
+                        relationshipStrength = dynamicRelationshipStrength
+                    )
+
                     NetworkDetailsUiState.Success(
-                        entity = entity,
+                        entity = updatedEntity,
                         analytics = analytics,
                         dues = dues,
                         transactions = transactions,
