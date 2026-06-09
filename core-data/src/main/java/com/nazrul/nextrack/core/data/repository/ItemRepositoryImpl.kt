@@ -21,7 +21,7 @@ class ItemRepositoryImpl @Inject constructor(
     override suspend fun insertItem(item: Item): Long {
         val id = dao.insertItem(item.toEntity())
         syncTrigger.onDataChanged("items", id.toString(), mapOf(
-            "id" to id, "name" to item.name, "price" to item.price,
+            "id" to id, "name" to item.name, "price" to Money.toCents(item.price),
             "category" to item.category, "createdAt" to item.createdAt
         ))
         return id
@@ -30,7 +30,7 @@ class ItemRepositoryImpl @Inject constructor(
     override suspend fun updateItem(item: Item) {
         dao.updateItem(item.toEntity())
         syncTrigger.onDataChanged("items", item.id.toString(), mapOf(
-            "id" to item.id, "name" to item.name, "price" to item.price,
+            "id" to item.id, "name" to item.name, "price" to Money.toCents(item.price),
             "category" to item.category, "createdAt" to item.createdAt
         ))
     }

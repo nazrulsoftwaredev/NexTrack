@@ -90,7 +90,7 @@ class DueRepositoryImpl @Inject constructor(
         val id = dao.insertDueItem(item.toEntity())
         syncTrigger.onDataChanged("due_items", id.toString(), mapOf(
             "id" to id, "dueId" to item.dueId, "name" to item.name,
-            "quantity" to item.quantity, "unitPrice" to item.unitPrice, "addedAt" to item.addedAt, "isPaid" to item.isPaid
+            "quantity" to item.quantity, "unitPrice" to Money.toCents(item.unitPrice), "addedAt" to item.addedAt, "isPaid" to item.isPaid
         ))
     }
 
@@ -98,7 +98,7 @@ class DueRepositoryImpl @Inject constructor(
         dao.updateDueItem(item.toEntity())
         syncTrigger.onDataChanged("due_items", item.id.toString(), mapOf(
             "id" to item.id, "dueId" to item.dueId, "name" to item.name,
-            "quantity" to item.quantity, "unitPrice" to item.unitPrice, "addedAt" to item.addedAt, "isPaid" to item.isPaid
+            "quantity" to item.quantity, "unitPrice" to Money.toCents(item.unitPrice), "addedAt" to item.addedAt, "isPaid" to item.isPaid
         ))
     }
 

@@ -330,16 +330,13 @@ fun DueItemCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (item.isPaid) colors.success.copy(alpha = 0.15f)
-                        else accentColor.copy(alpha = 0.12f)
-                    ),
+                    .background(accentColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (item.isPaid) Icons.Default.Check else Icons.Default.Inventory2,
+                    Icons.Default.Inventory2,
                     null,
-                    tint = if (item.isPaid) colors.success else accentColor,
+                    tint = accentColor,
                     modifier = Modifier.size(spacing.xl)
                 )
             }
@@ -360,6 +357,12 @@ fun DueItemCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary
                 )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    item.addedAt.toReadableDate(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted
+                )
             }
 
             Column(horizontalAlignment = Alignment.End) {
@@ -367,21 +370,8 @@ fun DueItemCard(
                     item.totalPrice.formatToBDT(),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (item.isPaid) colors.success else accentColor
+                    color = colors.textPrimary
                 )
-                Spacer(Modifier.height(spacing.xs))
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = (if (item.isPaid) colors.success else colors.warning).copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        if (item.isPaid) "Paid" else "Pending",
-                        modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (item.isPaid) colors.success else colors.warning,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
             }
         }
     }
