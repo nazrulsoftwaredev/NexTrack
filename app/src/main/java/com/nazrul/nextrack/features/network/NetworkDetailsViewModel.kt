@@ -21,6 +21,7 @@ sealed interface NetworkDetailsUiState {
         val analytics: MemberAnalytics,
         val dues: List<Due>,
         val transactions: List<Transaction>,
+        val workLogs: List<WorkLog>,
         val totalReceivable: Double,
         val totalPayable: Double
     ) : NetworkDetailsUiState
@@ -68,8 +69,11 @@ class NetworkDetailsViewModel @Inject constructor(
 
                     val activeWorkLog = workLogs.filter { it.status != "Completed" }.maxByOrNull { it.date }
                     val latestWorkLog = workLogs.maxByOrNull { it.date }
-                    val dynamicCurrentProject = activeWorkLog?.title ?: latestWorkLog?.title
-                    val dynamicProjectType = activeWorkLog?.category ?: latestWorkLog?.category
+                    val relevantWorkLog = activeWorkLog ?: latestWorkLog
+                    val dynamicCurrentProject = relevantWorkLog?.let {
+                        if (it.location.isNotBlank()) "${it.title} — ${it.location}" else it.title
+                    }
+                    val dynamicProjectType = relevantWorkLog?.category
 
                     val dynamicPaymentStatus = activeWorkLog?.let {
                         if (it.paidAmount >= it.income) "Paid" else if (it.paidAmount > 0) "Partially Paid" else "Unpaid"
@@ -112,6 +116,7 @@ class NetworkDetailsViewModel @Inject constructor(
                         analytics = analytics,
                         dues = dues,
                         transactions = transactions,
+                        workLogs = workLogs,
                         totalReceivable = totalReceivable,
                         totalPayable = totalPayable
                     )

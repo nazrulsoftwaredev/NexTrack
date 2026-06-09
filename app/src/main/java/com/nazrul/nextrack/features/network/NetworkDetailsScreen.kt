@@ -85,6 +85,7 @@ import com.nazrul.nextrack.core.domain.model.DueType
 import com.nazrul.nextrack.core.domain.model.MemberAnalytics
 import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.domain.model.Transaction
+import com.nazrul.nextrack.core.domain.model.WorkLog
 import com.nazrul.nextrack.core.ui.components.AppChip
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
@@ -246,6 +247,7 @@ private fun SuccessContent(
         item {
             ProjectIntelligenceCard(
                 entity = state.entity,
+                workLogs = state.workLogs,
                 modifier = Modifier.padding(horizontal = spacing.xl)
             )
         }
@@ -300,7 +302,7 @@ private fun SuccessContent(
                     tonalElevation = if (selectedSectionTab == 0) 4.dp else 1.dp
                 ) {
                     Text(
-                        text = "Activities (${state.dues.size})",
+                        text = "Activities (${state.dues.size + state.workLogs.size})",
                         modifier = Modifier.padding(vertical = 12.dp),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.titleSmall,
@@ -1410,6 +1412,7 @@ private fun RelationshipMetric(
 @Composable
 private fun ProjectIntelligenceCard(
     entity: NetworkEntity,
+    workLogs: List<WorkLog> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val colors = NexTheme.colors
@@ -1420,13 +1423,20 @@ private fun ProjectIntelligenceCard(
         SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
     }
 
-    val showCard = entity.currentProject != null || 
+    val hasProjects = workLogs.isNotEmpty()
+    val showCard = hasProjects ||
+                   entity.currentProject != null || 
                    entity.projectType != null || 
                    entity.serviceNeeded != null || 
                    entity.equipmentInstalled != null || 
                    entity.eventDate != null
 
     if (!showCard) return
+
+    val activeProjects = workLogs.filter { it.status != "Completed" && it.status != "Cancelled" }
+    val completedProjects = workLogs.filter { it.status == "Completed" }
+    val totalProjectValue = workLogs.sumOf { it.income }
+    val totalPaidAmount = workLogs.sumOf { it.paidAmount }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -1444,11 +1454,95 @@ private fun ProjectIntelligenceCard(
                 modifier = Modifier.padding(horizontal = spacing.none)
             )
 
-            entity.currentProject?.let {
-                ProjectInfoRow(label = "Current Project", value = it)
+            // Project Stats Row
+            if (hasProjects) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    ProjectStatChip(
+                        label = "Total",
+                        value = "${workLogs.size}",
+                        color = colors.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProjectStatChip(
+                        label = "Active",
+                        value = "${activeProjects.size}",
+                        color = colors.warning,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProjectStatChip(
+                        label = "Done",
+                        value = "${completedProjects.size}",
+                        color = colors.success,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Payment progress for all projects combined
+                if (totalProjectValue > 0) {
+                    val paymentProgress = (totalPaidAmount / totalProjectValue).toFloat().coerceIn(0f, 1f)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Payment Progress",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textMuted
+                            )
+                            Text(
+                                text = "৳%,.0f / ৳%,.0f".format(totalPaidAmount, totalProjectValue),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { paymentProgress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape),
+                            color = if (paymentProgress >= 1f) colors.success else colors.primary,
+                            trackColor = colors.borderSubtle
+                        )
+                    }
+                }
+
+                HorizontalDivider(
+                    color = colors.divider.copy(alpha = 0.5f),
+                    thickness = 1.dp
+                )
+
+                // Show each project as a mini row
+                val sortedProjects = (activeProjects + completedProjects).take(5)
+                sortedProjects.forEach { log ->
+                    ProjectWorkLogRow(
+                        workLog = log,
+                        dateFormat = dateFormat
+                    )
+                }
+                if (workLogs.size > 5) {
+                    Text(
+                        text = "+${workLogs.size - 5} more projects",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
-            entity.projectType?.let {
-                ProjectInfoRow(label = "Project Type", value = it)
+
+            // Fallback to entity-level fields if no workLogs
+            if (!hasProjects) {
+                entity.currentProject?.let {
+                    ProjectInfoRow(label = "Current Project", value = it)
+                }
+                entity.projectType?.let {
+                    ProjectInfoRow(label = "Project Type", value = it)
+                }
             }
             entity.serviceNeeded?.let {
                 ProjectInfoRow(label = "Service Needed", value = it)
@@ -1459,6 +1553,104 @@ private fun ProjectIntelligenceCard(
             entity.eventDate?.let {
                 ProjectInfoRow(label = "Important Date", value = dateFormat.format(Date(it)))
             }
+        }
+    }
+}
+
+@Composable
+private fun ProjectStatChip(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = color.copy(alpha = 0.08f)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = spacing.sm, vertical = spacing.sm),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textMuted
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProjectWorkLogRow(
+    workLog: WorkLog,
+    dateFormat: SimpleDateFormat
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+
+    val statusColor = when (workLog.status) {
+        "Completed" -> colors.success
+        "In Progress" -> colors.warning
+        "Cancelled" -> colors.error
+        else -> colors.primary
+    }
+
+    val displayTitle = if (workLog.location.isNotBlank()) {
+        "${workLog.title} — ${workLog.location}"
+    } else {
+        workLog.title
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(statusColor)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = displayTitle,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${workLog.category} • ${dateFormat.format(Date(workLog.date))}",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = statusColor.copy(alpha = 0.12f)
+        ) {
+            Text(
+                text = workLog.status,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = statusColor
+            )
         }
     }
 }
@@ -1685,7 +1877,8 @@ private fun NetworkDetailsScreenPreview() {
         dues = sampleDues,
         totalReceivable = 12000.0,
         totalPayable = 8000.0,
-        transactions = emptyList()
+        transactions = emptyList(),
+        workLogs = emptyList()
     )
 
     MaterialTheme {
