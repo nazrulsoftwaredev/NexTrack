@@ -161,7 +161,7 @@ fun DueCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = due.dueDate.getRelativeDate(),
+                    text = if (due.subType == PayableSubType.Store) "Store Due" else due.dueDate.getRelativeDate(),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textMuted
                 )
@@ -239,9 +239,9 @@ fun ProfessionalDueCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = due.dueDate.getRelativeDate(),
+                        text = if (due.subType == PayableSubType.Store) "Store Due" else due.dueDate.getRelativeDate(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (due.statusType == DueStatus.Overdue) colors.error else colors.textMuted
+                        color = if (due.statusType == DueStatus.Overdue && due.subType != PayableSubType.Store) colors.error else colors.textMuted
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {

@@ -289,7 +289,7 @@ private fun AddPayableContent(
                 onClick = {
                     if (!isLastStep) step++
                     else {
-                        val amt = if (selectedSubType == PayableSubType.Store) 0.0 else (amount.toDoubleOrNull() ?: 0.0)
+                        val amt = amount.toDoubleOrNull() ?: 0.0
                         val finalDate = if (selectedSubType == PayableSubType.Store) System.currentTimeMillis() else dueDate
                         selectedEntity?.let { selectedSubType?.let { st -> onConfirm(it.id, amt, finalDate, notes, st) } }
                     }

@@ -139,7 +139,7 @@ fun AddPayableContent(
                         } else if (subType == PayableSubType.Individual && (amount.isBlank() || amt <= 0.0)) {
                             com.nazrul.nextrack.core.ui.components.ToastChannel.error("Amount must be greater than zero")
                         } else {
-                            val finalAmount = if (subType == PayableSubType.Store) 0.0 else amt
+                            val finalAmount = amt
                             val finalDate = if (subType == PayableSubType.Store) System.currentTimeMillis() else dueDate
                             
                             onAddDue(entity, finalAmount, finalDate, DueType.Payable, subType, notes.trim())
@@ -251,21 +251,23 @@ fun AddPayableContent(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Surface(
-                    onClick = { showDatePicker = true },
-                    shape = RoundedCornerShape(radius.lg),
-                    color = colors.surfaceVariant.copy(alpha = 0.3f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(spacing.lg),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.md)
+                if (subType != PayableSubType.Store) {
+                    Surface(
+                        onClick = { showDatePicker = true },
+                        shape = RoundedCornerShape(radius.lg),
+                        color = colors.surfaceVariant.copy(alpha = 0.3f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.CalendarToday, null, tint = colors.primary)
-                        Column {
-                            Text("Due Date", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                            Text(dateFormat.format(Date(dueDate)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.padding(spacing.lg),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md)
+                        ) {
+                            Icon(Icons.Default.CalendarToday, null, tint = colors.primary)
+                            Column {
+                                Text("Due Date", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                Text(dateFormat.format(Date(dueDate)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
