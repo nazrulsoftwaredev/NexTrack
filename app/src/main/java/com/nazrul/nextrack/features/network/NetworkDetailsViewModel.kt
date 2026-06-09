@@ -19,13 +19,24 @@ sealed interface NetworkDetailsUiState {
     data class Success(
         val entity: NetworkEntity,
         val analytics: MemberAnalytics,
-        val dues: List<Due>,
+        val activities: List<MemberActivity>,
         val transactions: List<Transaction>,
-        val workLogs: List<WorkLog>,
         val totalReceivable: Double,
         val totalPayable: Double
     ) : NetworkDetailsUiState
     data class Error(val message: String) : NetworkDetailsUiState
+}
+
+sealed class MemberActivity {
+    abstract val date: Long
+
+    data class Project(val workLog: WorkLog) : MemberActivity() {
+        override val date: Long get() = workLog.date
+    }
+
+    data class Debt(val due: Due) : MemberActivity() {
+        override val date: Long get() = due.dueDate
+    }
 }
 
 @HiltViewModel
@@ -111,12 +122,15 @@ class NetworkDetailsViewModel @Inject constructor(
                         relationshipStrength = dynamicRelationshipStrength
                     )
 
+                    val activities = (dues.map { MemberActivity.Debt(it) } +
+                            workLogs.map { MemberActivity.Project(it) })
+                        .sortedByDescending { it.date }
+
                     NetworkDetailsUiState.Success(
                         entity = updatedEntity,
                         analytics = analytics,
-                        dues = dues,
+                        activities = activities,
                         transactions = transactions,
-                        workLogs = workLogs,
                         totalReceivable = totalReceivable,
                         totalPayable = totalPayable
                     )

@@ -281,11 +281,6 @@ class DashboardViewModel @Inject constructor(
         isInitialLoading: Boolean
     ): DashboardUiState {
 
-        val filteredWallets = wallets.filter {
-            it.type == WALLET_TYPE_PHYSICAL ||
-                    it.type == WALLET_TYPE_MOBILE
-        }
-
         val activeGoals = goals
             .filterNot { it.isCompleted }
             .take(MAX_ACTIVE_GOALS)
@@ -294,7 +289,7 @@ class DashboardViewModel @Inject constructor(
             .filter { it.status == STATUS_SCHEDULED }
             .take(MAX_UPCOMING_WORKS)
 
-        val totalBalance = filteredWallets.sumOf { it.balance }
+        val totalBalance = wallets.sumOf { it.balance }
 
         val netMonthly = summary.income - summary.expense
 
@@ -391,9 +386,6 @@ class DashboardViewModel @Inject constructor(
         private const val MAX_TIMELINE_ENTRIES = 5
         private const val MAX_ACTIVE_GOALS = 3
         private const val MAX_UPCOMING_WORKS = 3
-
-        private const val WALLET_TYPE_PHYSICAL = "Physical"
-        private const val WALLET_TYPE_MOBILE = "Mobile Banking"
 
         private const val STATUS_SCHEDULED = "Scheduled"
         private const val STATUS_ONGOING = "Ongoing"

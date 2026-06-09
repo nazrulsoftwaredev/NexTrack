@@ -38,7 +38,10 @@ fun NavGraphBuilder.detailsGraph(
             subtitle = "Activity history",
             shellState = shellState
         ) {
-            TimelineScreen()
+            TimelineScreen(
+                onOpenWorkLog = { id -> navigator.navigateSub(Screen.ProjectDetails.createRoute(id)) },
+                onOpenDue = { id -> navigator.navigateSub(Screen.DueDetails.createRoute(id)) }
+            )
         } 
     }
 

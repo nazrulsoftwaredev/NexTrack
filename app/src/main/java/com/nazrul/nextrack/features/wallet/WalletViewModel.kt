@@ -42,9 +42,7 @@ class WalletViewModel @Inject constructor(
     ) { wallets, transactions ->
         WalletUiState(
             wallets = wallets,
-            totalBalance = wallets
-                .filter { it.type == "Physical" || it.type == "Mobile Banking" }
-                .sumOf { it.balance },
+            totalBalance = wallets.sumOf { it.balance },
             recentTransactions = transactions,
             isLoading = false
         )

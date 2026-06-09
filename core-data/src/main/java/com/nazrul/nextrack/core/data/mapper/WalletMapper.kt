@@ -31,3 +31,17 @@ fun Model.toEntity(): Entity {
         createdAt = createdAt
     )
 }
+
+fun Entity.toSyncMap(): Map<String, Any?> {
+    return mapOf(
+        "id" to id,
+        "name" to name,
+        "type" to type,
+        "accountNumber" to accountNumber,
+        "balance" to balance,
+        "initialBalance" to initialBalance,
+        "isDefault" to isDefault,
+        "isRemovable" to isRemovable,
+        "updatedAt" to updatedAt
+    )
+}

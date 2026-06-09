@@ -36,7 +36,9 @@ fun CompactProjectRow(
         onClick = onClick,
         onLongClick = { showActions = true },
         id = log.id,
-        location = log.location
+        location = log.location,
+        progress = log.progress,
+        isFullyPaid = log.isFullyPaid
     )
 
     if (showActions) {

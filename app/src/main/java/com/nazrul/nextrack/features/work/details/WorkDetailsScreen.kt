@@ -88,14 +88,14 @@ import java.util.Locale
 import androidx.compose.material.icons.filled.CalendarMonth
 
 private fun statusColor(
-    status: String, colors: NexColors
-): Color = when (status) {
-
-    "Pending" -> colors.warning
-    "Confirmed" -> colors.accent
-    "In Progress" -> colors.primary
-    "Completed" -> colors.success
-    "Cancelled" -> colors.error
+    status: String, progress: Int, isFullyPaid: Boolean, colors: NexColors
+): Color = when {
+    status == "In Progress" && progress >= 100 && !isFullyPaid -> colors.warning
+    status == "Pending" -> colors.warning
+    status == "Confirmed" -> colors.accent
+    status == "In Progress" -> colors.primary
+    status == "Completed" -> colors.success
+    status == "Cancelled" -> colors.error
     else -> colors.textMuted
 }
 
@@ -289,8 +289,14 @@ fun WorkDetailsContent(
         project?.let { p ->
 
             val sColor = statusColor(
-                p.status, colors
+                p.status, p.progress, p.isFullyPaid, colors
             )
+            
+            val displayStatus = if (p.status == "In Progress" && p.progress >= 100 && !p.isFullyPaid) {
+                "Payment Pending"
+            } else {
+                p.status
+            }
 
             val progress = remember(p.progress) {
                 p.progress / 100f
@@ -383,7 +389,7 @@ fun WorkDetailsContent(
                                                 color = Color.White.copy(alpha = 0.2f)
                                             ) {
                                                 Text(
-                                                    text = p.status,
+                                                    text = displayStatus,
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     color = Color.White,
@@ -1010,7 +1016,7 @@ private fun WorkDetailsScreenPreview() {
                 title = "Modern House Design",
                 category = "Architecture",
                 status = "In Progress",
-                progress = 75,
+                progress = 100,
                 income = 100000.0,
                 paidAmount = 60000.0,
                 date = System.currentTimeMillis()

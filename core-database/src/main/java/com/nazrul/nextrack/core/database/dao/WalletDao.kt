@@ -42,23 +42,34 @@ abstract class WalletDao {
 
     @Query("""
         SELECT w.id, w.name,
-            COALESCE(
-                (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
-                                  WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
-                                  ELSE 0 END)
-                 FROM transactions t WHERE t.walletId = w.id AND t.isDeleted = 0), 0
-            ) + w.initialBalance as computedBalance
-        FROM wallets w WHERE w.isDeleted = 0
+            COALESCE(t.computed, 0) + COALESCE(w.initialBalance, 0) as computedBalance
+        FROM wallets w
+        LEFT JOIN (
+            SELECT walletId, 
+                   SUM(CASE WHEN LOWER(type) = 'income' THEN amount - fee 
+                            WHEN LOWER(type) = 'expense' THEN -(amount + fee) 
+                            ELSE 0 END) as computed
+            FROM transactions 
+            WHERE isDeleted = 0
+            GROUP BY walletId
+        ) t ON w.id = t.walletId
+        WHERE w.isDeleted = 0
     """)
     abstract fun getComputedBalances(): Flow<List<WalletBalanceResult>>
 
     @Query("""
-        SELECT COALESCE(
-            (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
-                              WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
-                              ELSE 0 END)
-             FROM transactions t WHERE t.walletId = :walletId AND t.isDeleted = 0), 0
-        ) + (SELECT initialBalance FROM wallets WHERE id = :walletId)
+        SELECT COALESCE(t.computed, 0) + COALESCE(w.initialBalance, 0)
+        FROM wallets w
+        LEFT JOIN (
+            SELECT walletId, 
+                   SUM(CASE WHEN LOWER(type) = 'income' THEN amount - fee 
+                            WHEN LOWER(type) = 'expense' THEN -(amount + fee) 
+                            ELSE 0 END) as computed
+            FROM transactions 
+            WHERE isDeleted = 0 AND walletId = :walletId
+            GROUP BY walletId
+        ) t ON w.id = t.walletId
+        WHERE w.id = :walletId
     """)
     abstract suspend fun getComputedBalanceForWallet(walletId: Long): Long?
 }

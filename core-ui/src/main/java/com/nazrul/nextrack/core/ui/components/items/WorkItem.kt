@@ -45,17 +45,20 @@ fun WorkItem(
     onLongClick: (() -> Unit)? = null,
     id: Long? = null,
     location: String? = null,
+    progress: Int = 0,
+    isFullyPaid: Boolean = false
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
 
-    val statusInfo = remember(status) {
-        when (status) {
-            "Completed" -> StatusStyle(colors.success, "Done")
-            "In Progress" -> StatusStyle(colors.primary, "Active")
-            "Confirmed" -> StatusStyle(Color(0xFF4ECDC4), "Confirmed")
-            "Pending" -> StatusStyle(colors.warning, "Pending")
-            "Cancelled" -> StatusStyle(colors.error, "Cancelled")
+    val statusInfo = remember(status, progress, isFullyPaid) {
+        when {
+            status == "In Progress" && progress >= 100 && !isFullyPaid -> StatusStyle(colors.warning, "Payment Pending")
+            status == "Completed" -> StatusStyle(colors.success, "Done")
+            status == "In Progress" -> StatusStyle(colors.primary, "Active")
+            status == "Confirmed" -> StatusStyle(Color(0xFF4ECDC4), "Confirmed")
+            status == "Pending" -> StatusStyle(colors.warning, "Pending")
+            status == "Cancelled" -> StatusStyle(colors.error, "Cancelled")
             else -> null
         }
     }
@@ -190,10 +193,12 @@ private fun WorkItemPreview() {
                     onClick = {}
                 )
                 WorkItem(
-                    title = "Interior Design",
-                    category = "Interior",
-                    status = "Completed",
-                    id = 103L,
+                    title = "E-commerce Website",
+                    category = "Development",
+                    status = "In Progress",
+                    progress = 100,
+                    isFullyPaid = false,
+                    id = 104L,
                     onClick = {}
                 )
             }

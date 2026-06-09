@@ -25,6 +25,8 @@ import com.nazrul.nextrack.core.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import com.nazrul.nextrack.features.common.TransactionDetailModal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,6 +45,9 @@ fun TimelineScreen(
     val startDate by viewModel.startDate.collectAsStateWithLifecycle()
     val endDate by viewModel.endDate.collectAsStateWithLifecycle()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    val scope = rememberCoroutineScope()
+    var selectedTransaction by remember { mutableStateOf<com.nazrul.nextrack.core.domain.model.Transaction?>(null) }
 
     LaunchedEffect(searchQuery) { viewModel.setSearchQuery(searchQuery) }
 
@@ -149,8 +154,10 @@ fun TimelineScreen(
                                 entry = entry, isLastInGroup = isLastInGroup, onClick = {
                                     when (entry.type) {
                                         "WORK" -> entry.linkedId?.let { onOpenWorkLog(it) }
-                                        "TRANSACTION" -> entry.linkedId?.let {
-                                            onOpenTransaction(it)
+                                        "TRANSACTION", "TRANSFER" -> entry.linkedId?.let { txId ->
+                                            scope.launch {
+                                                selectedTransaction = viewModel.getTransactionById(txId)
+                                            }
                                         }
                                         "DUE" -> entry.linkedId?.let { onOpenDue(it) }
                                     }
@@ -171,6 +178,14 @@ fun TimelineScreen(
                     viewModel.applyFilter(filter, start, end)
                 },
                 onDismiss = { showFilterSheet = false })
+        }
+
+        // Transaction details modal
+        selectedTransaction?.let { txn ->
+            TransactionDetailModal(
+                transaction = txn,
+                onDismiss = { selectedTransaction = null }
+            )
         }
     }
 }
@@ -247,7 +262,8 @@ fun ActivityRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = spacing.screenPadding), verticalAlignment = Alignment.Top
+            .padding(horizontal = spacing.screenPadding, vertical = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         // Timeline connector
         Column(
@@ -270,7 +286,7 @@ fun ActivityRow(
                 Box(
                     modifier = Modifier
                         .width(1.5.dp)
-                        .height(24.dp)
+                        .height(18.dp)
                         .background(colors.textMuted.copy(alpha = 0.05f))
                 )
             }
@@ -278,60 +294,48 @@ fun ActivityRow(
 
         Spacer(modifier = Modifier.width(spacing.sm))
 
-        Column(
+        Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(bottom = spacing.lg)
+                .padding(vertical = spacing.xs),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    val smartTitle = remember(entry.title, entry.content) {
-                        if (entry.type == "TRANSACTION") {
-                            val category = entry.title.substringAfter(": ").trim()
-                            val note = entry.content.substringBefore(" [TxnID").let {
-                                it.substringAfter(" - ").takeIf { part -> part != it } ?: ""
-                            }
-                            if (note.isNotBlank()) "$category • $note" else category
-                        } else {
-                            entry.title
+            Column(modifier = Modifier.weight(1f)) {
+                val smartTitle = remember(entry.title, entry.content) {
+                    if (entry.type == "TRANSACTION") {
+                        val category = entry.title.substringAfter(": ").trim()
+                        val note = entry.content.substringBefore(" [TxnID").let {
+                            it.substringAfter(" - ").takeIf { part -> part != it } ?: ""
                         }
+                        if (note.isNotBlank()) "$category • $note" else category
+                    } else {
+                        entry.title
                     }
-                    Text(
-                        text = smartTitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.textPrimary,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = entry.timestamp.toDateTimeStr(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textMuted
-                    )
                 }
-
-                if (amount != null) {
-                    val isIncome = tint == colors.success
-                    Text(
-                        text = (if (isIncome) "+" else "-") + amount,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isIncome) colors.success else colors.error
-                    )
-                }
+                Text(
+                    text = smartTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Text(
+                    text = entry.timestamp.toDateTimeStr(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted
+                )
             }
 
-            if (entry.content.isNotBlank() && entry.type != "TRANSACTION") {
+            amount?.let {
+                Spacer(modifier = Modifier.width(spacing.md))
+                val isIncome = tint == colors.success
                 Text(
-                    text = entry.content,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(top = 2.dp),
-                    maxLines = 2
+                    text = (if (isIncome) "+" else "-") + it,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isIncome) colors.success else colors.error
                 )
             }
         }

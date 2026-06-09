@@ -171,10 +171,6 @@ fun DashboardContent(
                 }, onClick = onNavigateToWallets
             )
 
-            dueWarningSection(
-                pendingPayables = uiState.pendingPayables, onClick = onNavigateToDues
-            )
-
             quickActionsSection(
                 onIncome = {
                     onNavigateToAddTransaction("Income")
@@ -257,19 +253,6 @@ private fun LazyListScope.heroBalanceSection(
     }
 }
 
-private fun LazyListScope.dueWarningSection(
-    pendingPayables: Double, onClick: () -> Unit
-) {
-
-    if (pendingPayables <= 0) return
-
-    item(key = "due_warning") {
-
-        DueWarningChip(
-            totalDue = pendingPayables, onClick = onClick
-        )
-    }
-}
 
 private fun LazyListScope.quickActionsSection(
     onIncome: () -> Unit,

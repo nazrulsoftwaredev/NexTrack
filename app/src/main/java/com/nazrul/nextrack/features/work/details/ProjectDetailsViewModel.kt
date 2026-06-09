@@ -118,7 +118,23 @@ class ProjectDetailsViewModel @Inject constructor(
             )
         )
 
-        if (progress == 100 && current.status != "Completed") _showFinishModal.emit(Unit)
+        if (progress == 100 && current.status != "Completed") {
+             _showFinishModal.emit(Unit)
+             
+             if (!current.isFullyPaid) {
+                 notificationHelper.show(
+                     com.nazrul.nextrack.core.notification.model.SmartNotification(
+                         id = "payment_pending_${current.id}",
+                         type = com.nazrul.nextrack.core.notification.model.NotificationType.PAYMENT_COLLECTION,
+                         priority = com.nazrul.nextrack.core.notification.model.NotificationPriority.HIGH,
+                         title = "Payment Pending",
+                         body = "Milestones completed for ${current.title}. Please collect payment of ৳${current.remainingPayment.toInt()}.",
+                         destination = "work",
+                         dedupeKey = "payment_pending_${current.id}"
+                     )
+                 )
+             }
+        }
     }
 
     private suspend fun updateProjectProgress(currentSteps: List<WorkLogStep>) {

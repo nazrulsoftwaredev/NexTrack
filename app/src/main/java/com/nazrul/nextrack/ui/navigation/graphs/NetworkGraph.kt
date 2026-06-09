@@ -43,7 +43,8 @@ fun NavGraphBuilder.networkGraph(
         NetworkDetailsScreen(
             onBack = { navigator.back() },
             onEdit = { memberId -> navigator.navigateSub(Screen.EditNetworkEntity.createRoute(memberId)) },
-            onNavigateToDueDetails = { dueId -> navigator.navigateSub(Screen.DueDetails.createRoute(dueId)) }
+            onNavigateToDueDetails = { dueId -> navigator.navigateSub(Screen.DueDetails.createRoute(dueId)) },
+            onNavigateToWorkDetails = { workLogId -> navigator.navigateSub(Screen.ProjectDetails.createRoute(workLogId)) }
         )
     }
 

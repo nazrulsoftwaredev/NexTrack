@@ -35,7 +35,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -288,6 +293,85 @@ private fun isSameDay(cal1: Calendar, cal2: Calendar): Boolean {
 }
 
 @Composable
+fun StatusCircularProgress(
+    completed: Int,
+    inProgress: Int,
+    other: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    strokeWidth: Dp = 3.dp
+) {
+    val trackColor = NexTheme.colors.surfaceVariant
+    val successColor = NexTheme.colors.success
+    val progressColor = NexTheme.colors.primary
+    val otherColor = Color(0xFFFFA500)
+
+    Canvas(modifier = modifier) {
+        val sizeMin = size.minDimension
+        val strokeWidthPx = strokeWidth.toPx()
+        val radius = (sizeMin - strokeWidthPx) / 2
+        val centerOffset = Offset(size.width / 2, size.height / 2)
+
+        // Draw track
+        drawCircle(
+            color = trackColor,
+            radius = radius,
+            center = centerOffset,
+            style = Stroke(width = strokeWidthPx)
+        )
+
+        if (total > 0) {
+            val completedSweep = (completed.toFloat() / total) * 360f
+            val inProgressSweep = (inProgress.toFloat() / total) * 360f
+            val otherSweep = (other.toFloat() / total) * 360f
+
+            val topLeft = Offset((size.width - sizeMin + strokeWidthPx) / 2, (size.height - sizeMin + strokeWidthPx) / 2)
+            val arcSize = Size(sizeMin - strokeWidthPx, sizeMin - strokeWidthPx)
+
+            var startAngle = -90f
+
+            if (completedSweep > 0f) {
+                drawArc(
+                    color = successColor,
+                    startAngle = startAngle,
+                    sweepAngle = completedSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Butt)
+                )
+                startAngle += completedSweep
+            }
+
+            if (inProgressSweep > 0f) {
+                drawArc(
+                    color = progressColor,
+                    startAngle = startAngle,
+                    sweepAngle = inProgressSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Butt)
+                )
+                startAngle += inProgressSweep
+            }
+
+            if (otherSweep > 0f) {
+                drawArc(
+                    color = otherColor,
+                    startAngle = startAngle,
+                    sweepAngle = otherSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Butt)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun SummarySection(
     monthlyStats: SummaryStats,
     modifier: Modifier = Modifier
@@ -337,29 +421,74 @@ fun SummarySection(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.lg)
+                    horizontalArrangement = Arrangement.spacedBy(NexTheme.spacing.md)
                 ) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "Project Success",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NexTheme.colors.textMuted,
-                            fontWeight = FontWeight.Normal
-                        )
-                        Text(
-                            text = "${monthlyStats.completedTasks}/${monthlyStats.totalTasks}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = NexTheme.colors.success,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "${monthlyStats.completedTasks} Done",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NexTheme.colors.success,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(NexTheme.colors.success)
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "${monthlyStats.inProgressTasks} In Progress",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NexTheme.colors.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(NexTheme.colors.primary)
+                            )
+                        }
+                        if (monthlyStats.otherTasks > 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "${monthlyStats.otherTasks} Pending",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFFFA500),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFFFA500))
+                                )
+                            }
+                        }
                     }
 
-                    CircularProgressIndicator(
-                        progress = { if (monthlyStats.totalTasks > 0) monthlyStats.completedTasks.toFloat() / monthlyStats.totalTasks else 0f },
-                        modifier = Modifier.size(36.dp),
-                        color = NexTheme.colors.success,
-                        trackColor = NexTheme.colors.surfaceVariant,
-                        strokeWidth = 3.dp
+                    StatusCircularProgress(
+                        completed = monthlyStats.completedTasks,
+                        inProgress = monthlyStats.inProgressTasks,
+                        other = monthlyStats.otherTasks,
+                        total = monthlyStats.totalTasks,
+                        modifier = Modifier.size(42.dp),
+                        strokeWidth = 3.5.dp
                     )
                 }
             }
@@ -692,6 +821,8 @@ fun CalendarScreenPreview() {
                 monthlyStats = SummaryStats(
                     totalEarnings = 15000.0,
                     completedTasks = 12,
+                    inProgressTasks = 5,
+                    otherTasks = 3,
                     totalTasks = 20
                 )
             )

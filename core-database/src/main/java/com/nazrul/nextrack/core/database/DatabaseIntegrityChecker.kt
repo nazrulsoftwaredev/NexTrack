@@ -19,6 +19,7 @@ object DatabaseIntegrityChecker {
             cleanOrphanDueItems(db)
             fixNegativeAmounts(db)
             fixBrokenSyncStates(db)
+            fixLegacyBalances(db)
         } catch (e: Exception) {
             Log.e(TAG, "Integrity check failed", e)
         }
@@ -81,5 +82,18 @@ object DatabaseIntegrityChecker {
         for (table in tables) {
             db.execSQL("UPDATE $table SET syncState = 'PENDING' WHERE syncState NOT IN ($validStates)")
         }
+    }
+
+    private fun fixLegacyBalances(db: SupportSQLiteDatabase) {
+        // Bulk migration: If a wallet has a balance but no initialBalance and no transactions,
+        // it means it's a legacy wallet whose balance was set manually or before transaction tracking.
+        // We move 'balance' to 'initialBalance' so it becomes the new starting point.
+        db.execSQL("""
+            UPDATE wallets 
+            SET initialBalance = balance, 
+                updatedAt = ${System.currentTimeMillis()}
+            WHERE initialBalance = 0 AND balance != 0 
+            AND id NOT IN (SELECT DISTINCT walletId FROM transactions WHERE isDeleted = 0)
+        """)
     }
 }

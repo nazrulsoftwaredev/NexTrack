@@ -57,7 +57,17 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions WHERE walletId = :walletId AND isDeleted = 0 ORDER BY date DESC")
     abstract fun getTransactionsByWalletPaged(walletId: Long): PagingSource<Int, TransactionEntity>
 
-    @Query("SELECT * FROM transactions WHERE networkEntityId = :networkEntityId AND isDeleted = 0 ORDER BY date DESC")
+    @Query("""
+        SELECT t.* FROM transactions t
+        WHERE t.isDeleted = 0 AND (
+            t.networkEntityId = :networkEntityId OR 
+            EXISTS (
+                SELECT 1 FROM network_entities ne 
+                WHERE ne.id = :networkEntityId AND LOWER(t.category) = LOWER(ne.name)
+            )
+        )
+        ORDER BY t.date DESC
+    """)
     abstract fun getTransactionsByNetworkEntity(networkEntityId: Long): Flow<List<TransactionEntity>>
 
     @Query("SELECT * FROM transactions WHERE workLogId = :workLogId AND isDeleted = 0 ORDER BY date DESC")
@@ -191,15 +201,50 @@ abstract class TransactionDao {
     @Delete
     abstract suspend fun deleteTransaction(transaction: TransactionEntity)
 
+    @Transaction
+    open suspend fun deleteTransactionWithBalanceUpdate(transaction: TransactionEntity) {
+        deleteTransaction(transaction)
+        syncWalletBalance(transaction.walletId)
+    }
+
+    @Transaction
+    open suspend fun updateTransactionWithBalanceUpdate(transaction: TransactionEntity) {
+        updateTransaction(transaction)
+        syncWalletBalance(transaction.walletId)
+    }
+
+    @Transaction
+    open suspend fun syncWalletBalance(walletId: Long) {
+        val wallet = getWalletById(walletId) ?: return
+        val txSum = getTransactionsSum(walletId)
+
+        // LEGACY MIGRATION: If balance exists but isn't backed by transactions or initialBalance
+        if (wallet.initialBalance == 0L && txSum == 0L && wallet.balance != 0L) {
+            updateWallet(wallet.copy(initialBalance = wallet.balance, updatedAt = System.currentTimeMillis()))
+            return
+        }
+
+        val liveBalance = txSum + wallet.initialBalance
+        updateWallet(wallet.copy(balance = liveBalance, updatedAt = System.currentTimeMillis()))
+    }
+
     @Query("SELECT * FROM wallets WHERE id = :id")
     protected abstract suspend fun getWalletById(id: Long): WalletEntity?
+
+    @Query("""
+        SELECT COALESCE(SUM(CASE WHEN LOWER(type) = 'income' THEN amount - fee 
+                                  WHEN LOWER(type) = 'expense' THEN -(amount + fee) 
+                                  ELSE 0 END), 0)
+        FROM transactions WHERE walletId = :walletId AND isDeleted = 0
+    """)
+    protected abstract suspend fun getTransactionsSum(walletId: Long): Long
 
     @Query("""
         SELECT COALESCE(
             (SELECT SUM(CASE WHEN LOWER(t.type) = 'income' THEN t.amount - t.fee 
                               WHEN LOWER(t.type) = 'expense' THEN -(t.amount + t.fee) 
                               ELSE 0 END)
-             FROM transactions t WHERE t.walletId = :walletId), 0
+             FROM transactions t WHERE t.walletId = :walletId AND t.isDeleted = 0), 0
         ) + (SELECT COALESCE(initialBalance, 0) FROM wallets WHERE id = :walletId)
     """)
     protected abstract suspend fun getComputedBalance(walletId: Long): Long
@@ -211,20 +256,29 @@ abstract class TransactionDao {
     abstract suspend fun updateWallet(wallet: WalletEntity)
 
     @Transaction
-    open suspend fun insertTransactionWithBalanceUpdate(transaction: TransactionEntity): Long {
-        val wallet = getWalletById(transaction.walletId) ?: return -1L
-        
-        val newBalance = if (transaction.type.equals("Income", ignoreCase = true)) {
-            wallet.balance + transaction.amount - transaction.fee
-        } else {
-            wallet.balance - transaction.amount - transaction.fee
+    open suspend fun migrateLegacyBalance(walletId: Long) {
+        val wallet = getWalletById(walletId) ?: return
+        if (wallet.initialBalance == 0L && wallet.balance != 0L) {
+            val txSum = getTransactionsSum(walletId)
+            if (txSum == 0L) {
+                updateWallet(wallet.copy(initialBalance = wallet.balance, updatedAt = System.currentTimeMillis()))
+            }
         }
+    }
+
+    @Transaction
+    open suspend fun insertTransactionWithBalanceUpdate(transaction: TransactionEntity): Long {
+        migrateLegacyBalance(transaction.walletId)
+        val id = insertTransaction(transaction)
+        val liveBalance = getComputedBalance(transaction.walletId)
         
-        val updatedTransaction = transaction.copy(balanceAfter = newBalance)
-        val id = insertTransaction(updatedTransaction)
-        
-        updateWallet(wallet.copy(balance = newBalance, updatedAt = System.currentTimeMillis()))
-        
+        // Update transaction audit trail
+        updateTransaction(transaction.copy(id = id, balanceAfter = liveBalance))
+
+        // Update wallet cache
+        val wallet = getWalletById(transaction.walletId) ?: return id
+        updateWallet(wallet.copy(balance = liveBalance, updatedAt = System.currentTimeMillis()))
+
         return id
     }
 
@@ -236,18 +290,24 @@ abstract class TransactionDao {
         fee: Long,
         note: String,
         date: Long
-    ) {
+    ): Long {
+        migrateLegacyBalance(fromWalletId)
+        migrateLegacyBalance(toWalletId)
+
         val fromWallet = getWalletById(fromWalletId) ?: throw Exception("Source wallet not found")
         val toWallet = getWalletById(toWalletId) ?: throw Exception("Destination wallet not found")
 
-        val newFromBalance = fromWallet.balance - amount - fee
-        val newToBalance = toWallet.balance + amount
+        val fromLiveBalance = getComputedBalance(fromWalletId)
+        val toLiveBalance = getComputedBalance(toWalletId)
+
+        val newFromBalance = fromLiveBalance - amount - fee
+        val newToBalance = toLiveBalance + amount
 
         if (newFromBalance < 0) {
             throw Exception("Insufficient funds in source wallet")
         }
 
-        insertTransaction(
+        val fromTxId = insertTransaction(
             TransactionEntity(
                 walletId = fromWalletId,
                 amount = amount,
@@ -272,8 +332,9 @@ abstract class TransactionDao {
             )
         )
 
-        updateWallet(fromWallet.copy(balance = newFromBalance, updatedAt = System.currentTimeMillis()))
-        updateWallet(toWallet.copy(balance = newToBalance, updatedAt = System.currentTimeMillis()))
+        syncWalletBalance(fromWalletId)
+        syncWalletBalance(toWalletId)
+        return fromTxId
     }
 
     @Query("""

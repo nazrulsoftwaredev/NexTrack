@@ -2,6 +2,7 @@ package com.nazrul.nextrack.core.data.repository
 
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toExternalModel
+import com.nazrul.nextrack.core.data.mapper.toSyncMap
 import com.nazrul.nextrack.core.database.dao.GoalDao
 import com.nazrul.nextrack.core.database.dao.TransactionDao
 import com.nazrul.nextrack.core.database.dao.WalletDao
@@ -93,11 +94,7 @@ class GoalRepositoryImpl @Inject constructor(
             
             // Sync the updated wallet
             walletDao.getWalletById(walletId)?.let { wallet ->
-                syncTrigger.onDataChanged("wallets", wallet.id.toString(), mapOf(
-                    "id" to wallet.id, "name" to wallet.name, "type" to wallet.type,
-                    "accountNumber" to wallet.accountNumber, "balance" to wallet.balance, 
-                    "isDefault" to wallet.isDefault, "updatedAt" to wallet.updatedAt
-                ))
+                syncTrigger.onDataChanged("wallets", wallet.id.toString(), wallet.toSyncMap())
             }
 
             // Sync the new transaction (get the latest one for this goal)

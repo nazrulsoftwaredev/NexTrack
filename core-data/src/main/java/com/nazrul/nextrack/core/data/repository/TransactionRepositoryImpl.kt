@@ -3,6 +3,7 @@ package com.nazrul.nextrack.core.data.repository
 import androidx.paging.PagingSource
 import com.nazrul.nextrack.core.data.mapper.toEntity
 import com.nazrul.nextrack.core.data.mapper.toModel
+import com.nazrul.nextrack.core.data.mapper.toSyncMap
 import com.nazrul.nextrack.core.database.dao.TransactionDao
 import com.nazrul.nextrack.core.domain.model.DashboardSummary
 import com.nazrul.nextrack.core.domain.model.IncomePoint
@@ -130,12 +131,17 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertTransaction(transaction: Transaction) {
-        val id = dao.insertTransaction(transaction.toEntity())
-        syncTrigger.onDataChanged("transactions", id.toString(), transaction.copy(id = id).toSyncMap())
+        insertTransactionWithBalanceUpdate(transaction)
     }
 
     override suspend fun insertTransactions(transactions: List<Transaction>) {
         val ids = dao.insertTransactions(transactions.map { it.toEntity() })
+        
+        // Sync wallet balances for all affected wallets
+        transactions.map { it.walletId }.distinct().forEach { walletId ->
+            dao.syncWalletBalance(walletId)
+        }
+
         transactions.zip(ids).forEach { (txn, id) ->
             syncTrigger.onDataChanged("transactions", id.toString(), txn.copy(id = id).toSyncMap())
         }
@@ -150,13 +156,17 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateTransaction(transaction: Transaction) {
-        dao.updateTransaction(transaction.toEntity())
+        dao.updateTransactionWithBalanceUpdate(transaction.toEntity())
         syncTrigger.onDataChanged("transactions", transaction.id.toString(), transaction.toSyncMap())
     }
 
     override suspend fun deleteTransaction(transaction: Transaction) {
-        dao.deleteTransaction(transaction.toEntity())
+        dao.deleteTransactionWithBalanceUpdate(transaction.toEntity())
         syncTrigger.onDataDeleted("transactions", transaction.id.toString())
+    }
+
+    override suspend fun getTransactionById(id: Long): Transaction? {
+        return dao.getTransactionByIdRaw(id)?.toModel()
     }
 
     override suspend fun existsByTransactionId(txnId: String): Boolean {
@@ -179,8 +189,8 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun executeTransfer(
         fromWalletId: Long, toWalletId: Long, amount: Double, fee: Double, note: String, date: Long
-    ) {
-        dao.executeTransfer(fromWalletId, toWalletId, Money.toCents(amount), Money.toCents(fee), note, date)
+    ): Long {
+        val id = dao.executeTransfer(fromWalletId, toWalletId, Money.toCents(amount), Money.toCents(fee), note, date)
         // Sync the latest transactions (the 2 transfer transactions just created)
         val recent = dao.getRecentTransactionsList(2)
         recent.forEach { txn ->
@@ -194,17 +204,12 @@ class TransactionRepositoryImpl @Inject constructor(
         val fromWallet = dao.getWalletEntityById(fromWalletId)
         val toWallet = dao.getWalletEntityById(toWalletId)
         fromWallet?.let {
-            syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
-                "id" to it.id, "name" to it.name, "type" to it.type,
-                "accountNumber" to it.accountNumber, "balance" to it.balance, "isDefault" to it.isDefault
-            ))
+            syncTrigger.onDataChanged("wallets", it.id.toString(), it.toSyncMap())
         }
         toWallet?.let {
-            syncTrigger.onDataChanged("wallets", it.id.toString(), mapOf(
-                "id" to it.id, "name" to it.name, "type" to it.type,
-                "accountNumber" to it.accountNumber, "balance" to it.balance, "isDefault" to it.isDefault
-            ))
+            syncTrigger.onDataChanged("wallets", it.id.toString(), it.toSyncMap())
         }
+        return id
     }
 
     override fun getDashboardSummary(start: Long, end: Long): Flow<DashboardSummary> {

@@ -102,6 +102,7 @@ fun NetworkDetailsScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
     onNavigateToDueDetails: (Long) -> Unit = {},
+    onNavigateToWorkDetails: (Long) -> Unit = {},
     viewModel: NetworkDetailsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -166,7 +167,8 @@ fun NetworkDetailsScreen(
                 SuccessContent(
                     state = state,
                     padding = padding,
-                    onNavigateToDueDetails = onNavigateToDueDetails
+                    onNavigateToDueDetails = onNavigateToDueDetails,
+                    onNavigateToWorkDetails = onNavigateToWorkDetails
                 )
             }
         }
@@ -177,7 +179,8 @@ fun NetworkDetailsScreen(
 private fun SuccessContent(
     state: NetworkDetailsUiState.Success,
     padding: PaddingValues,
-    onNavigateToDueDetails: (Long) -> Unit
+    onNavigateToDueDetails: (Long) -> Unit,
+    onNavigateToWorkDetails: (Long) -> Unit
 ) {
     val colors = NexTheme.colors
     val spacing = NexTheme.spacing
@@ -247,7 +250,7 @@ private fun SuccessContent(
         item {
             ProjectIntelligenceCard(
                 entity = state.entity,
-                workLogs = state.workLogs,
+                activities = state.activities,
                 modifier = Modifier.padding(horizontal = spacing.xl)
             )
         }
@@ -302,7 +305,7 @@ private fun SuccessContent(
                     tonalElevation = if (selectedSectionTab == 0) 4.dp else 1.dp
                 ) {
                     Text(
-                        text = "Activities (${state.dues.size + state.workLogs.size})",
+                        text = "Activities (${state.activities.size})",
                         modifier = Modifier.padding(vertical = 12.dp),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.titleSmall,
@@ -337,7 +340,7 @@ private fun SuccessContent(
 
         // Display list content depending on active tab selection
         if (selectedSectionTab == 0) {
-            if (state.dues.isEmpty()) {
+            if (state.activities.isEmpty()) {
                 item {
                     Text(
                         text = "No activities or dues found.",
@@ -350,12 +353,23 @@ private fun SuccessContent(
                     )
                 }
             } else {
-                items(state.dues) { due ->
-                    ActivityTimelineItem(
-                        due = due,
-                        onNavigateToDueDetails = onNavigateToDueDetails,
-                        modifier = Modifier.padding(horizontal = spacing.xl)
-                    )
+                items(state.activities) { activity ->
+                    when (activity) {
+                        is MemberActivity.Debt -> {
+                            ActivityTimelineItem(
+                                due = activity.due,
+                                onNavigateToDueDetails = onNavigateToDueDetails,
+                                modifier = Modifier.padding(horizontal = spacing.xl)
+                            )
+                        }
+                        is MemberActivity.Project -> {
+                            ProjectTimelineItem(
+                                workLog = activity.workLog,
+                                onNavigateToWorkDetails = onNavigateToWorkDetails,
+                                modifier = Modifier.padding(horizontal = spacing.xl)
+                            )
+                        }
+                    }
                 }
             }
         } else {
@@ -1412,7 +1426,7 @@ private fun RelationshipMetric(
 @Composable
 private fun ProjectIntelligenceCard(
     entity: NetworkEntity,
-    workLogs: List<WorkLog> = emptyList(),
+    activities: List<MemberActivity> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val colors = NexTheme.colors
@@ -1421,6 +1435,10 @@ private fun ProjectIntelligenceCard(
 
     val dateFormat = remember {
         SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    }
+
+    val workLogs = remember(activities) {
+        activities.filterIsInstance<MemberActivity.Project>().map { it.workLog }
     }
 
     val hasProjects = workLogs.isNotEmpty()
@@ -1606,10 +1624,22 @@ private fun ProjectWorkLogRow(
         else -> colors.primary
     }
 
-    val displayTitle = if (workLog.location.isNotBlank()) {
-        "${workLog.title} — ${workLog.location}"
-    } else {
-        workLog.title
+    val displayTitle = remember(workLog.title, workLog.location) {
+        if (workLog.location.isNotBlank()) {
+            "${workLog.title} — ${workLog.location}"
+        } else {
+            workLog.title
+        }
+    }
+
+    val subtitle = remember(workLog, dateFormat) {
+        val parts = mutableListOf<String>()
+        parts.add("#${workLog.id}")
+        if (workLog.category.isNotBlank() && !workLog.category.equals(workLog.title, ignoreCase = true)) {
+            parts.add(workLog.category)
+        }
+        parts.add(dateFormat.format(Date(workLog.date)))
+        parts.joinToString(" • ")
     }
 
     Row(
@@ -1633,7 +1663,7 @@ private fun ProjectWorkLogRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${workLog.category} • ${dateFormat.format(Date(workLog.date))}",
+                text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textMuted,
                 maxLines = 1,
@@ -1813,6 +1843,54 @@ private fun LoadingState(
     }
 }
 
+@Composable
+private fun ProjectTimelineItem(
+    workLog: WorkLog,
+    onNavigateToWorkDetails: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = NexTheme.colors
+    
+    val dateFormat = remember {
+        SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    }
+
+    val statusColor = when (workLog.status) {
+        "Completed" -> colors.success
+        "In Progress" -> colors.warning
+        "Cancelled" -> colors.error
+        else -> colors.primary
+    }
+
+    val displayTitle = remember(workLog.title, workLog.location) {
+        if (workLog.location.isNotBlank()) {
+            "${workLog.title} — ${workLog.location}"
+        } else {
+            workLog.title
+        }
+    }
+
+    val subtitle = remember(workLog, dateFormat) {
+        val parts = mutableListOf<String>()
+        parts.add("#${workLog.id}")
+        if (workLog.category.isNotBlank() && !workLog.category.equals(workLog.title, ignoreCase = true)) {
+            parts.add(workLog.category)
+        }
+        parts.add(dateFormat.format(Date(workLog.date)))
+        parts.joinToString(" • ")
+    }
+
+    SharedTimelineItem(
+        title = displayTitle,
+        subtitle = subtitle,
+        icon = Icons.Rounded.Work,
+        accentColor = statusColor,
+        amount = "৳%,.0f".format(workLog.income),
+        onClick = { onNavigateToWorkDetails(workLog.id) },
+        modifier = modifier
+    )
+}
+
 @Preview(
     name = "Network Details - Light", showBackground = true, showSystemUi = true
 )
@@ -1871,14 +1949,30 @@ private fun NetworkDetailsScreenPreview() {
         )
     )
 
+    val sampleWorkLogs = listOf(
+        WorkLog(
+            id = 123L,
+            networkEntityId = 1L,
+            title = "Development",
+            category = "Development",
+            location = "Dhaka",
+            date = System.currentTimeMillis() - 86400000L * 5,
+            income = 50000.0,
+            status = "In Progress"
+        )
+    )
+
+    val activities = (sampleDues.map { MemberActivity.Debt(it) } +
+            sampleWorkLogs.map { MemberActivity.Project(it) })
+        .sortedByDescending { it.date }
+
     val sampleState = NetworkDetailsUiState.Success(
         entity = sampleEntity,
         analytics = sampleAnalytics,
-        dues = sampleDues,
+        activities = activities,
         totalReceivable = 12000.0,
         totalPayable = 8000.0,
-        transactions = emptyList(),
-        workLogs = emptyList()
+        transactions = emptyList()
     )
 
     MaterialTheme {
@@ -1886,7 +1980,7 @@ private fun NetworkDetailsScreenPreview() {
         Surface {
 
             SuccessContent(
-                state = sampleState, padding = PaddingValues(), onNavigateToDueDetails = {})
+                state = sampleState, padding = PaddingValues(), onNavigateToDueDetails = {}, onNavigateToWorkDetails = {})
         }
     }
 }

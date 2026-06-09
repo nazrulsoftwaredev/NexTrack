@@ -42,7 +42,7 @@ class AddTransferUseCaseTest {
 
         coEvery { walletRepository.getWalletById(fromId) } returns fromWallet
         coEvery { walletRepository.getWalletById(toId) } returns toWallet
-        coEvery { transactionRepository.executeTransfer(any(), any(), any(), any(), any(), any()) } returns Unit
+        coEvery { transactionRepository.executeTransfer(any(), any(), any(), any(), any(), any()) } returns 123L
         coEvery { addTimelineEntryUseCase(any(), any(), any(), any()) } returns Unit
 
         // When
@@ -64,7 +64,8 @@ class AddTransferUseCaseTest {
             addTimelineEntryUseCase(
                 title = "Wallet Transfer",
                 content = "Transferred ৳500.0 from Bank to Cash (Fee: ৳10.0)",
-                type = "TRANSFER"
+                type = "TRANSFER",
+                linkedId = 123L
             ) 
         }
     }
