@@ -43,6 +43,9 @@ class SettingsRepositoryImpl @Inject constructor(
         val NUMBER_FORMAT = stringPreferencesKey("number_format")
         val HAPTIC = booleanPreferencesKey("haptic")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val QUICK_DUE_STORE_ID = longPreferencesKey("quick_due_store_id")
+        val QUICK_DUE_ITEM_NAME = stringPreferencesKey("quick_due_item_name")
+        val QUICK_DUE_ITEM_PRICE = doublePreferencesKey("quick_due_item_price")
     }
 
     override fun getSettings(): Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -65,7 +68,10 @@ class SettingsRepositoryImpl @Inject constructor(
             currencySymbol = prefs[Keys.CURRENCY] ?: "৳",
             numberFormat = prefs[Keys.NUMBER_FORMAT] ?: "south_asian",
             hapticFeedback = prefs[Keys.HAPTIC] ?: true,
-            themeMode = prefs[Keys.THEME_MODE] ?: "System"
+            themeMode = prefs[Keys.THEME_MODE] ?: "System",
+            quickDueStoreId = prefs[Keys.QUICK_DUE_STORE_ID] ?: 0L,
+            quickDueItemName = prefs[Keys.QUICK_DUE_ITEM_NAME].orEmpty(),
+            quickDueItemPrice = prefs[Keys.QUICK_DUE_ITEM_PRICE] ?: 0.0
         )
     }
 
@@ -90,6 +96,9 @@ class SettingsRepositoryImpl @Inject constructor(
             prefs[Keys.NUMBER_FORMAT] = settings.numberFormat
             prefs[Keys.HAPTIC] = settings.hapticFeedback
             prefs[Keys.THEME_MODE] = settings.themeMode
+            prefs[Keys.QUICK_DUE_STORE_ID] = settings.quickDueStoreId
+            prefs[Keys.QUICK_DUE_ITEM_NAME] = settings.quickDueItemName
+            prefs[Keys.QUICK_DUE_ITEM_PRICE] = settings.quickDueItemPrice
         }
     }
 

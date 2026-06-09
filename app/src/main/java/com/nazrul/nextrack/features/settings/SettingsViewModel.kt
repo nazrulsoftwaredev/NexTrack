@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazrul.nextrack.core.domain.model.AppSettings
 import com.nazrul.nextrack.core.domain.repository.SettingsRepository
+import com.nazrul.nextrack.core.domain.repository.NetworkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -11,11 +12,15 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val networkRepository: NetworkRepository
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepository.getSettings()
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    val allContacts: StateFlow<List<com.nazrul.nextrack.core.domain.model.NetworkEntity>> = networkRepository.getAllEntities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _showCacheClearedToast = MutableStateFlow(false)
     val showCacheClearedToast: StateFlow<Boolean> = _showCacheClearedToast.asStateFlow()

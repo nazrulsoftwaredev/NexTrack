@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -24,9 +26,15 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nazrul.nextrack.core.domain.model.AppSettings
+import com.nazrul.nextrack.core.domain.model.NetworkEntity
 import com.nazrul.nextrack.core.ui.components.AppTopBar
 import com.nazrul.nextrack.core.ui.components.NexTrackScaffold
 import com.nazrul.nextrack.core.ui.components.StaggeredEntrance
+import com.nazrul.nextrack.core.ui.components.AppButton
+import com.nazrul.nextrack.core.ui.components.textField.AppTextField
+import com.nazrul.nextrack.core.ui.components.textField.SearchSuggestionTextField
+import com.nazrul.nextrack.core.ui.components.SuggestionItem
+import com.nazrul.nextrack.core.ui.components.SuggestionItemData
 import com.nazrul.nextrack.core.ui.theme.*
 
 @Composable
@@ -41,6 +49,7 @@ fun SettingsScreen(
     onNavigateToDataStorage: () -> Unit,
     onNavigateToAppearance: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    onNavigateToQuickDue: () -> Unit,
     onLogout: () -> Unit
 ) {
     val colors = NexTheme.colors
@@ -90,6 +99,7 @@ fun SettingsScreen(
                     NavigationRow(Icons.Default.Notifications, "Notifications", "Alerts & reminders", onNavigateToNotifications)
                     NavigationRow(Icons.Default.Sms, "SMS Automation", "Auto-import & scanning", onNavigateToSmsAutomation)
                     NavigationRow(Icons.Default.Palette, "Appearance", "Currency & theme", onNavigateToAppearance)
+                    NavigationRow(Icons.Default.Flag, "Quick Due", "Due store & item settings", onNavigateToQuickDue)
                 }
             }
 
@@ -723,3 +733,225 @@ private fun formatTime(hour: Int, minute: Int): String {
     val amPm = if (hour >= 12) "PM" else "AM"
     return "$h:${minute.toString().padStart(2, '0')} $amPm"
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QuickDueSettingsScreen(
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
+    val colors = NexTheme.colors
+    val spacing = NexTheme.spacing
+    val radius = NexTheme.radius
+
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val contacts by viewModel.allContacts.collectAsStateWithLifecycle()
+
+    var selectedStoreId by remember { mutableStateOf(0L) }
+    var selectedStoreName by remember { mutableStateOf("") }
+    var storeQuery by remember { mutableStateOf("") }
+    var showSuggestions by remember { mutableStateOf(false) }
+
+    var itemName by remember { mutableStateOf("") }
+    var itemPrice by remember { mutableStateOf("") }
+
+    // Sync state when settings are loaded
+    LaunchedEffect(settings, contacts) {
+        if (selectedStoreId == 0L && settings.quickDueStoreId != 0L) {
+            selectedStoreId = settings.quickDueStoreId
+            val matched = contacts.find { it.id == settings.quickDueStoreId }
+            if (matched != null) {
+                selectedStoreName = matched.name
+                storeQuery = matched.name
+            }
+        }
+        if (itemName.isEmpty()) {
+            itemName = settings.quickDueItemName
+        }
+        if (itemPrice.isEmpty() && settings.quickDueItemPrice > 0.0) {
+            itemPrice = settings.quickDueItemPrice.toString()
+        }
+    }
+
+    val filteredContacts by remember(storeQuery, contacts) {
+        derivedStateOf {
+            if (storeQuery.isBlank()) contacts.take(6)
+            else contacts.filter { it.name.contains(storeQuery, true) }.take(8)
+        }
+    }
+
+    NexTrackScaffold(
+        topBar = {
+            AppTopBar(
+                title = "Quick Due Settings",
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = colors.textPrimary)
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            Surface(
+                color = colors.surface,
+                tonalElevation = 8.dp,
+                shadowElevation = 8.dp,
+                modifier = Modifier.imePadding()
+            ) {
+                AppButton(
+                    text = "Save Settings",
+                    enabled = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.lg, vertical = spacing.md)
+                        .navigationBarsPadding()
+                        .height(56.dp),
+                    onClick = {
+                        val price = itemPrice.toDoubleOrNull() ?: 0.0
+                        if (selectedStoreId == 0L) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please select a store")
+                        } else if (itemName.isBlank()) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Item name cannot be empty")
+                        } else if (price <= 0.0) {
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.error("Item price must be greater than zero")
+                        } else {
+                            viewModel.updateSettings {
+                                it.copy(
+                                    quickDueStoreId = selectedStoreId,
+                                    quickDueItemName = itemName.trim(),
+                                    quickDueItemPrice = price
+                                )
+                            }
+                            com.nazrul.nextrack.core.ui.components.ToastChannel.success("Quick Due configured successfully")
+                            onBack()
+                        }
+                    }
+                )
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screenPadding)
+                .padding(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg)
+        ) {
+            Spacer(Modifier.height(spacing.sm))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(radius.xl),
+                color = colors.primary.copy(alpha = 0.08f)
+            ) {
+                Column(
+                    modifier = Modifier.padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text(
+                        text = "Quick Due Add",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primary
+                    )
+                    Text(
+                        text = "Configure a store and item that you frequently add to. When clicking 'Quick Due Add' on your dashboard, this item will automatically be added.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted
+                    )
+                }
+            }
+
+            // Store Selection
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = "Select Due Store",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                SearchSuggestionTextField(
+                    value = if (selectedStoreId != 0L && storeQuery == selectedStoreName) selectedStoreName else storeQuery,
+                    onValueChange = {
+                        storeQuery = it
+                        if (it != selectedStoreName) {
+                            selectedStoreId = 0L
+                            selectedStoreName = ""
+                        }
+                        showSuggestions = true
+                    },
+                    label = "Store/Company Name",
+                    placeholder = "Search contact...",
+                    showSuggestions = showSuggestions && selectedStoreId == 0L,
+                    onSuggestionsDismiss = { showSuggestions = false },
+                    suggestions = {
+                        filteredContacts.forEach { contact ->
+                            SuggestionItem(
+                                suggestion = SuggestionItemData(
+                                    id = contact.id.toString(),
+                                    title = contact.name,
+                                    subtitle = contact.relationshipType,
+                                    color = colors.primary
+                                ),
+                                onClick = {
+                                    selectedStoreId = contact.id
+                                    selectedStoreName = contact.name
+                                    storeQuery = contact.name
+                                    showSuggestions = false
+                                }
+                            )
+                        }
+                    },
+                    leadingIcon = Icons.Default.Store
+                )
+            }
+
+            // Item Name
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = "Item Name",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                AppTextField(
+                    value = itemName,
+                    onValueChange = { itemName = it },
+                    label = "Item Name",
+                    placeholder = "e.g. Weekly Grocery, DESCO Bill",
+                    leadingIcon = { Icon(Icons.Default.Label, null, tint = colors.textSecondary) }
+                )
+            }
+
+            // Item Price
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = "Unit Price",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                AppTextField(
+                    value = itemPrice,
+                    onValueChange = { itemPrice = it },
+                    label = "Price",
+                    placeholder = "e.g. 500",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    leadingIcon = { Icon(Icons.Default.AttachMoney, null, tint = colors.textSecondary) }
+                )
+            }
+        }
+    }
+}
+

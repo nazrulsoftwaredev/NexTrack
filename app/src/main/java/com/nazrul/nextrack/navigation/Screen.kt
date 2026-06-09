@@ -107,6 +107,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object AppearanceSettings : Screen("appearance_settings", "Appearance", Icons.Default.Palette)
     object AboutSettings : Screen("about_settings", "About", Icons.Default.Info)
     object SmsTest : Screen("sms_test", "SMS Test", Icons.Default.BugReport)
+    object QuickDueSettings : Screen("quick_due_settings", "Quick Due Settings", Icons.Default.Flag)
 }
 
 val bottomNavItems = listOf(

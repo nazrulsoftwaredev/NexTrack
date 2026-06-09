@@ -23,7 +23,11 @@ data class AppSettings(
     val currencySymbol: String = "৳",
     val numberFormat: String = "south_asian",
     val hapticFeedback: Boolean = true,
-    val themeMode: String = "System"
+    val themeMode: String = "System",
+    // Quick Due
+    val quickDueStoreId: Long = 0L,
+    val quickDueItemName: String = "",
+    val quickDueItemPrice: Double = 0.0
 ) {
     companion object {
         val DEFAULT_SENDERS = setOf("bKash", "Nagad", "DBBL", "BRAC BANK", "NexusPay", "Rocket", "Astha")

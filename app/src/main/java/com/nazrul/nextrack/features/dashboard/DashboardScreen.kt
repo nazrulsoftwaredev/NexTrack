@@ -78,7 +78,7 @@ fun DashboardScreen(
         onNavigateToGoalDetails = onNavigateToGoalDetails,
         onNavigateToAddTransaction = onNavigateToAddTransaction,
         onNavigateToTransfer = onNavigateToTransfer,
-        onNavigateToAddDue = onNavigateToAddDue,
+        onQuickDueAdd = viewModel::addQuickDue,
         onNavigateToDueDetails = onNavigateToDueDetails,
         onNavigateToAddWallet = onNavigateToAddWallet,
         onNavigateToTimeline = onNavigateToTimeline,
@@ -101,7 +101,7 @@ fun DashboardContent(
     onNavigateToGoalDetails: (Long) -> Unit = {},
     onNavigateToAddTransaction: (String) -> Unit = {},
     onNavigateToTransfer: () -> Unit = {},
-    onNavigateToAddDue: () -> Unit = {},
+    onQuickDueAdd: () -> Unit = {},
     onNavigateToDueDetails: (Long) -> Unit = {},
     onNavigateToAddWallet: () -> Unit = {},
     onNavigateToTimeline: () -> Unit = {},
@@ -185,7 +185,7 @@ fun DashboardContent(
                 onWork = {
                     onNavigateToAddWork(System.currentTimeMillis())
                 },
-                onDue = onNavigateToAddDue,
+                onQuickDueAdd = onQuickDueAdd,
                 onTransfer = onNavigateToTransfer,
                 onWallet = onNavigateToAddWallet,
                 onGoal = onNavigateToGoals
@@ -275,7 +275,7 @@ private fun LazyListScope.quickActionsSection(
     onIncome: () -> Unit,
     onExpense: () -> Unit,
     onWork: () -> Unit,
-    onDue: () -> Unit,
+    onQuickDueAdd: () -> Unit,
     onTransfer: () -> Unit,
     onWallet: () -> Unit,
     onGoal: () -> Unit
@@ -290,7 +290,7 @@ private fun LazyListScope.quickActionsSection(
                     "income" -> onIncome()
                     "expense" -> onExpense()
                     "work" -> onWork()
-                    "due" -> onDue()
+                    "quick_due_add" -> onQuickDueAdd()
                     "transfer" -> onTransfer()
                     "wallet" -> onWallet()
                     "goal" -> onGoal()

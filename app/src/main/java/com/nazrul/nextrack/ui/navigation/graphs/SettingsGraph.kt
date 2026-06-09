@@ -32,6 +32,7 @@ fun NavGraphBuilder.settingsGraph(
             onNavigateToDataStorage = { navigator.navigateSub(Screen.DataSettings.route) },
             onNavigateToAppearance = { navigator.navigateSub(Screen.AppearanceSettings.route) },
             onNavigateToAbout = { navigator.navigateSub(Screen.AboutSettings.route) },
+            onNavigateToQuickDue = { navigator.navigateSub(Screen.QuickDueSettings.route) },
             onLogout = onLogout
         )
     }
@@ -98,6 +99,9 @@ fun NavGraphBuilder.settingsGraph(
     }
     composable(Screen.AboutSettings.route) {
         com.nazrul.nextrack.features.settings.AboutSettingsScreen(onBack = { navigator.back() })
+    }
+    composable(Screen.QuickDueSettings.route) {
+        com.nazrul.nextrack.features.settings.QuickDueSettingsScreen(onBack = { navigator.back() })
     }
 
     composable(

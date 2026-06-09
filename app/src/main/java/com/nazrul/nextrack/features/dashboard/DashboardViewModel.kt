@@ -8,11 +8,18 @@ import com.nazrul.nextrack.core.domain.model.TimelineEntry
 import com.nazrul.nextrack.core.domain.model.Transaction
 import com.nazrul.nextrack.core.domain.model.Wallet
 import com.nazrul.nextrack.core.domain.model.WorkLog
+import com.nazrul.nextrack.core.domain.model.Due
+import com.nazrul.nextrack.core.domain.model.DueItem
+import com.nazrul.nextrack.core.domain.model.DueType
+import com.nazrul.nextrack.core.domain.model.PayableSubType
 import com.nazrul.nextrack.core.domain.repository.DueRepository
 import com.nazrul.nextrack.core.domain.repository.ItemRepository
 import com.nazrul.nextrack.core.domain.repository.TimelineRepository
 import com.nazrul.nextrack.core.domain.repository.TransactionRepository
 import com.nazrul.nextrack.core.domain.repository.WorkLogRepository
+import com.nazrul.nextrack.core.domain.repository.SettingsRepository
+import com.nazrul.nextrack.core.domain.repository.NetworkRepository
+import com.nazrul.nextrack.core.notification.NotificationHelper
 import com.nazrul.nextrack.core.domain.usecase.goal.GetGoalsUseCase
 import com.nazrul.nextrack.core.domain.usecase.wallet.GetWalletsUseCase
 import com.nazrul.nextrack.core.sync.orchestrator.SyncOrchestrator
@@ -25,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import javax.inject.Inject
@@ -38,6 +46,9 @@ class DashboardViewModel @Inject constructor(
     private val workLogRepository: WorkLogRepository,
     private val timelineRepository: TimelineRepository,
     private val itemRepository: ItemRepository,
+    private val settingsRepository: SettingsRepository,
+    private val networkRepository: NetworkRepository,
+    private val notificationHelper: NotificationHelper,
     private val syncOrchestrator: SyncOrchestrator
 ) : ViewModel() {
 
@@ -152,6 +163,86 @@ class DashboardViewModel @Inject constructor(
                 )
             )
             refresh()
+        }
+    }
+
+    fun addQuickDue() {
+        viewModelScope.launch {
+            val settingsVal = settingsRepository.getSettings().first()
+            val storeId = settingsVal.quickDueStoreId
+            val itemName = settingsVal.quickDueItemName
+            val itemPrice = settingsVal.quickDueItemPrice
+
+            if (storeId <= 0L || itemName.isBlank() || itemPrice <= 0.0) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Please configure Quick Due in Settings first.")
+                return@launch
+            }
+
+            val contact = networkRepository.getEntityById(storeId)
+            if (contact == null) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Selected Quick Due Store not found.")
+                return@launch
+            }
+
+            try {
+                // Find if there is an active (Pending) Store Due for this contact
+                val dues = dueRepository.getDuesByClient(storeId).first()
+                val activeStoreDue = dues.find {
+                    it.type == DueType.Payable &&
+                            it.subType == PayableSubType.Store &&
+                            it.status == "Pending"
+                }
+
+                val dueId = if (activeStoreDue != null) {
+                    activeStoreDue.id
+                } else {
+                    // Create a new Store Due
+                    dueRepository.insertDue(
+                        Due(
+                            networkEntityId = storeId,
+                            type = DueType.Payable,
+                            subType = PayableSubType.Store,
+                            totalAmount = 0.0,
+                            dueDate = System.currentTimeMillis(),
+                            status = "Pending",
+                            notes = "Quick Due Store"
+                        )
+                    )
+                }
+
+                // Add the item
+                dueRepository.insertDueItem(
+                    DueItem(
+                        dueId = dueId,
+                        name = itemName,
+                        quantity = 1.0,
+                        unitPrice = itemPrice,
+                        addedAt = System.currentTimeMillis()
+                    )
+                )
+
+                // Update the Due's totalAmount
+                val dueToUpdate = dueRepository.getDueByIdAsync(dueId)
+                if (dueToUpdate != null) {
+                    dueRepository.updateDue(dueToUpdate.copy(totalAmount = dueToUpdate.totalAmount + itemPrice))
+                }
+
+                // Show Toast success
+                com.nazrul.nextrack.core.ui.components.ToastChannel.success("Quick Due added: $itemName (৳$itemPrice)")
+
+                // Show instant system notification
+                notificationHelper.showNotification(
+                    title = "Quick Due Added",
+                    content = "Added $itemName (৳$itemPrice) to ${contact.name}"
+                )
+
+                refresh()
+            } catch (e: android.database.sqlite.SQLiteFullException) {
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Device storage is full. Please free up space.")
+            } catch (e: Exception) {
+                e.printStackTrace()
+                com.nazrul.nextrack.core.ui.components.ToastChannel.error("Failed to add quick due")
+            }
         }
     }
 

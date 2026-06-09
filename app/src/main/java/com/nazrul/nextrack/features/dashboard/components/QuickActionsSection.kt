@@ -63,7 +63,7 @@ fun QuickActionsSection(
                 colors.primary,
                 "transfer"
             ),
-            QuickActionUi("Due", Icons.Rounded.Flag, colors.warning, "due"),
+            QuickActionUi("Quick Due Add", Icons.Rounded.Flag, colors.warning, "quick_due_add"),
         )
     }
 
