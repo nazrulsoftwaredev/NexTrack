@@ -75,19 +75,21 @@ fun DueDetailsScreen(
                 },
                 actions = {
                     due?.let { d ->
-                        FilledTonalIconButton(
-                            onClick = {
-                                onNavigateToEdit(d.id)
-                            },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = colors.primary.copy(alpha = 0.12f)
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = null,
-                                tint = colors.primary
-                            )
+                        if (!d.canHaveItems) {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    onNavigateToEdit(d.id)
+                                },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = colors.primary.copy(alpha = 0.12f)
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = colors.primary
+                                )
+                            }
                         }
                     }
                 }
