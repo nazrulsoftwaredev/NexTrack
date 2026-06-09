@@ -295,7 +295,11 @@ private fun isSameDay(cal1: Calendar, cal2: Calendar): Boolean {
 @Composable
 fun StatusCircularProgress(
     completed: Int,
+    pendingPayment: Int,
     inProgress: Int,
+    confirmed: Int,
+    pending: Int,
+    cancelled: Int,
     other: Int,
     total: Int,
     modifier: Modifier = Modifier,
@@ -303,8 +307,12 @@ fun StatusCircularProgress(
 ) {
     val trackColor = NexTheme.colors.surfaceVariant
     val successColor = NexTheme.colors.success
-    val progressColor = NexTheme.colors.primary
-    val otherColor = Color(0xFFFFA500)
+    val pendingPaymentColor = Color(0xFF06B6D4) // Cyan
+    val progressColor = NexTheme.colors.primary // Blue
+    val confirmedColor = Color(0xFF8B5CF6) // Purple
+    val pendingColor = Color(0xFFF59E0B) // Amber
+    val cancelledColor = NexTheme.colors.error // Red
+    val otherColor = Color(0xFF9CA3AF) // Gray
 
     Canvas(modifier = modifier) {
         val sizeMin = size.minDimension
@@ -322,7 +330,11 @@ fun StatusCircularProgress(
 
         if (total > 0) {
             val completedSweep = (completed.toFloat() / total) * 360f
+            val pendingPaymentSweep = (pendingPayment.toFloat() / total) * 360f
             val inProgressSweep = (inProgress.toFloat() / total) * 360f
+            val confirmedSweep = (confirmed.toFloat() / total) * 360f
+            val pendingSweep = (pending.toFloat() / total) * 360f
+            val cancelledSweep = (cancelled.toFloat() / total) * 360f
             val otherSweep = (other.toFloat() / total) * 360f
 
             val topLeft = Offset((size.width - sizeMin + strokeWidthPx) / 2, (size.height - sizeMin + strokeWidthPx) / 2)
@@ -343,6 +355,19 @@ fun StatusCircularProgress(
                 startAngle += completedSweep
             }
 
+            if (pendingPaymentSweep > 0f) {
+                drawArc(
+                    color = pendingPaymentColor,
+                    startAngle = startAngle,
+                    sweepAngle = pendingPaymentSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Butt)
+                )
+                startAngle += pendingPaymentSweep
+            }
+
             if (inProgressSweep > 0f) {
                 drawArc(
                     color = progressColor,
@@ -354,6 +379,45 @@ fun StatusCircularProgress(
                     style = Stroke(width = strokeWidthPx, cap = StrokeCap.Butt)
                 )
                 startAngle += inProgressSweep
+            }
+
+            if (confirmedSweep > 0f) {
+                drawArc(
+                    color = confirmedColor,
+                    startAngle = startAngle,
+                    sweepAngle = confirmedSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Butt)
+                )
+                startAngle += confirmedSweep
+            }
+
+            if (pendingSweep > 0f) {
+                drawArc(
+                    color = pendingColor,
+                    startAngle = startAngle,
+                    sweepAngle = pendingSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Butt)
+                )
+                startAngle += pendingSweep
+            }
+
+            if (cancelledSweep > 0f) {
+                drawArc(
+                    color = cancelledColor,
+                    startAngle = startAngle,
+                    sweepAngle = cancelledSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Butt)
+                )
+                startAngle += cancelledSweep
             }
 
             if (otherSweep > 0f) {
@@ -372,10 +436,42 @@ fun StatusCircularProgress(
 }
 
 @Composable
+private fun LegendItem(
+    text: String,
+    color: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            fontWeight = FontWeight.SemiBold
+        )
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+    }
+}
+
+@Composable
 fun SummarySection(
     monthlyStats: SummaryStats,
     modifier: Modifier = Modifier
 ) {
+    val successColor = NexTheme.colors.success
+    val pendingPaymentColor = Color(0xFF06B6D4) // Cyan
+    val progressColor = NexTheme.colors.primary // Blue
+    val confirmedColor = Color(0xFF8B5CF6) // Purple
+    val pendingColor = Color(0xFFF59E0B) // Amber
+    val cancelledColor = NexTheme.colors.error // Red
+    val otherColor = Color(0xFF9CA3AF) // Gray
+
     Surface(
         modifier = modifier
             .fillMaxWidth(),
@@ -425,69 +521,89 @@ fun SummarySection(
                 ) {
                     Column(
                         horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        // Row 1: Completed / Pending Payment
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${monthlyStats.completedTasks} Done",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NexTheme.colors.success,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(NexTheme.colors.success)
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "${monthlyStats.inProgressTasks} In Progress",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NexTheme.colors.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(NexTheme.colors.primary)
-                            )
-                        }
-                        if (monthlyStats.otherTasks > 0) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "${monthlyStats.otherTasks} Pending",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFFA500),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFFFA500))
+                            if (monthlyStats.completedTasks > 0) {
+                                LegendItem(
+                                    text = "${monthlyStats.completedTasks} Done",
+                                    color = successColor
                                 )
                             }
+                            if (monthlyStats.pendingPaymentTasks > 0) {
+                                LegendItem(
+                                    text = "${monthlyStats.pendingPaymentTasks} Unpaid",
+                                    color = pendingPaymentColor
+                                )
+                            }
+                        }
+                        // Row 2: In Progress / Confirmed
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (monthlyStats.inProgressTasks > 0) {
+                                LegendItem(
+                                    text = "${monthlyStats.inProgressTasks} Ongoing",
+                                    color = progressColor
+                                )
+                            }
+                            if (monthlyStats.confirmedTasks > 0) {
+                                LegendItem(
+                                    text = "${monthlyStats.confirmedTasks} Confirmed",
+                                    color = confirmedColor
+                                )
+                            }
+                        }
+                        // Row 3: Pending / Cancelled / Other
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (monthlyStats.pendingTasks > 0) {
+                                LegendItem(
+                                    text = "${monthlyStats.pendingTasks} Pending",
+                                    color = pendingColor
+                                )
+                            }
+                            if (monthlyStats.cancelledTasks > 0) {
+                                LegendItem(
+                                    text = "${monthlyStats.cancelledTasks} Cancelled",
+                                    color = cancelledColor
+                                )
+                            }
+                            if (monthlyStats.otherTasks > 0) {
+                                LegendItem(
+                                    text = "${monthlyStats.otherTasks} Other",
+                                    color = otherColor
+                                )
+                            }
+                        }
+                        
+                        // If all are 0 (no tasks)
+                        if (monthlyStats.totalTasks == 0) {
+                            Text(
+                                text = "No tasks this month",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NexTheme.colors.textMuted
+                            )
                         }
                     }
 
                     StatusCircularProgress(
                         completed = monthlyStats.completedTasks,
+                        pendingPayment = monthlyStats.pendingPaymentTasks,
                         inProgress = monthlyStats.inProgressTasks,
+                        confirmed = monthlyStats.confirmedTasks,
+                        pending = monthlyStats.pendingTasks,
+                        cancelled = monthlyStats.cancelledTasks,
                         other = monthlyStats.otherTasks,
                         total = monthlyStats.totalTasks,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(44.dp),
                         strokeWidth = 3.5.dp
                     )
                 }
@@ -820,9 +936,13 @@ fun CalendarScreenPreview() {
                 selectedDate = sampleDate,
                 monthlyStats = SummaryStats(
                     totalEarnings = 15000.0,
-                    completedTasks = 12,
+                    completedTasks = 8,
+                    pendingPaymentTasks = 4,
                     inProgressTasks = 5,
-                    otherTasks = 3,
+                    confirmedTasks = 2,
+                    pendingTasks = 1,
+                    cancelledTasks = 0,
+                    otherTasks = 0,
                     totalTasks = 20
                 )
             )

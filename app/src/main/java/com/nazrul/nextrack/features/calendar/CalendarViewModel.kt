@@ -19,7 +19,11 @@ import kotlinx.coroutines.launch
 data class SummaryStats(
     val totalEarnings: Double = 0.0,
     val completedTasks: Int = 0,
+    val pendingPaymentTasks: Int = 0,
     val inProgressTasks: Int = 0,
+    val confirmedTasks: Int = 0,
+    val pendingTasks: Int = 0,
+    val cancelledTasks: Int = 0,
     val otherTasks: Int = 0,
     val totalTasks: Int = 0,
     val focusScore: Int = 0
@@ -101,9 +105,21 @@ class CalendarViewModel @Inject constructor(
 
         val dailyStats = SummaryStats(
             totalEarnings = dailyLogs.filter { it.status == "Completed" }.sumOf { it.income },
-            completedTasks = dailyLogs.count { it.status == "Completed" },
-            inProgressTasks = dailyLogs.count { it.status == "In Progress" },
-            otherTasks = dailyLogs.count { it.status != "Completed" && it.status != "In Progress" },
+            completedTasks = dailyLogs.count { it.status == "Completed" && it.remainingPayment <= 0 },
+            pendingPaymentTasks = dailyLogs.count { it.status == "Completed" && it.remainingPayment > 0 },
+            inProgressTasks = dailyLogs.count { it.status == "In Progress" || it.status == "Ongoing" },
+            confirmedTasks = dailyLogs.count { it.status == "Confirmed" },
+            pendingTasks = dailyLogs.count { it.status == "Pending" || it.status == "Scheduled" },
+            cancelledTasks = dailyLogs.count { it.status == "Cancelled" },
+            otherTasks = dailyLogs.count { 
+                it.status != "Completed" && 
+                it.status != "In Progress" && 
+                it.status != "Ongoing" && 
+                it.status != "Confirmed" && 
+                it.status != "Pending" && 
+                it.status != "Scheduled" && 
+                it.status != "Cancelled"
+            },
             totalTasks = dailyLogs.size,
             focusScore = if (dailyLogs.isNotEmpty()) (dailyLogs.count { it.status == "Completed" } * 100 / dailyLogs.size) else 0
         )
@@ -111,9 +127,22 @@ class CalendarViewModel @Inject constructor(
         val allLogs = _uiState.value.workLogsByDate.values.flatten()
         val monthlyStats = SummaryStats(
             totalEarnings = allLogs.filter { it.status == "Completed" }.sumOf { it.income },
-            completedTasks = allLogs.count { it.status == "Completed" },
-            inProgressTasks = allLogs.count { it.status == "In Progress" },
-            otherTasks = allLogs.count { it.status != "Completed" && it.status != "In Progress" },
+            completedTasks = allLogs.count { it.status == "Completed" && it.remainingPayment <= 0 },
+            pendingPaymentTasks = allLogs.count { it.status == "Completed" && it.remainingPayment > 0 },
+            inProgressTasks = allLogs.count { it.status == "In Progress" || it.status == "Ongoing" },
+            confirmedTasks = allLogs.count { it.status == "Confirmed" },
+            pendingTasks = allLogs.count { it.status == "Pending" || it.status == "Scheduled" },
+            cancelledTasks = allLogs.count { it.status == "Cancelled" },
+            otherTasks = allLogs.count { 
+                allLogs.isNotEmpty() &&
+                it.status != "Completed" && 
+                it.status != "In Progress" && 
+                it.status != "Ongoing" && 
+                it.status != "Confirmed" && 
+                it.status != "Pending" && 
+                it.status != "Scheduled" && 
+                it.status != "Cancelled"
+            },
             totalTasks = allLogs.size,
             focusScore = if (allLogs.isNotEmpty()) (allLogs.count { it.status == "Completed" } * 100 / allLogs.size) else 0
         )
